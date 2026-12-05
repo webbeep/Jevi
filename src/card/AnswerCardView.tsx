@@ -16,7 +16,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { cardPlainText } from '../../shared/cardText';
-import { publicShareUrl } from '../../shared/publicUrl';
+import { cardShareHref } from '../../shared/publicUrl';
 import { fitNode } from '../../shared/fitChart';
 import { deniesPrice, findTicker, tickerRows } from '../../shared/tickerNotes';
 import { citedRefs } from '../library';
@@ -79,13 +79,12 @@ export function AnswerCardView({ card, keys, ask = '', version, filling, streami
   const copyAnswer = () => {
     navigator.clipboard.writeText(cardPlainText(card, results)).then(() => setToast('Copied'), () => setToast("Couldn't copy"));
   };
+  const shareHref = !filling && typeof window !== 'undefined' ? cardShareHref(ask, sharePath, window.location.href) : undefined;
   // Native share sheet where there is one; otherwise (or if it fails) the link is copied. Cancelling the sheet is silent.
-  const share = async () => {
-    // A follow-up's card has its own page; the address bar still shows the conversation's first question.
-    const url = publicShareUrl(sharePath ? new URL(sharePath, window.location.origin).href : window.location.href);
+  const share = async (url: string) => {
     if (typeof navigator.share === 'function') {
       try {
-        await navigator.share({ title: card.title, text: card.subtitle ?? card.title, url });
+        await navigator.share({ title: 'zo', url });
         return;
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') return;
@@ -116,6 +115,19 @@ export function AnswerCardView({ card, keys, ask = '', version, filling, streami
           )}
         </div>
         <div className="flex shrink-0 items-center">
+          {shareHref && (
+            <a
+              href={shareHref}
+              onClick={(event) => {
+                event.preventDefault();
+                void share(shareHref);
+              }}
+              className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            >
+              <Share2 className="size-4" />
+              Share
+            </a>
+          )}
           {toolbar}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -125,7 +137,6 @@ export function AnswerCardView({ card, keys, ask = '', version, filling, streami
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56">
             <DropdownMenuItem className="min-h-11" disabled={filling} onSelect={copyAnswer}><Copy className="size-4" />Copy answer</DropdownMenuItem>
-            <DropdownMenuItem className="min-h-11" disabled={filling} onSelect={() => void share()}><Share2 className="size-4" />Share</DropdownMenuItem>
             <DropdownMenuItem className="min-h-11" disabled={filling} onSelect={onRetry}><RotateCw className="size-4" />Retry</DropdownMenuItem>
             <DropdownMenuSeparator />
             {alternatives.length > 0 && (

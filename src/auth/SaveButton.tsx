@@ -7,7 +7,7 @@ import { forgetSave, rememberPendingSave, rememberSave, useSavedId } from './sav
 import { startSignIn } from './signin';
 import { useAuth } from './store';
 
-/** Save control in the card action row. Hidden unless sign-in is on and the user is signed in. */
+/** Save control on the card. Visible whenever sign-in is on, including before anyone is signed in. */
 export function SaveButton({ query, title, card }: { query: string; title: string; card: AnswerCard }) {
   const auth = useAuth();
   const savedId = useSavedId(query);
@@ -15,10 +15,16 @@ export function SaveButton({ query, title, card }: { query: string; title: strin
   const [failed, setFailed] = useState<string | null>(null);
   const saved = !!savedId;
 
-  if (!auth.enabled || !auth.ready || !auth.signedIn) return null;
+  if (!auth.enabled || !auth.ready) return null;
 
   const toggle = async () => {
     if (busy) return;
+    if (!auth.signedIn) {
+      track('save_click');
+      rememberPendingSave({ query, title, card });
+      startSignIn('save');
+      return;
+    }
     setBusy(true);
     setFailed(null);
     try {
