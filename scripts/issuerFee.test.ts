@@ -20,6 +20,7 @@ assert.equal(annualFeeNear('No Annual Fee (14) elsewhere. $795 annual fee.'), 79
 assert.equal(annualFeeNear('$795 annual fee ; $195 for each authorized user'), 795);
 assert.equal(annualFeeNear('Annual Fee:$325'), 325);
 assert.equal(annualFeeNear('The annual fee is $795. A welcome bonus requires $4,000.'), 795);
+assert.equal(annualFeeNear('The annual fee for the American Express Gold Card is $325. Additional Cards (up to the first 5) have a $0 annual fee. The annual fee for the sixth Additional Card is $35.'), 325);
 assert.equal(annualFeeNear('No fee is published here, only a $3,000 figure.'), undefined);
 assert.equal(annualFeeNear('Annual fee $1,000'), undefined);
 
@@ -62,7 +63,7 @@ test('the fee hero is the issuer annual fee, not a bonus or a statement credit',
     const fee = i % 5 === 0 ? 0 : Math.round(95 + next() * 700);
     const page = fee === 0
       ? `$${bonus} bonus categories. $0 annual fee. Annual fee $0. Earn a $${bonus} bonus.`
-      : `Annual fee $${fee}. A welcome bonus is a $${bonus} statement credit.`;
+      : `The annual fee for the Sample Card is $${fee}. Additional Cards have a $0 annual fee. A welcome bonus is a $${bonus} statement credit.`;
     assert.equal(annualFeeNear(page), fee);
     const shown = fee === 0 ? '$0' : `$${fee}`;
     const card = citeFeeNode('What is the Citi Double Cash annual fee in US dollars?', [{

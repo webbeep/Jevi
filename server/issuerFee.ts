@@ -24,7 +24,18 @@ function feeIsNone(plain: string, at: number): boolean {
   return /^annual fee\s*[:\-–—]?\s*none\b/i.test(plain.slice(at, at + 28));
 }
 
-/** The dollar sitting next to "annual fee", not the next fee in the same sentence. */
+/** An additional-card or authorized-user fee is not the fee for the card itself. */
+function addOnFee(plain: string, moneyAt: number, moneyLen: number): boolean {
+  const addOn = /\b(?:additional cards?|authorized users?)\b/i;
+  const after = plain.slice(moneyAt + moneyLen, moneyAt + moneyLen + 60).split(/[.!?]|\$(?=\s?\d)|annual fee/i)[0] ?? '';
+  if (addOn.test(after)) return true;
+  const before = plain.slice(Math.max(0, moneyAt - 90), moneyAt);
+  const sentence = (before.split('$').pop() ?? before).split(/[.!?]/).pop() ?? '';
+  if (/\bannual fee\b/i.test(sentence) && !addOn.test(sentence)) return false;
+  return addOn.test(sentence);
+}
+
+/** The dollar sitting next to "annual fee", not a bonus, a statement credit, or an add-on card. */
 export function annualFeeNear(raw: string): number | undefined {
   const plain = raw.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   let best: { amount: number; dist: number } | undefined;
@@ -36,7 +47,7 @@ export function annualFeeNear(raw: string): number | undefined {
       continue;
     }
     const start = Math.max(0, at - 24);
-    const window = plain.slice(start, Math.min(plain.length, at + phrase[0].length + 48));
+    const window = plain.slice(start, Math.min(plain.length, at + phrase[0].length + 80));
     const phraseAt = at - start;
     for (const money of window.matchAll(/\$\s?(\d{1,3}(?:,\d{3})?(?:\.\d{2})?)/g)) {
       const amount = feeAmount(money[1]!);
@@ -48,6 +59,7 @@ export function annualFeeNear(raw: string): number | undefined {
       const afterMoney = window.slice(moneyAt + money[0].length, moneyAt + money[0].length + 24);
       if (amount > 0 && /^\s*(?:bonus|statement credit|cash back)\b/i.test(afterMoney)) continue;
       if (amount > 0 && /\b(?:bonus|statement credit|cash back)\b/i.test(between)) continue;
+      if (addOnFee(plain, start + moneyAt, money[0].length)) continue;
       const dist = moneyAt + money[0].length <= phraseAt
         ? phraseAt - (moneyAt + money[0].length)
         : Math.max(0, moneyAt - (phraseAt + phrase[0].length));

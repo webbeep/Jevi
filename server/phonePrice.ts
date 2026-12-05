@@ -286,10 +286,10 @@ export function newPriceRange(amounts: readonly number[]): { low: number; high: 
 async function discontinuedRows(phone: PhonePage, storage: string | undefined): Promise<SearchResult[] | undefined> {
   if (!phone.newsUrl) return undefined;
   const links = retailLinks(phone);
-  const [news, ...retailPages] = await Promise.all([
-    fetchPage(phone.newsUrl).catch(() => undefined),
-    ...links.map((url) => fetchPage(url).catch(() => undefined)),
-  ]);
+  const retailPromise = Promise.all(links.map((url) => fetchPage(url).catch(() => undefined)));
+  let news = await fetchPage(phone.newsUrl).catch(() => undefined);
+  if (!news) news = await fetchPage(phone.newsUrl).catch(() => undefined);
+  const retailPages = await retailPromise;
   if (!news) return undefined;
   const newsHost = hostOf(news.finalUrl);
   if (newsHost !== hostOf(phone.newsUrl)) return undefined;
