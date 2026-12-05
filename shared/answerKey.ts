@@ -61,7 +61,8 @@ export interface AnswerStore {
 }
 
 export function snapshotKey(query: string, freshness = 'any'): string {
-  return `zo:answer:${ANSWER_CACHE_VERSION}:${freshness}:${normalizeAnswerQuery(query)}`;
+  // The browser copy uses the same pipeline version as the server cache, so a bumped card does not replay.
+  return `zo:answer:${ANSWER_CACHE_VERSION}:${PIPELINE}:${freshness}:${normalizeAnswerQuery(query)}`;
 }
 
 export function saveSnapshot(store: AnswerStore, query: string, turns: unknown, now = Date.now()): boolean {
