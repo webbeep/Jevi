@@ -147,8 +147,22 @@ test('a sourced plan price is watchable and an unsourced one is not', () => {
   }])), undefined);
 });
 
+test('email is refused when no mailer is bound', async () => {
+  const { env } = mem();
+  const res = await createWatch(await post({
+    label: 'Northwind lamp',
+    price: 40,
+    currency: 'USD',
+    query: 'northwind lamp price',
+    channel: 'email',
+    email: 'person@example.com',
+  }), env);
+  assert.equal(res.status, 400);
+});
+
 test('creating a watch does not count against the daily ask cap', async () => {
   const { db, env } = mem();
+  (env as { EMAIL?: { send: () => Promise<void> } }).EMAIL = { send: async () => undefined };
   db.prepare(`INSERT INTO usage (day, subject_key, count) VALUES ('2026-12-05', ?1, 5)`).run(`d:${DEVICE}`);
   const res = await createWatch(await post({
     label: 'Northwind lamp',
@@ -209,6 +223,7 @@ test('a price change sends one note, and the same price does not', async () => {
 
 test('stopping a watch removes it and does not count an ask', async () => {
   const { db, env } = mem();
+  (env as { EMAIL?: { send: () => Promise<void> } }).EMAIL = { send: async () => undefined };
   const body = { label: 'Northwind lamp', price: 40, currency: 'USD', query: 'northwind lamp price', channel: 'email', email: 'a@b.c' };
   assert.equal((await createWatch(await post(body), env)).status, 200);
   const stop = await deleteWatch(new Request('https://preview.example/api/watch', {
@@ -277,6 +292,7 @@ test('a browser notification round-trips and a dead subscription is dropped', as
 
 test('a quote check does not count an ask when the feed is down', async () => {
   const { db, env } = mem();
+  (env as { EMAIL?: { send: () => Promise<void> } }).EMAIL = { send: async () => undefined };
   assert.equal((await createWatch(await post({
     label: 'Northwind', price: 10, currency: 'USD', quote: 'ZZZZ', query: 'ZZZZ', channel: 'email', email: 'a@b.c',
   }), env)).status, 200);

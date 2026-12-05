@@ -121,17 +121,18 @@ export async function watchStatus(request: Request, env: Env): Promise<Response>
   const device = await deviceKey(request, env);
   const key = new URL(request.url).searchParams.get('key') ?? '';
   const publicKey = await watchPublicKey(env).catch(() => '');
-  if (!device) return json({ watching: false, publicKey });
+  const email = Boolean(mailer(env));
+  if (!device) return json({ watching: false, publicKey, email });
   const db = d1(env);
-  if (!db || !key) return json({ watching: false, publicKey });
+  if (!db || !key) return json({ watching: false, publicKey, email });
   try {
     const row = await db.prepare(
       `SELECT channel FROM price_watches WHERE device_key = ?1 AND subject_key = ?2`,
     ).bind(device, key).first<{ channel: string }>();
-    if (!row) return json({ watching: false, publicKey });
-    return json({ watching: true, channel: row.channel, publicKey });
+    if (!row) return json({ watching: false, publicKey, email });
+    return json({ watching: true, channel: row.channel, publicKey, email });
   } catch {
-    return json({ watching: false, publicKey });
+    return json({ watching: false, publicKey, email });
   }
 }
 
@@ -147,6 +148,7 @@ export async function createWatch(request: Request, env: Env): Promise<Response>
   if (!target || !channel) return json({ error: "Couldn't watch." }, 400);
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
   const push = readPush(body.push);
+  if (channel === 'email' && !mailer(env)) return json({ error: "Couldn't watch." }, 400);
   if (channel === 'email' && !EMAIL.test(email)) return json({ error: "Couldn't watch." }, 400);
   if (channel === 'push' && !push) return json({ error: "Couldn't watch." }, 400);
   const query = typeof body.query === 'string' ? body.query.trim().slice(0, 300) : '';

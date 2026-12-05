@@ -30,6 +30,7 @@ export function WatchPrice({ card, query }: { card: AnswerCard; query: string })
   const [email, setEmail] = useState('');
   const [watching, setWatching] = useState(false);
   const [publicKey, setPublicKey] = useState('');
+  const [emailOk, setEmailOk] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const pushOk = canPush();
@@ -45,8 +46,10 @@ export function WatchPrice({ card, query }: { card: AnswerCard; query: string })
     const ac = new AbortController();
     void fetch(`/api/watch?key=${encodeURIComponent(target.key)}`, { credentials: 'same-origin', signal: ac.signal })
       .then((res) => res.ok ? res.json() : null)
-      .then((data: { watching?: boolean; channel?: Channel; publicKey?: string } | null) => {
+      .then((data: { watching?: boolean; channel?: Channel; publicKey?: string; email?: boolean } | null) => {
         if (!data) return;
+        setEmailOk(data.email === true);
+        if (data.email !== true) setChannel('push');
         if (data.publicKey) setPublicKey(data.publicKey);
         if (data.watching) {
           setWatching(true);
@@ -68,7 +71,16 @@ export function WatchPrice({ card, query }: { card: AnswerCard; query: string })
     try {
       let push: { endpoint?: string; keys?: { p256dh?: string; auth?: string } } | undefined;
       let next = channel;
-      if (!pushOk) next = 'email';
+      if (!emailOk) next = 'push';
+      if (!pushOk && emailOk) next = 'email';
+      if (next === 'email' && !emailOk) {
+        setError("Couldn't watch.");
+        return;
+      }
+      if (next === 'push' && !pushOk) {
+        setError('Notifications are blocked.');
+        return;
+      }
       if (next === 'push') {
         const perm = await Notification.requestPermission();
         if (perm !== 'granted') {
@@ -156,7 +168,7 @@ export function WatchPrice({ card, query }: { card: AnswerCard; query: string })
         <DialogContent className="sm:max-w-sm">
           <DialogTitle className="pr-6 text-balance">{shown.label}</DialogTitle>
           <DialogDescription className="text-3xl font-semibold tabular-nums tracking-tight text-foreground">{price}</DialogDescription>
-          {pushOk && (
+          {pushOk && emailOk && (
             <div className="grid grid-cols-2 gap-2" role="group" aria-label="How to notify">
               {(['email', 'push'] as const).map((item) => (
                 <button
@@ -171,7 +183,7 @@ export function WatchPrice({ card, query }: { card: AnswerCard; query: string })
               ))}
             </div>
           )}
-          {channel === 'email' || !pushOk ? (
+          {(channel === 'email' && emailOk) || (!pushOk && emailOk) ? (
             <form
               className="flex flex-col gap-2"
               onSubmit={(event) => {
