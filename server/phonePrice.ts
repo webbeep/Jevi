@@ -5,23 +5,43 @@ import { askedModel, phonePriceAsk, usMakerUrl } from './brandPrice';
 import { BROWSER_UA } from './pages';
 
 /**
- * A new unlocked phone is priced from the maker's page.
- * The hero is that MSRP. The card shows that one price.
- * A listing on eBay, Walmart, or a refurbisher is not the price.
+ * A phone the maker still sells is priced from that US page.
+ * A phone the maker no longer sells new keeps the launch price from the maker's newsroom,
+ * and may add one current new price from Best Buy or from Amazon when Amazon is the seller.
+ * A case, a refurbished listing, and a third-party seller are not that price.
  */
 
 interface PhonePage {
   model: string;
   url: string;
   maker: string;
+  newsUrl?: string;
+  retailUrl?: string;
 }
 
 const PHONES: PhonePage[] = [
   { model: 'iphone 16 pro', url: 'https://www.apple.com/newsroom/2024/09/apple-debuts-iphone-16-pro-and-iphone-16-pro-max/', maker: 'Apple' },
   { model: 'iphone 16', url: 'https://www.apple.com/us/shop/buy-iphone/iphone-16', maker: 'Apple' },
-  { model: 'galaxy s25 ultra', url: 'https://www.samsung.com/us/smartphones/galaxy-s25-ultra/buy/', maker: 'Samsung' },
-  { model: 'galaxy s25', url: 'https://www.samsung.com/us/smartphones/galaxy-s25/buy/', maker: 'Samsung' },
-  { model: 'pixel 9', url: 'https://store.google.com/us/product/pixel_9?hl=en-US', maker: 'Google' },
+  {
+    model: 'galaxy s25 ultra',
+    url: 'https://www.samsung.com/us/smartphones/galaxy-s25-ultra/',
+    maker: 'Samsung',
+    newsUrl: 'https://news.samsung.com/us/samsung-galaxy-s25-series-sets-standard-of-ai-phone-true-ai-companion-unpacked2025/',
+    retailUrl: 'https://www.bestbuy.com/site/samsung-galaxy-s25-ultra-256gb-unlocked-titanium-gray/6612724.p',
+  },
+  {
+    model: 'galaxy s25',
+    url: 'https://www.samsung.com/us/smartphones/galaxy-s25/',
+    maker: 'Samsung',
+    newsUrl: 'https://news.samsung.com/us/samsung-galaxy-s25-series-sets-standard-of-ai-phone-true-ai-companion-unpacked2025/',
+    retailUrl: 'https://www.bestbuy.com/site/samsung-galaxy-s25-128gb-unlocked-navy/6612706.p',
+  },
+  {
+    model: 'pixel 9',
+    url: 'https://store.google.com/us/product/pixel_9?hl=en-US',
+    maker: 'Google',
+    newsUrl: 'https://blog.google/products-and-platforms/devices/pixel/google-pixel-9-pro-xl/',
+  },
 ];
 
 function phoneFor(query: string): PhonePage | undefined {
@@ -116,6 +136,87 @@ function plainListPrice(raw: string, model: string, storage?: string): number | 
   return amount;
 }
 
+function plain(raw: string): string {
+  return raw.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+}
+
+function pageTitle(html: string): string {
+  return (html.match(/<title[^>]*>([^<]*)<\/title>/i)?.[1] ?? '')
+    .replace(/&amp;/g, '&')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** A case, cover, or charger page is not the phone. */
+export function casePage(url: string, title: string): boolean {
+  return /\b(?:cases?|covers?|screen protectors?|chargers?|cables?|accessories)\b/i.test(`${url} ${title}`);
+}
+
+function makerGone(html: string): boolean {
+  return /sold out|no longer available|out of stock|currently unavailable/i.test(plain(html));
+}
+
+/**
+ * The launch price in the maker's newsroom sentence for this model.
+ * "Galaxy S25+" and "Pixel 9 Pro" are not the Galaxy S25 or the Pixel 9.
+ */
+export function launchPrice(raw: string, model: string, storage?: string): number | undefined {
+  const text = plain(raw);
+  const want = model.replace(/\s+/g, '\\s+');
+  const match = text.match(new RegExp(`${want}(?!\\s*(?:\\+|plus\\b|pro\\b|ultra\\b|max\\b|mini\\b|fe\\b|a\\b))[\\s\\S]{0,180}?start(?:s|ing) at \\$(\\d{1,3}(?:,\\d{3})?(?:\\.\\d{2})?)`, 'i'));
+  if (!match) return undefined;
+  const amount = Number(match[1]!.replace(/,/g, ''));
+  if (!Number.isFinite(amount) || amount < 200 || amount > 2500) return undefined;
+  if (storage && storage !== '128gb') {
+    const at = text.toLowerCase().indexOf(match[0].toLowerCase());
+    const window = text.slice(Math.max(0, at), at + match[0].length + 100);
+    const first = window.match(/\b(\d{2,4})\s?gb\b/i);
+    if (!first || `${first[1]}gb` !== storage) return undefined;
+  }
+  return amount;
+}
+
+export interface RetailNew {
+  amount: number;
+  seller: 'Best Buy' | 'Amazon';
+}
+
+/** A current new-condition price whose page title is this model. Refurbished, open-box, and third-party offers are not. */
+export function retailNewPrice(raw: string, pageUrl: string, model: string): RetailNew | undefined {
+  let host = '';
+  let path = '';
+  try {
+    const parsed = new URL(pageUrl);
+    host = parsed.hostname.replace(/^www\./, '').toLowerCase();
+    path = parsed.pathname.toLowerCase();
+  } catch {
+    return undefined;
+  }
+  const seller = host === 'bestbuy.com' ? 'Best Buy' as const : host === 'amazon.com' ? 'Amazon' as const : undefined;
+  if (!seller) return undefined;
+  const title = pageTitle(raw);
+  if (!title || !nameMatches(title, model) || casePage(pageUrl, title)) return undefined;
+  const head = `${title} ${plain(raw).slice(0, 1600)}`;
+  if (/refurbished|renewed|pre-owned|preowned|open[- ]box|no longer available in new condition/i.test(head)) return undefined;
+  if (seller === 'Amazon') {
+    const sellers = [...head.matchAll(/sold by:?\s*([^<\n.]{2,80})/gi)].map((item) => item[1]!.trim());
+    if (!sellers.length || sellers.some((name) => !/^amazon(?:\.com)?$/i.test(name))) return undefined;
+  }
+  if (/\/(?:openbox|refurbished)\b/i.test(path)) return undefined;
+  const your = head.match(/Your price for this item is \$(\d{1,3}(?:,\d{3})?(?:\.\d{2})?)/i);
+  const json = raw.match(/"(?:customerPrice|currentPrice)"\s*:\s*"?(\d{2,4}(?:\.\d{2})?)"?/);
+  const amount = Number((your?.[1] ?? json?.[1] ?? '').replace(/,/g, ''));
+  if (!Number.isFinite(amount) || amount < 200 || amount > 2500) return undefined;
+  return { amount, seller };
+}
+
+function displayModel(model: string): string {
+  const name = model.replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
+  return name.replace(/^Iphone/, 'iPhone');
+}
+
 function hostOf(url: string): string {
   try {
     return new URL(url).hostname.replace(/^www\./, '');
@@ -124,54 +225,99 @@ function hostOf(url: string): string {
   }
 }
 
-async function readPhone(phone: PhonePage): Promise<string | undefined> {
-  const res = await fetch(phone.url, {
+interface FetchedPage {
+  html: string;
+  finalUrl: string;
+  title: string;
+}
+
+async function fetchPage(url: string): Promise<FetchedPage | undefined> {
+  const res = await fetch(url, {
     headers: { 'User-Agent': BROWSER_UA, Accept: 'text/html' },
     redirect: 'follow',
     signal: AbortSignal.timeout(4000),
   });
-  const finalUrl = res.url || phone.url;
-  if (!res.ok || !usMakerUrl(finalUrl) || !pageKept(phone.model, finalUrl)) return undefined;
-  return res.text();
+  if (!res.ok) return undefined;
+  const html = await res.text();
+  return { html, finalUrl: res.url || url, title: pageTitle(html) };
 }
 
-/** Put the maker's MSRP line ahead of retailer listings. */
-export async function attachPhoneSources(query: string, results: SearchResponse): Promise<SearchResponse> {
-  const phone = phoneFor(query);
-  if (!phone || !phonePriceAsk(query)) return results;
-  let raw = '';
-  try {
-    raw = (await readPhone(phone)) ?? '';
-  } catch {
-    raw = '';
-  }
-  const storage = askedStorage(query);
-  let offer = raw ? phonePriceIn(raw, phone.model, storage) : undefined;
-  let url = phone.url;
-  if (!offer) {
-    const listed = results.results.find((item) => {
-      if (!usMakerUrl(item.url)) return false;
-      const blob = `${item.title} ${item.url} ${item.snippet ?? ''}`;
-      if (/\b(?:re[- ]?newed|refurbished|pre[- ]?owned)\b/i.test(blob)) return false;
-      return plainListPrice(`${item.title} ${item.snippet ?? ''} ${item.content ?? ''}`, phone.model, storage) !== undefined;
-    });
-    const amount = listed ? plainListPrice(`${listed.title} ${listed.snippet ?? ''} ${listed.content ?? ''}`, phone.model, storage) : undefined;
-    if (listed && amount !== undefined) {
-      offer = { msrp: amount };
-      url = listed.url;
-    }
-  }
-  const kept = results.results.filter((item) => usMakerUrl(item.url) && !/\b(?:re[- ]?newed|refurbished|pre[- ]?owned)\b/i.test(`${item.title} ${item.url}`));
-  if (!offer) return kept.length === results.results.length ? results : { ...results, results: kept };
-  const snippet = `Unlocked MSRP ${moneyText(offer.msrp)}.`;
-  const row: SearchResult = {
-    title: `${phone.maker} ${phone.model}`,
+async function readPhone(phone: PhonePage): Promise<FetchedPage | undefined> {
+  const page = await fetchPage(phone.url);
+  if (!page || !usMakerUrl(page.finalUrl) || !pageKept(phone.model, page.finalUrl)) return undefined;
+  if (casePage(page.finalUrl, page.title)) return undefined;
+  return page;
+}
+
+function makerRow(phone: PhonePage, url: string, snippet: string): SearchResult {
+  return {
+    title: `${phone.maker} ${displayModel(phone.model)}`,
     url,
     snippet,
     content: snippet,
     domain: hostOf(url),
     engines: ['web'],
   };
+}
+
+/** The newsroom launch price, plus one labeled new retailer price when that page is this model. */
+async function discontinuedRows(phone: PhonePage, storage: string | undefined): Promise<SearchResult[] | undefined> {
+  if (!phone.newsUrl) return undefined;
+  const [news, retail] = await Promise.all([
+    fetchPage(phone.newsUrl).catch(() => undefined),
+    phone.retailUrl ? fetchPage(phone.retailUrl).catch(() => undefined) : Promise.resolve(undefined),
+  ]);
+  if (!news) return undefined;
+  const newsHost = hostOf(news.finalUrl);
+  if (newsHost !== hostOf(phone.newsUrl)) return undefined;
+  const msrp = launchPrice(news.html, phone.model, storage);
+  if (msrp === undefined) return undefined;
+  const rows = [makerRow(phone, news.finalUrl, `Launch MSRP ${moneyText(msrp)}.`)];
+  const offer = retail ? retailNewPrice(retail.html, retail.finalUrl, phone.model) : undefined;
+  if (retail && offer) rows.push(makerRow(phone, retail.finalUrl, `${offer.seller} new ${moneyText(offer.amount)}.`));
+  return rows;
+}
+
+/** Put the maker's price ahead of other listings. */
+export async function attachPhoneSources(query: string, results: SearchResponse): Promise<SearchResponse> {
+  const phone = phoneFor(query);
+  if (!phone || !phonePriceAsk(query)) return results;
+  const storage = askedStorage(query);
+  let page: FetchedPage | undefined;
+  try {
+    page = await readPhone(phone);
+  } catch {
+    page = undefined;
+  }
+  const gone = !!phone.newsUrl && (!page || makerGone(page.html));
+  const offer = page && !gone ? phonePriceIn(page.html, phone.model, storage) : undefined;
+  if (gone || !offer) {
+    let launched: SearchResult[] | undefined;
+    try {
+      launched = await discontinuedRows(phone, storage);
+    } catch {
+      launched = undefined;
+    }
+    if (launched) return { ...results, results: launched };
+  }
+  let url = page?.finalUrl ?? phone.url;
+  let priced = offer;
+  if (!priced) {
+    const listed = results.results.find((item) => {
+      if (!usMakerUrl(item.url)) return false;
+      const blob = `${item.title} ${item.url} ${item.snippet ?? ''}`;
+      if (/\b(?:re[- ]?newed|refurbished|pre[- ]?owned)\b/i.test(blob) || casePage(item.url, item.title ?? '')) return false;
+      return plainListPrice(`${item.title} ${item.snippet ?? ''} ${item.content ?? ''}`, phone.model, storage) !== undefined;
+    });
+    const amount = listed ? plainListPrice(`${listed.title} ${listed.snippet ?? ''} ${listed.content ?? ''}`, phone.model, storage) : undefined;
+    if (listed && amount !== undefined) {
+      priced = { msrp: amount };
+      url = listed.url;
+    }
+  }
+  const kept = results.results.filter((item) => usMakerUrl(item.url) && !/\b(?:re[- ]?newed|refurbished|pre[- ]?owned)\b/i.test(`${item.title} ${item.url}`) && !casePage(item.url, item.title ?? ''));
+  if (!priced) return kept.length === results.results.length ? results : { ...results, results: kept };
+  const row = makerRow(phone, url, `Unlocked MSRP ${moneyText(priced.msrp)}.`);
   const rest = kept.filter((item) => item.url !== url);
   return { ...results, results: [row, ...rest] };
 }
@@ -220,41 +366,65 @@ function leadDollar(node: CardNode): number | undefined {
   return undefined;
 }
 
-/** The maker's US page, with no web search, when that page states the unlocked price. */
+/** The maker's US page, or the newsroom launch price when the maker no longer sells it new. */
 export async function phoneDirect(query: string): Promise<SearchResponse | undefined> {
   if (!phonePriceAsk(query)) return undefined;
   const phone = phoneFor(query);
   if (!phone) return undefined;
   const started = Date.now();
-  let raw = '';
+  const storage = askedStorage(query);
+  const launch = phone.newsUrl ? discontinuedRows(phone, storage).catch(() => undefined) : Promise.resolve(undefined);
+  let page: FetchedPage | undefined;
   try {
-    raw = (await readPhone(phone)) ?? '';
+    page = await readPhone(phone);
   } catch {
-    return undefined;
+    page = undefined;
   }
-  const offer = raw ? phonePriceIn(raw, phone.model, askedStorage(query)) : undefined;
-  if (!offer) return undefined;
-  const snippet = `Unlocked MSRP ${moneyText(offer.msrp)}.`;
+  const gone = !!phone.newsUrl && (!page || makerGone(page.html));
+  const offer = page && !gone ? phonePriceIn(page.html, phone.model, storage) : undefined;
+  let results: SearchResult[] | undefined;
+  if (offer && page) results = [makerRow(phone, page.finalUrl, `Unlocked MSRP ${moneyText(offer.msrp)}.`)];
+  else if (phone.newsUrl) results = await launch;
+  if (!results?.length) return undefined;
   return {
     query,
     freshness: 'any',
-    results: [{
-      title: `${phone.maker} ${phone.model}`,
-      url: phone.url,
-      snippet,
-      content: snippet,
-      domain: hostOf(phone.url),
-      engines: ['web'],
-    }],
+    results,
     images: [],
     discussions: [],
-    engines: [{ name: 'web', ok: true, count: 1, ms: Date.now() - started }],
+    engines: [{ name: 'web', ok: true, count: results.length, ms: Date.now() - started }],
   };
+}
+
+/** Launch price on the hero, the newsroom sentence under it, and one labeled current price when a new listing parsed. */
+export function discontinuedCard(query: string, results: readonly SearchResult[]): CardNode | undefined {
+  const row = results.find((item) => (item.snippet ?? '').startsWith('Launch MSRP'));
+  const parsed = Number((row?.snippet ?? '').match(/Launch MSRP \$(\d+(?:\.\d{2})?)/)?.[1]);
+  if (!row || !Number.isFinite(parsed)) return undefined;
+  const phone = phoneFor(query);
+  const model = displayModel(phone?.model ?? '');
+  const maker = phone?.maker ?? 'The maker';
+  const text = model
+    ? `${maker} no longer sells the ${model} new. Launch price was ${moneyText(parsed)}.`
+    : `${maker} no longer sells it new. Launch price was ${moneyText(parsed)}.`;
+  const children: CardNode[] = [
+    { type: 'hero', value: moneyText(parsed), label: 'Launch price' },
+    { type: 'text', text, size: 'lg' },
+  ];
+  const retail = results.find((item) => /^(?:Best Buy|Amazon) new \$/i.test(item.snippet ?? ''));
+  const retailAmount = Number((retail?.snippet ?? '').match(/ new \$(\d+(?:\.\d{2})?)/i)?.[1]);
+  const retailName = retail?.snippet?.startsWith('Amazon') ? 'Amazon' : 'Best Buy';
+  if (retail && Number.isFinite(retailAmount)) {
+    children.push({ type: 'tile', label: `${retailName}, new`, value: moneyText(retailAmount), sub: 'Current price', source: 2 });
+  }
+  return { type: 'stack', children };
 }
 
 /** The hero is the one maker price, and the first line of text starts with that number. */
 export function citePhoneNode(query: string, results: readonly SearchResult[], node: CardNode): CardNode {
   if (!phonePriceAsk(query)) return node;
+  const gone = discontinuedCard(query, results);
+  if (gone) return gone;
   const row = results.find((item) => (item.snippet ?? '').startsWith('Unlocked MSRP'));
   const parsed = Number((row?.snippet ?? '').match(/Unlocked MSRP \$(\d+(?:\.\d{2})?)/)?.[1]);
   const msrp = Number.isFinite(parsed) ? parsed : leadDollar(node);

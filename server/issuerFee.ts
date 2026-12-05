@@ -103,6 +103,16 @@ function feeOn(results: readonly SearchResult[]): number | undefined {
   return undefined;
 }
 
+function dollars(text: string): number[] {
+  return [...text.matchAll(/\$\s?(\d{1,3}(?:,\d{3})?(?:\.\d{2})?)/g)]
+    .map((match) => Number(match[1]!.replace(/,/g, '')))
+    .filter((amount) => Number.isFinite(amount));
+}
+
+function sameMoney(amount: number, value: number): boolean {
+  return Math.round(amount * 100) === Math.round(value * 100);
+}
+
 function walk(node: CardNode, fee: number): CardNode {
   if (node.type === 'hero') {
     const spoken = node.value.match(/\$\s?(\d{1,3}(?:,\d{3})?(?:\.\d{2})?)/);
@@ -113,9 +123,11 @@ function walk(node: CardNode, fee: number): CardNode {
   if (node.type === 'tile' && /annual fee/i.test(`${node.label ?? ''} ${node.sub ?? ''}`)) {
     return { ...node, value: moneyText(fee) };
   }
-  if (node.type === 'text' && /annual fee/i.test(node.text)) {
-    const next = node.text.replace(/\$\s?\d{1,3}(?:,\d{3})?(?:\.\d{2})?/, moneyText(fee));
-    return next === node.text ? node : { ...node, text: next };
+  if (node.type === 'text') {
+    const values = dollars(node.text);
+    if (!values.length || values.every((value) => sameMoney(value, fee))) return node;
+    if (values.length === 1) return { ...node, text: node.text.replace(/\$\s?\d{1,3}(?:,\d{3})?(?:\.\d{2})?/, moneyText(fee)) };
+    return { ...node, text: `${moneyText(fee)}.` };
   }
   if (node.type === 'stack' || node.type === 'grid' || node.type === 'section' || node.type === 'scroller') {
     return { ...node, children: node.children.map((child) => walk(child, fee)) };

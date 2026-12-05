@@ -63,7 +63,8 @@ import { hasLlm } from './llm';
 import { BROWSER_UA, collectPages, directPageText, ogImageOf, pageText } from './pages';
 import { softwarePriceAsk } from './vendorCatalog';
 import { askedPrice, askedTerm, citeAskedNode, fitAskedNodes, moneyText, pickRate, ratesIn } from './askedTerm';
-import { attachPhoneSources, citePhoneNode, phoneDirect } from './phonePrice';
+import { agreeCard } from './heroText';
+import { attachPhoneSources, citePhoneNode, discontinuedCard, phoneDirect } from './phonePrice';
 import { annualFeeNear, attachIssuerSources, citeFeeNode, issuerDirect } from './issuerFee';
 import { feeAsk } from './issuerCatalog';
 import { attachVendorSources, citeVendorNode, vendorDirect, vendorPlanPatches } from './vendorPrice';
@@ -709,9 +710,11 @@ async function design(send: Send, env: Env, req: DesignArgs, started: number, sc
     ? factAnswer(req.query, snippetCorpus) ?? factAnswer(req.query, factCorpus)
     : factAnswer(req.query, factCorpus) ?? factAnswer(req.query, snippetCorpus);
   if (facts) console.log(JSON.stringify({ zo: 'facts', lead: facts.lead }));
-  const opening = openingPrice(req.query, req.search.results);
+  const phoneCard = discontinuedCard(req.query, req.search.results);
+  const opening = phoneCard ? undefined : openingPrice(req.query, req.search.results);
+  const priced = !!(opening || phoneCard);
   // 1600 sits under the model floor, so a resolved price does not wait on composition. The hero is already on the stream.
-  const designReq: DesignRequest = { ...req, pages, brief, facts, context: fitContext(req.context, 4000) || undefined, rowImages, deadlineMs: opening ? 1600 : undefined };
+  const designReq: DesignRequest = { ...req, pages, brief, facts, context: fitContext(req.context, 4000) || undefined, rowImages, deadlineMs: priced ? 1600 : undefined };
   const shown = new Map<number, CardNode>();
   const subject = subjectWords(req.query, req.followup?.question);
   let head: Omit<AnswerCard, 'body'> | undefined;
@@ -851,7 +854,12 @@ async function design(send: Send, env: Env, req: DesignArgs, started: number, sc
     }
     indexes.forEach((index, i) => publish(index, quality[i] ?? EMPTY_STACK));
   };
-  if (opening) {
+  if (phoneCard) {
+    shown.set(0, phoneCard);
+    sentNode.set(0, JSON.stringify(phoneCard));
+    arrival.push(0);
+    sendRaw('node', { index: 0, node: phoneCard });
+  } else if (opening) {
     const line: CardNode = { type: 'text', text: `${opening.value}.`, size: 'lg' };
     shown.set(0, opening);
     shown.set(1, line);
@@ -1287,7 +1295,7 @@ async function design(send: Send, env: Env, req: DesignArgs, started: number, sc
     const lead = [...shown.keys()].sort((a, b) => a - b).find((index) => !['citations', 'actions', 'ticker'].includes(shown.get(index)!.type));
     if (lead !== undefined) publish(lead, namedListNode(askedNames, designReq.search.results));
   }
-  if (!chat && !opening && !phonePriceAsk(req.query)) await searchGaps();
+  if (!chat && !priced && !phonePriceAsk(req.query)) await searchGaps();
   separateObjects();
   republishFees();
   await showAskedFigure();
@@ -1341,6 +1349,14 @@ async function design(send: Send, env: Env, req: DesignArgs, started: number, sc
   settleVendor();
   settleAsked();
   settleCitations();
+  const settleHeroText = () => {
+    const indexes = [...shown.keys()].sort((a, b) => a - b);
+    const next = agreeCard(indexes.map((index) => shown.get(index)!));
+    indexes.forEach((index, i) => {
+      if (JSON.stringify(next[i]) !== JSON.stringify(shown.get(index))) publish(index, next[i]!);
+    });
+  };
+  settleHeroText();
   send('done', { ...summary, pagesRead: pages.length, ms: Date.now() - started, ...(designReq.search.results.some(isLiveScoreRow) ? { live: true } : {}) });
   if (pendingReview && !arrived.ready) {
     const review = await pendingReview;
@@ -1362,7 +1378,7 @@ async function design(send: Send, env: Env, req: DesignArgs, started: number, sc
   } else if (pendingReview) {
     mark(scope.ledger, 'reviewed');
   }
-  if (!chat && !opening) {
+  if (!chat && !priced) {
     try {
       const patch = await reviewComponents({
         query: designReq.followup?.question ?? designReq.query,

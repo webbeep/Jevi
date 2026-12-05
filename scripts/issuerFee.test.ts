@@ -37,5 +37,10 @@ const hero = citeFeeNode('Chase Sapphire Reserve annual fee', [source], { type: 
 assert.equal(hero.type === 'hero' && hero.value, '$795');
 const text = citeFeeNode('Chase Sapphire Reserve annual fee', [source], { type: 'text', text: 'The annual fee is $3,000.' });
 assert.equal(text.type === 'text' && text.text, 'The annual fee is $795.');
+const gold: SearchResult = { ...source, url: 'https://www.americanexpress.com/us/credit-cards/card/gold-card/', snippet: 'Annual fee $325', content: 'Annual fee $325', domain: 'americanexpress.com' };
+const zero = citeFeeNode('What is the American Express Gold Card annual fee in US dollars?', [gold], { type: 'text', text: '$0.' });
+assert.equal(zero.type === 'text' && zero.text, '$325.');
+const split = citeFeeNode('What is the American Express Gold Card annual fee in US dollars?', [gold], { type: 'text', text: 'The annual fee is $325, or $0.' });
+assert.equal(split.type === 'text' && split.text, '$325.');
 
 console.log('issuer fee ok');

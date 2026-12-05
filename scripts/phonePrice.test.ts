@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { citePhoneNode, pageKept, phonePriceIn } from '../server/phonePrice.ts';
+import { casePage, citePhoneNode, launchPrice, pageKept, phonePriceIn, retailNewPrice } from '../server/phonePrice.ts';
 import type { SearchResult } from '../shared/types.ts';
 
 const iphone = 'What is the iPhone 16 128GB unlocked starting price in the US?';
@@ -70,4 +70,67 @@ test('a phone card keeps the hero dollar and drops every other price', () => {
   assert.equal(JSON.stringify(card).includes('1,050'), false);
   assert.equal(JSON.stringify(card).includes('1,419'), false);
   assert.match(JSON.stringify(card), /\$1299\.99/);
+});
+
+const news = '<a>Galaxy S25 Ultra</a> starts at $1,299.99 with storage capacity options of 256GB, 512GB, and 1TB. '
+  + '<a>Galaxy S25+</a> starts at $999.99 with 256GB and 512GB storage options. '
+  + '<a>Galaxy S25</a> starts at $799.99 with 128GB and 256 GB options.';
+const pixelNews = 'Pixel 9, Pixel 9 Pro, and Pixel 9 Pro XL are all available for pre-order today starting at $799, $999, and $1099.';
+
+test('a discontinued phone uses the newsroom launch price for that model', () => {
+  assert.equal(launchPrice(news, 'galaxy s25', '128gb'), 799.99);
+  assert.equal(launchPrice(news, 'galaxy s25 ultra', '256gb'), 1299.99);
+  assert.equal(launchPrice(news, 'galaxy s25 ultra', '512gb'), undefined);
+  assert.equal(launchPrice(pixelNews, 'pixel 9', '128gb'), 799);
+});
+
+test('a retailer price is new, titled for this model, and sold by that retailer', () => {
+  const bestBuy = '<title>Samsung - Galaxy S25 128GB (Unlocked) - Navy</title> Your price for this item is $699.99';
+  assert.deepEqual(retailNewPrice(bestBuy, 'https://www.bestbuy.com/site/samsung-galaxy-s25-128gb-unlocked-navy/6612706.p', 'galaxy s25'), { amount: 699.99, seller: 'Best Buy' });
+  const refurbished = '<title>Samsung - Refurbished Excellent - Galaxy S25 Ultra 256GB (Unlocked) - Titanium Black</title> "customerPrice":1099.99';
+  assert.equal(retailNewPrice(refurbished, 'https://www.bestbuy.com/site/samsung-refurbished-galaxy-s25-ultra/6612723.p', 'galaxy s25 ultra'), undefined);
+  const gone = '<title>Google - Pixel 9 128GB (Unlocked) - Porcelain</title> This item is no longer available in new condition. "customerPrice":569.99';
+  assert.equal(retailNewPrice(gone, 'https://www.bestbuy.com/product/google-pixel-9-128gb-unlocked-porcelain/J39TC87LCG', 'pixel 9'), undefined);
+  const phoneCase = '<title>Google Pixel 9 Pro Case</title> Your price for this item is $29.99';
+  assert.equal(retailNewPrice(phoneCase, 'https://www.bestbuy.com/site/google-pixel-9-pro-case/123.p', 'pixel 9'), undefined);
+  assert.equal(casePage('https://store.google.com/us/product/pixel_9_pro_phone_case', 'Pixel 9 Pro Phone Case'), true);
+  const thirdParty = '<title>Samsung Galaxy S25 Cell Phone, 128GB, Unlocked</title> Sold by: Evergreen Renew Tech LLC $699.99 Ships from and sold by Amazon.com on a different item.';
+  assert.equal(retailNewPrice(thirdParty, 'https://www.amazon.com/dp/B0DP3FP5P3', 'galaxy s25'), undefined);
+  const amazon = '<title>Samsung Galaxy S25 Cell Phone, 128GB, Unlocked</title> Ships from and sold by Amazon.com "customerPrice":689.00';
+  assert.deepEqual(retailNewPrice(amazon, 'https://www.amazon.com/dp/B0EXAMPLE', 'galaxy s25'), { amount: 689, seller: 'Amazon' });
+  const ultraPage = '<title>Samsung - Galaxy S25 Ultra 256GB (Unlocked) - Titanium Gray</title> Your price for this item is $1,049.99';
+  assert.equal(retailNewPrice(ultraPage, 'https://www.bestbuy.com/site/samsung-galaxy-s25-ultra-256gb-unlocked-titanium-gray/6612724.p', 'galaxy s25'), undefined);
+});
+
+test('a phone the maker no longer sells leads with the launch price and one labeled retailer price', () => {
+  const rows: SearchResult[] = [
+    {
+      title: 'Samsung Galaxy S25',
+      url: 'https://news.samsung.com/us/samsung-galaxy-s25-series-sets-standard-of-ai-phone-true-ai-companion-unpacked2025/',
+      snippet: 'Launch MSRP $799.99.',
+      domain: 'news.samsung.com',
+      engines: ['web'],
+    },
+    {
+      title: 'Samsung Galaxy S25',
+      url: 'https://www.bestbuy.com/site/samsung-galaxy-s25-128gb-unlocked-navy/6612706.p',
+      snippet: 'Best Buy new $699.99.',
+      domain: 'bestbuy.com',
+      engines: ['web'],
+    },
+  ];
+  const card = citePhoneNode('What is the Samsung Galaxy S25 128GB unlocked starting price in the US?', rows, {
+    type: 'text',
+    text: 'Sold out.',
+  });
+  assert.equal(card.type, 'stack');
+  if (card.type !== 'stack') return;
+  const hero = card.children.find((child) => child.type === 'hero');
+  const text = card.children.find((child) => child.type === 'text');
+  const tile = card.children.find((child) => child.type === 'tile');
+  assert.equal(hero?.type === 'hero' && hero.value, '$799.99');
+  assert.equal(text?.type === 'text' && text.text, 'Samsung no longer sells the Galaxy S25 new. Launch price was $799.99.');
+  assert.equal(tile?.type === 'tile' && tile.label, 'Best Buy, new');
+  assert.equal(tile?.type === 'tile' && tile.value, '$699.99');
+  assert.equal(JSON.stringify(card).includes('case'), false);
 });
