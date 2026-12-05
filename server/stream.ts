@@ -78,6 +78,7 @@ import { anchoredFollowup, asksToCompare, comparisonFollow, cryptographyHint, fa
 import { calculationAnswer, isCalculationAsk, leadTaxedTotal, rateOnAmount, splitShare } from './calculate';
 import { acceptProductPhoto, appendAskedFact, comparisonRepair, comparisonTitle, dropShownDenials, keepComparedProducts, mentionsSide, missingSideNode, nameForms, placeSidePhotos, playbackHours, restoreSideTiles, stickerPrice } from './compareAnswer';
 import { cardGaps, citeForGap, gapSearchQuery, isLifeLabel, makerPageToRead, makerPlaybackCite, settleGap, type PieceGap } from './gapFill';
+import { howSources, shapeHowTo } from './howTo';
 import { keepChoices, keptChoices } from './stableChoices';
 import { factsElsewhere, quoteCorpus, withinSources, withoutRepeatedFacts, withoutShells, withVerbatimQuotes } from '../shared/shells';
 import { fxQuote, feedPcts, liveQuoteFacts, quoteRanges, withinFx, withinQuote } from '../shared/fxCard';
@@ -1262,6 +1263,16 @@ async function design(send: Send, env: Env, req: DesignArgs, started: number, sc
     const choices = [...shown.values()].find((node) => node.type === 'choices');
     if (choices) keepChoices(choicesFor, choices, scope.waitUntil);
   }
+  const settleHowTo = () => {
+    const question = questionOf();
+    const indexes = [...shown.keys()].sort((a, b) => a - b);
+    const rows = [...designReq.search.results, ...addedRows];
+    const next = shapeHowTo(question, indexes.map((index) => shown.get(index)), howSources(rows, designReq.pages));
+    if (!next) return;
+    indexes.forEach((index, i) => publish(index, next[i] ?? EMPTY_STACK));
+    let at = Math.max(-1, ...shown.keys());
+    for (let i = indexes.length; i < next.length; i++) publish(++at, next[i]!);
+  };
   const settleCitations = () => {
     const count = designReq.search.results.length + addedSources;
     const refs = citationRefs([...shown.values()], count);
@@ -1275,6 +1286,7 @@ async function design(send: Send, env: Env, req: DesignArgs, started: number, sc
     }
     publish(Math.max(-1, ...shown.keys()) + 1, { type: 'citations', refs });
   };
+  settleHowTo();
   settleCitations();
   send('done', { ...summary, pagesRead: pages.length, ms: Date.now() - started, ...(designReq.search.results.some(isLiveScoreRow) ? { live: true } : {}) });
   if (pendingReview && !arrived.ready) {
@@ -1317,6 +1329,7 @@ async function design(send: Send, env: Env, req: DesignArgs, started: number, sc
       console.log(JSON.stringify({ zo: 'precision-review', failed: String(err).slice(0, 120) }));
     }
   }
+  settleHowTo();
   settleCitations();
 }
 

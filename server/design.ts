@@ -31,6 +31,7 @@ import { diagramRegionIndex, diagramSlotAt, diagramsOn, dropModelDiagram, explic
 import { requestDiagram } from './diagramAsk';
 import { teamLogos } from './liveScore';
 import { askedFigureLines } from './hops';
+import { howToFallback, howToHeading, isHowToAsk } from './howTo';
 
 const GRAMMAR = `Each node is a JSON object with a "type" field.
 LAYOUT
@@ -751,6 +752,15 @@ function extractive(req: DesignRequest, on: DesignEvents): DesignSummary {
     const emitNode = bindVerdict(req, on.node);
     body.forEach((node, i) => emitNode(node, i));
     return { engine: 'extractive', removed: 0 };
+  }
+  if (isHowToAsk(asked)) {
+    const steps = howToFallback(asked, search.results, req.pages);
+    if (steps) {
+      on.head({ title: titleCase(howToHeading(asked) || asked), subtitle: patternById('steps').label });
+      const emitNode = bindVerdict(req, on.node);
+      steps.forEach((node, i) => emitNode(node, i));
+      return { engine: 'extractive', removed: 0 };
+    }
   }
   const cands = candidates(search);
   const stats = extractStats(cands, 4);

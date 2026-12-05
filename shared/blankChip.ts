@@ -72,11 +72,13 @@ function walk(node: CardNode, hits: Hit[], topic: string, seen: { filled: boolea
     return;
   }
   if (node.type === 'steps') {
-    const detailed = node.items.some((item) => item.detail && !hole(item.detail));
+    const instruction = (title: string) => bare(title).split(/\s+/).length >= 6;
+    const detailed = node.items.some((item) => (item.detail && !hole(item.detail)) || instruction(item.title));
     if (detailed) seen.filled = true;
     node.items.forEach((item) => {
       const title = bare(item.title);
-      if (!title || !detailed || (item.detail && !hole(item.detail))) return;
+      // A title that already states the instruction is the step. A one-word label with no detail is the hole.
+      if (!title || instruction(title) || !detailed || (item.detail && !hole(item.detail))) return;
       const where = topic ? ` of ${topic}` : '';
       push(hits, 3, `What happens during the ${lowerFirst(title)} step${where}?`);
     });
