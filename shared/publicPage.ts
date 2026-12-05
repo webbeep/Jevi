@@ -238,21 +238,23 @@ export function renderAnswerHtml(page: PublicAnswer, origin: string): string {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>${esc(page.title)} · ZO</title>
+  <title>${esc(page.title)}</title>
   <meta name="description" content="${esc(page.description)}" />
   <link rel="canonical" href="${esc(url)}" />
   <meta name="robots" content="${isFollowupSlug(page.slug) ? 'noindex, follow' : 'index, follow'}" />
   <meta property="og:type" content="article" />
-  <meta property="og:title" content="${esc(page.title)}" />
+  <meta property="og:title" content="zo" />
   <meta property="og:description" content="${esc(page.description)}" />
   <meta property="og:url" content="${esc(url)}" />
   <meta property="og:image" content="${esc(image)}" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="${esc(page.description ? `${page.title}. ${page.description}` : page.title)}" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="${esc(page.title)}" />
+  <meta name="twitter:title" content="zo" />
   <meta name="twitter:description" content="${esc(page.description)}" />
   <meta name="twitter:image" content="${esc(image)}" />
+  <meta name="twitter:image:alt" content="${esc(page.title)}" />
   <style>
     body { margin: 0; font: 18px/1.5 Georgia, serif; background: #f7f7f5; color: #141414; }
     main { max-width: 40rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }

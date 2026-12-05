@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { answerSlug, publicAnswerFromFrames, renderAnswerHtml, shareCardFromFrames, shareView } from '../shared/publicPage.ts';
 import { shareDocument } from '../shared/crawler.ts';
-import { cardPng } from '../server/ogPng.ts';
+import { cardPng, shareCardRgb } from '../server/ogPng.ts';
 
 const frame = (event: string, data: unknown) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
 
@@ -19,9 +19,10 @@ test('a finished card becomes indexable HTML with its title, description, and bo
   ]);
   assert.ok(page);
   const html = renderAnswerHtml(page, 'https://zo2.pages.dev');
-  assert.match(html, /<title>Kindle and Kobo · ZO<\/title>/);
+  assert.match(html, /<title>Kindle and Kobo<\/title>/);
   assert.match(html, /name="robots" content="index, follow"/);
-  assert.match(html, /property="og:title" content="Kindle and Kobo"/);
+  assert.match(html, /property="og:title" content="zo"/);
+  assert.match(html, /name="twitter:title" content="zo"/);
   assert.doesNotMatch(html, /Good search should be free/);
   assert.match(html, /name="description" content="A side by side look"/);
   assert.match(html, /rel="canonical" href="https:\/\/zo2\.pages\.dev\/a\/kindle-vs-kobo-[a-f0-9]{8}"/);
@@ -110,11 +111,27 @@ test('a picker is not stored as a share card', () => {
   );
 });
 
-test('an answer card image is a PNG', async () => {
-  const png = await cardPng('Kindle and Kobo');
+test('an answer card image is a PNG of that card, not a flat panel', async () => {
+  const png = await cardPng('Kindle and Kobo', '8,849 m');
   assert.equal(png[0], 137);
   assert.equal(png[1], 80);
   assert.equal(png[2], 78);
   assert.equal(png[3], 71);
   assert.ok(png.length > 1000);
+  const withFigure = shareCardRgb('Kindle and Kobo', '8,849 m');
+  const other = shareCardRgb('A different title', '$14.99');
+  const bare = shareCardRgb('Kindle and Kobo');
+  assert.notDeepEqual(withFigure, other);
+  assert.notDeepEqual(withFigure, bare);
+  let colored = 0;
+  let bright = 0;
+  for (let i = 0; i < withFigure.length; i += 3) {
+    const r = withFigure[i] ?? 0;
+    const g = withFigure[i + 1] ?? 0;
+    const b = withFigure[i + 2] ?? 0;
+    if (Math.abs(r - g) > 8 || Math.abs(g - b) > 8) colored += 1;
+    if (r > 220 && g > 220 && b > 220) bright += 1;
+  }
+  assert.ok(colored > 1000, 'the background is not a flat gray');
+  assert.ok(bright > 200, 'the title and figure are drawn');
 });
