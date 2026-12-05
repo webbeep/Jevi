@@ -117,4 +117,8 @@ const hulu = await statedRateLines('hulu', huluPage);
 assert.equal(pickRate(askedTerm('What is the Hulu with ads price per month in the US?'), ratesIn(hulu)), 12.49);
 assert.equal(pickRate(askedTerm('What is the Hulu price per month in the US?'), ratesIn(hulu)), 12.49);
 
+const youtube = await statedRateLines('youtube', '{"text":"Individual"}],"subtitle":{"runs":[{"text":"1-month trial for $0"},{"text":" • Then "},{"text":"$15.99/month"}]}}{"text":"Family"}],"subtitle":{"runs":[{"text":"Then "},{"text":"$26.99/month"}]}}');
+assert.equal(pickRate(askedTerm('What is the YouTube Premium individual price per month in the US?'), ratesIn(youtube)), 15.99);
+assert.equal(pickRate(askedTerm('What is the YouTube Family plan price per month in the US?'), ratesIn(youtube)), 26.99);
+
 console.log('asked term ok');

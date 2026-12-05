@@ -19,8 +19,8 @@ interface PhonePage {
 const PHONES: PhonePage[] = [
   { model: 'iphone 16 pro', url: 'https://www.apple.com/newsroom/2024/09/apple-debuts-iphone-16-pro-and-iphone-16-pro-max/', maker: 'Apple' },
   { model: 'iphone 16', url: 'https://www.apple.com/us/shop/buy-iphone/iphone-16', maker: 'Apple' },
-  { model: 'galaxy s25 ultra', url: 'https://www.samsung.com/us/smartphones/galaxy-s25-ultra/', maker: 'Samsung' },
-  { model: 'galaxy s25', url: 'https://www.samsung.com/us/smartphones/galaxy-s25/', maker: 'Samsung' },
+  { model: 'galaxy s25 ultra', url: 'https://www.samsung.com/us/smartphones/galaxy-s25-ultra/buy/', maker: 'Samsung' },
+  { model: 'galaxy s25', url: 'https://www.samsung.com/us/smartphones/galaxy-s25/buy/', maker: 'Samsung' },
   { model: 'pixel 9', url: 'https://store.google.com/us/product/pixel_9?hl=en-US', maker: 'Google' },
 ];
 
@@ -94,11 +94,26 @@ export function phonePriceIn(raw: string, model: string, storage?: string): { ms
       break;
     }
   }
-  if (msrp === undefined) return undefined;
+  if (msrp === undefined) {
+    const listed = plainListPrice(raw, model, storage);
+    if (listed === undefined) return undefined;
+    return { msrp: listed };
+  }
   const unlocked = raw.match(/Connect to any carrier later[\s\S]{0,240}?\$(\d+(?:\.\d{2})?)/i);
   const now = unlocked ? Number(unlocked[1]) : undefined;
   const sale = now !== undefined && now < msrp && now >= 50 ? now : undefined;
   return sale === undefined ? { msrp } : { msrp, sale };
+}
+
+/** A list price written next to the model and the asked storage, not a monthly payment. */
+function plainListPrice(raw: string, model: string, storage?: string): number | undefined {
+  const plain = raw.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  const want = (storage ?? '128gb').replace('gb', '\\s?gb');
+  const window = plain.match(new RegExp(`${model.replace(/\s+/g, '\\s+')}[\\s\\S]{0,180}?${want}[\\s\\S]{0,48}?\\$(\\d{1,3}(?:,\\d{3})?(?:\\.\\d{2})?)`, 'i'))
+    ?? plain.match(new RegExp(`${want}[\\s\\S]{0,48}?\\$(\\d{1,3}(?:,\\d{3})?(?:\\.\\d{2})?)[\\s\\S]{0,180}?${model.replace(/\s+/g, '\\s+')}`, 'i'));
+  const amount = window ? Number(window[1]!.replace(/,/g, '')) : undefined;
+  if (amount === undefined || amount < 200 || amount > 2500) return undefined;
+  return amount;
 }
 
 function hostOf(url: string): string {
@@ -130,18 +145,34 @@ export async function attachPhoneSources(query: string, results: SearchResponse)
   } catch {
     raw = '';
   }
-  const offer = raw ? phonePriceIn(raw, phone.model, askedStorage(query)) : undefined;
-  if (!offer) return results;
+  const storage = askedStorage(query);
+  let offer = raw ? phonePriceIn(raw, phone.model, storage) : undefined;
+  let url = phone.url;
+  if (!offer) {
+    const listed = results.results.find((item) => {
+      if (!usMakerUrl(item.url)) return false;
+      const blob = `${item.title} ${item.url} ${item.snippet ?? ''}`;
+      if (/\b(?:re[- ]?newed|refurbished|pre[- ]?owned)\b/i.test(blob)) return false;
+      return plainListPrice(`${item.title} ${item.snippet ?? ''} ${item.content ?? ''}`, phone.model, storage) !== undefined;
+    });
+    const amount = listed ? plainListPrice(`${listed.title} ${listed.snippet ?? ''} ${listed.content ?? ''}`, phone.model, storage) : undefined;
+    if (listed && amount !== undefined) {
+      offer = { msrp: amount };
+      url = listed.url;
+    }
+  }
+  const kept = results.results.filter((item) => usMakerUrl(item.url) && !/\b(?:re[- ]?newed|refurbished|pre[- ]?owned)\b/i.test(`${item.title} ${item.url}`));
+  if (!offer) return kept.length === results.results.length ? results : { ...results, results: kept };
   const snippet = `Unlocked MSRP ${moneyText(offer.msrp)}.`;
   const row: SearchResult = {
     title: `${phone.maker} ${phone.model}`,
-    url: phone.url,
+    url,
     snippet,
     content: snippet,
-    domain: hostOf(phone.url),
+    domain: hostOf(url),
     engines: ['web'],
   };
-  const rest = results.results.filter((item) => item.url !== phone.url);
+  const rest = kept.filter((item) => item.url !== url);
   return { ...results, results: [row, ...rest] };
 }
 

@@ -141,7 +141,7 @@ export async function issuerDirect(query: string): Promise<SearchResponse | unde
       });
       if (!response.ok) return undefined;
       const fee = annualFeeNear(await response.text());
-      if (fee === undefined) return undefined;
+      if (fee === undefined || fee === 0) return undefined;
       const snippet = `Annual fee ${moneyText(fee)}.`;
       const row: SearchResult = {
         title: card.names[0] ?? 'Card',

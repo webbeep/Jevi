@@ -106,6 +106,15 @@ function netflixLines(raw: string): string {
   return lines.join('\n');
 }
 
+function youtubeLines(raw: string): string {
+  const lines: string[] = [];
+  const individual = raw.match(/"text":"Individual"\}[\s\S]{0,220}?Then[\s\S]{0,80}?\$(\d+(?:\.\d{2})?)/)?.[1];
+  const family = raw.match(/"text":"Family"\}[\s\S]{0,220}?Then[\s\S]{0,80}?\$(\d+(?:\.\d{2})?)/)?.[1];
+  if (individual && Number(individual) > 0) lines.push(`Premium billed monthly $${individual}`);
+  if (family && Number(family) > 0) lines.push(`Family billed monthly $${family}`);
+  return lines.join('\n');
+}
+
 function huluLines(raw: string): string {
   const lines: string[] = [];
   const basic = raw.match(/"slug"\s*:\s*"hulu"[\s\S]{0,700}?"ctaText"\s*:\s*"\$(\d+(?:\.\d{2})?)/i)?.[1];
@@ -165,6 +174,7 @@ export async function statedRateLines(vendorId: string, raw: string): Promise<st
   if (vendorId === 'spotify') return spotifyLines(raw);
   if (vendorId === 'netflix') return netflixLines(raw);
   if (vendorId === 'hulu') return huluLines(raw);
+  if (vendorId === 'youtube') return youtubeLines(raw);
   return '';
 }
 
@@ -339,7 +349,7 @@ export function fitAskedNodes(query: string, results: readonly SearchResult[], n
   const amount = pickRate(term, rates) ?? labeledRate(term, nodes);
   if (amount === undefined) return [...nodes];
   const fitted = nodes.map((node) => walk(node, term, amount, { text: false }));
-  return term.period === 'year' ? fitted : stampAnnual(fitted, term, rates, amount);
+  return term.period === 'year' || !/\bfigma\b/i.test(query) ? fitted : stampAnnual(fitted, term, rates, amount);
 }
 
 function stampAnnual(nodes: CardNode[], term: AskedTerm, rates: readonly Rate[], amount: number): CardNode[] {

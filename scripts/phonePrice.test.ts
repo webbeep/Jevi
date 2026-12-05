@@ -11,6 +11,8 @@ test('maker full price is the unlocked price, not the carrier price', () => {
   assert.equal(phonePriceIn(catalog, 'iphone 16', '256gb')?.msrp, 929);
   assert.equal(phonePriceIn('iPhone 16 Pro Max starts at $1,199. iPhone 16 Pro starts at $999.', 'iphone 16 pro', '128gb')?.msrp, 999);
   assert.equal(phonePriceIn('iPhone 16 Pro starts at $999.', 'iphone 16 pro', '256gb'), undefined);
+  assert.equal(phonePriceIn('Galaxy S25 Unlocked 128GB Navy $799.99 or 33.34/mo. 256GB $899.99', 'galaxy s25', '128gb')?.msrp, 799.99);
+  assert.equal(phonePriceIn('Storage 256GB $1,299.99 512GB $1,419.99 Galaxy S25 Ultra', 'galaxy s25 ultra', '256gb')?.msrp, 1299.99);
   const sale = '{"price":{"fullPrice":829.00},"name":"iPhone 16 128GB Black"} Connect to any carrier later <span class="current_price">$799.00</span>';
   assert.deepEqual(phonePriceIn(sale, 'iphone 16', '128gb'), { msrp: 829, sale: 799 });
 });

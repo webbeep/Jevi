@@ -1287,7 +1287,7 @@ async function design(send: Send, env: Env, req: DesignArgs, started: number, sc
     const lead = [...shown.keys()].sort((a, b) => a - b).find((index) => !['citations', 'actions', 'ticker'].includes(shown.get(index)!.type));
     if (lead !== undefined) publish(lead, namedListNode(askedNames, designReq.search.results));
   }
-  if (!chat && !opening) await searchGaps();
+  if (!chat && !opening && !phonePriceAsk(req.query)) await searchGaps();
   separateObjects();
   republishFees();
   await showAskedFigure();
