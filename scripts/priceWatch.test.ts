@@ -83,6 +83,14 @@ test('a cited price is watchable and an uncited number is not', () => {
     { type: 'stat', label: 'Elevation', value: '29,032 ft [1]' },
   ])), undefined);
 
+  const citedApart = watchTarget(card('Annual fee', [
+    { type: 'hero', value: '$325', label: 'Annual fee' },
+    { type: 'citations', refs: [1] },
+  ]));
+  assert.equal(citedApart?.price, 325);
+  assert.equal(citedApart?.currency, 'USD');
+  assert.equal(citedApart?.label, 'Annual fee');
+
   const free = watchTarget(card('Northwind', [
     { type: 'hero', value: '$0', label: 'Northwind', caption: 'per month [1]' },
   ]));

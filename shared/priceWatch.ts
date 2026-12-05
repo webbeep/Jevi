@@ -4,6 +4,7 @@
  */
 
 import type { AnswerCard, CardNode } from './card';
+import { citedFigure } from './citedFigure';
 import { formatMoney } from './pricing';
 import { TICKER_SYMBOL } from './ticker';
 import { findTicker } from './tickerNotes';
@@ -184,5 +185,10 @@ export function watchTarget(card: Pick<AnswerCard, 'title' | 'body'>): WatchTarg
     const quote = make(ticker.name || ticker.symbol, ticker.series.price, ticker.currency || 'USD', ticker.symbol);
     if (quote) return quote;
   }
-  return walk(card.body, title || 'Price');
+  const onNode = walk(card.body, title || 'Price');
+  if (onNode) return onNode;
+  const figure = citedFigure(card);
+  const money = figure ? readMoney(figure) : undefined;
+  if (!money) return undefined;
+  return make(title || 'Price', money.amount, money.currency);
 }
