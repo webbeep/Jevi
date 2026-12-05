@@ -1,6 +1,6 @@
 import { saltedHash, sha256Hex } from './crypto.ts';
 import { readCookie, verifyDevice } from './device.ts';
-import { authEnabled, d1, intEnv, sessionSecret, testBypass } from './env.ts';
+import { authEnabled, benchBypass, d1, intEnv, sessionSecret, testBypass } from './env.ts';
 import type { Env } from '../util.ts';
 import { currentUser, type ZoUser } from './session.ts';
 
@@ -221,7 +221,8 @@ function deny(count: number, limit: number, signedIn: boolean, reason: GateReaso
  * for that counted ask. Any other retry counts. The check is one D1 batch.
  * A missing window table or a D1 error counts the ask; if that write also fails,
  * the ask is allowed and nothing is thrown. No D1 binding: allow, no headers.
- * Test token: allow without counting. AUTH_ENABLED off: count and set headers, never 401.
+ * Test token and the bench token allow without counting, so a bench run is not a retention row.
+ * AUTH_ENABLED off: count and set headers, never 401.
  * `count: false` is the one follow-up for a blank still on a card: it does not bump usage and it is not blocked by the daily cap.
  */
 export async function applyGate(
@@ -232,7 +233,7 @@ export async function applyGate(
   question?: string,
   count = true,
 ): Promise<GateDecision> {
-  if (testBypass(request, env)) return { ok: true };
+  if (testBypass(request, env) || benchBypass(request, env)) return { ok: true };
   const db = d1(env);
   if (!db) return { ok: true };
 

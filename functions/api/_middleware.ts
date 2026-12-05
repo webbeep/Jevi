@@ -1,5 +1,5 @@
 import { ensureDevice, stampDevice, withDevice } from '../../server/auth/device';
-import { sessionSecret, testBypass } from '../../server/auth/env';
+import { benchBypass, sessionSecret, testBypass } from '../../server/auth/env';
 import { Env, json } from '../../server/util';
 
 /**
@@ -8,7 +8,8 @@ import { Env, json } from '../../server/util';
  * Limits: RL_STREAM_PER_MIN (default 30) for /api/stream, RL_TYPEAHEAD_PER_MIN
  * (default 120) for /api/suggest-typeahead, RL_API_PER_MIN (default 60) for the
  * rest. /api/health is exempt. Set a limit to 0 to disable it.
- * X-ZO-Test-Token matching ZO_TEST_TOKEN skips this limiter (the daily gate checks it too).
+ * X-ZO-Test-Token matching ZO_TEST_TOKEN, and X-Zo-Bench matching ZO_BENCH_TOKEN, skip this limiter.
+ * The daily gate checks the same headers and does not count those asks.
  */
 const WINDOW_MS = 60_000;
 const MAX_KEYS = 5_000;
@@ -35,7 +36,7 @@ export const onRequest: PagesFunction<Env> = async ({ request, env, next }) => {
 
   const path = url.pathname.replace(/\/+$/, '');
   if (path === '/api/health' || forwarded.method === 'OPTIONS') return finish(await next(forwarded));
-  if (testBypass(forwarded, env)) {
+  if (testBypass(forwarded, env) || benchBypass(forwarded, env)) {
     // Forced QA faults (x-zo-test-force) leave no trace on the client: no device cookie, no session.
     if (forwarded.headers.has('x-zo-test-force')) return next(forwarded);
     return finish(await next(forwarded));

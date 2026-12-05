@@ -181,6 +181,53 @@ test('signed-in users use the signed-in cap', async () => {
   }
 });
 
+test('a bench token is not counted and a normal anon request still stops at 50', async () => {
+  const { db, env } = mem();
+  env.AUTH_ENABLED = 'true';
+  env.ZO_BENCH_TOKEN = 'bench-token';
+  const day = new Date('2026-10-07T00:00:00Z');
+  const benchHeaders = { 'CF-Connecting-IP': IP, 'x-zo-bench': 'bench-token' };
+  for (let i = 0; i < 5; i++) {
+    const decision = await applyGate(new Request('http://127.0.0.1/api/stream', { headers: benchHeaders }), env, day, nobody);
+    assert.equal(decision.ok, true);
+  }
+  assert.equal(keys(db).length, 0);
+  const wrong = await applyGate(
+    new Request('http://127.0.0.1/api/stream', { headers: { 'CF-Connecting-IP': IP, 'x-zo-bench': 'nope' } }),
+    env,
+    day,
+    nobody,
+  );
+  assert.equal(wrong.ok, true);
+  assert.equal(keys(db).length, 1);
+  const anonHeaders = { 'CF-Connecting-IP': '203.0.113.77' };
+  let blocked = false;
+  for (let i = 0; i < 51; i++) {
+    const decision = await applyGate(new Request('http://127.0.0.1/api/stream', { headers: anonHeaders }), env, day, nobody);
+    if (i < 50) assert.equal(decision.ok, true);
+    else {
+      blocked = !decision.ok;
+      if (!decision.ok) {
+        assert.equal(decision.body.reason, 'ip');
+        assert.equal(decision.body.limit, 50);
+        assert.equal(decision.body.used, 50);
+        assert.equal(decision.body.signedIn, false);
+      }
+    }
+  }
+  assert.equal(blocked, true);
+  const event = await recordEvent(
+    new Request('http://127.0.0.1/api/events', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-zo-bench': 'bench-token' },
+      body: JSON.stringify({ name: 'answer_done' }),
+    }),
+    env,
+  );
+  assert.equal(event.status, 204);
+  assert.equal((db.prepare('SELECT COUNT(*) AS n FROM events').get() as { n: number }).n, 0);
+});
+
 test('test token bypasses the daily gate', async () => {
   const { db, env } = mem();
   env.AUTH_ENABLED = 'true';

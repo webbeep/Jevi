@@ -30,3 +30,13 @@ export function testBypass(request: Request, env: Env): boolean {
   if (!expected) return false;
   return safeEqual(request.headers.get('x-zo-test-token') || '', expected);
 }
+
+/**
+ * Bench runs send X-Zo-Bench. It matches ZO_BENCH_TOKEN in constant time.
+ * A missing or wrong token does not match, and the header is not a secret to log.
+ */
+export function benchBypass(request: Request, env: Env): boolean {
+  const expected = env.ZO_BENCH_TOKEN;
+  if (!expected) return false;
+  return safeEqual(request.headers.get('x-zo-bench') || '', expected);
+}

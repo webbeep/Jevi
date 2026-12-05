@@ -1,7 +1,7 @@
 import type { Env } from '../util.ts';
 import { json } from '../util.ts';
 import { readCookie, verifyDevice } from './device.ts';
-import { d1, sessionSecret } from './env.ts';
+import { benchBypass, d1, sessionSecret } from './env.ts';
 import { currentUser } from './session.ts';
 
 export const EVENT_NAMES = [
@@ -63,6 +63,8 @@ function cleanProps(value: unknown): unknown {
 }
 
 export async function recordEvent(request: Request, env: Env): Promise<Response> {
+  // A bench request is not a person coming back. It does not enter the retention counts.
+  if (benchBypass(request, env)) return drop();
   const declared = Number(request.headers.get('content-length') || '');
   if (Number.isFinite(declared) && declared > EVENT_MAX_BYTES) return drop();
   const raw = await request.text();

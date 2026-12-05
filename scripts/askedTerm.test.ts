@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { askedPrice, askedTerm, citeAskedNode, perMonth, pickRate, ratesIn, statedRateLines } from '../server/askedTerm';
+import { askedPrice, askedTerm, citeAskedNode, fitAskedNodes, perMonth, pickRate, ratesIn, statedRateLines } from '../server/askedTerm';
 import type { SearchResult } from '../shared/types';
 
 const notion = 'What is the Notion Plus price per member per month when billed monthly?';
@@ -64,5 +64,33 @@ if (notionCard.type === 'stack') {
   assert.equal(text && text.type === 'text' && text.text.startsWith('$12'), true);
   assert.equal(text && text.type === 'text' && text.text.includes('$10'), false);
 }
+
+assert.equal(askedPrice('iPhone 16 Pro 128GB unlocked starting price'), false);
+
+const notionParts = fitAskedNodes(notion, [row(lines)], [
+  { type: 'hero', value: '$12', label: 'Plus', caption: 'per member / month' },
+  { type: 'tile', label: 'Yearly', value: '$10', sub: 'billed annually' },
+]);
+assert.equal(notionParts[0]?.type === 'hero' && notionParts[0].value, '$12');
+assert.equal(notionParts[1]?.type === 'stack' && notionParts[1].children.length === 0, true);
+
+const githubHero = fitAskedNodes('What is the GitHub Team price per user per month?', [row('Team billed monthly $4 per user / month\nEnterprise billed monthly $21 per user / month')], [
+  { type: 'hero', value: '$21', label: 'per user / mo' },
+  { type: 'tile', label: 'first-year', value: '$4' },
+]);
+assert.equal(githubHero[0]?.type === 'hero' && githubHero[0].value, '$4');
+assert.equal(githubHero[1]?.type === 'stack' && githubHero[1].children.length === 0, true);
+
+const figma = fitAskedNodes('Figma Professional per full seat per month', [row('Professional billed annually $16 per full seat / month')], [
+  { type: 'hero', value: '$16', caption: 'Billed annually' },
+  { type: 'tile', label: 'Monthly', value: '$20' },
+]);
+assert.equal(figma[0]?.type === 'hero' && figma[0].value, '$20');
+assert.equal(figma[0]?.type === 'hero' && figma[0].caption, undefined);
+assert.equal(figma[1]?.type === 'tile' && figma[1].value, '$20');
+
+const ghPage = '"heading":"Team","displayPrice":"$4 USD per user/month" "heading":"Enterprise","displayPrice":"$21 USD per user/month"';
+const ghLines = await statedRateLines('github', ghPage);
+assert.equal(pickRate(askedTerm('GitHub Team per user per month'), ratesIn(ghLines)), 4);
 
 console.log('asked term ok');

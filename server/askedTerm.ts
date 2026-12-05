@@ -1,5 +1,6 @@
 import type { CardNode } from '../shared/card';
 import type { SearchResult } from '../shared/types';
+import { askedModel } from './brandPrice';
 import { BROWSER_UA } from './pages';
 
 /**
@@ -33,9 +34,10 @@ export function askedTerm(query: string): AskedTerm {
   return { period, plan, ads };
 }
 
-/** A software or subscription price, not a card's annual fee. */
+/** A software or subscription price, not a card's annual fee and not a phone. */
 export function askedPrice(query: string): boolean {
   if (/\bannual fee\b/i.test(query)) return false;
+  if (askedModel(query)) return false;
   const term = askedTerm(query);
   if (term.ads) return true;
   if (!/\b(?:price|prices|pricing|cost|costs|per month|per year)\b/i.test(query)) return false;
@@ -70,6 +72,13 @@ function figmaLines(raw: string): string {
   const plain = raw.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   const amount = plain.match(/Professional[\s\S]{0,240}?\$(\d+(?:\.\d{2})?)\s*\/\s*mo/i)?.[1];
   return amount ? `Professional billed annually $${amount} per full seat / month` : '';
+}
+
+function githubLines(raw: string): string {
+  const lines: string[] = [];
+  const re = /"heading"\s*:\s*"(Team|Enterprise|Free)"\s*,\s*"displayPrice"\s*:\s*"\$(\d+(?:\.\d{2})?)\s*USD\s*per user\/month"/gi;
+  for (const match of raw.matchAll(re)) lines.push(`${match[1]} billed monthly $${match[2]} per user / month`);
+  return lines.join('\n');
 }
 
 function disneyLines(raw: string): string {
@@ -110,6 +119,7 @@ export async function statedRateLines(vendorId: string, raw: string): Promise<st
   }
   if (vendorId === 'notion') return notionLines(raw);
   if (vendorId === 'figma') return figmaLines(raw);
+  if (vendorId === 'github') return githubLines(raw);
   if (vendorId === 'disney') return disneyLines(raw);
   return '';
 }
@@ -127,7 +137,8 @@ export function ratesIn(text: string): Rate[] {
       amount: Number(match[3]),
     });
   }
-  for (const match of text.matchAll(/\b(Team|Plus|Pro|Professional|Standard|Premium|Enterprise|Free)\b[^.\n]{0,70}\$\s?(\d+(?:\.\d{2})?)[^.\n]{0,40}per (?:user|seat|member|editor) \/ month/gi)) {
+  for (const match of text.matchAll(/\b(Team|Plus|Pro|Professional|Standard|Premium|Enterprise|Free)\b[^.\n]{0,80}?\$\s?(\d+(?:\.\d{2})?)[^.\n]{0,48}?per\s+(?:user|seat|member|editor|full seat)\s*\/\s*month/gi)) {
+    if (/\b(?:annually|annual|yearly)\b/i.test(match[0])) continue;
     out.push({ plan: match[1], period: 'month', amount: Number(match[2]) });
   }
   return out;
@@ -165,11 +176,11 @@ function sameMoney(amount: number, value: number): boolean {
 
 function keepTile(node: Extract<CardNode, { type: 'tile' }>, term: AskedTerm, amount: number): boolean {
   const value = dollars(`${node.value ?? ''}`)[0];
-  if (value === undefined || value === 0) return true;
-  if (!sameMoney(value, amount)) return false;
+  if (value === undefined) return true;
+  if (value === 0 || !sameMoney(value, amount)) return false;
   const named = PLANS.find((name) => new RegExp(`\\b${name}\\b`, 'i').test(node.label));
   if (term.plan && named && named.toLowerCase() !== term.plan.toLowerCase()) return false;
-  if (term.period === 'month' && /\bannual/i.test(node.label)) return false;
+  if (term.period === 'month' && /\b(?:annual|annually|yearly)\b/i.test(`${node.label} ${node.sub ?? ''}`)) return false;
   if (term.period === 'year' && /\bmonth/i.test(node.label) && !/\bannual/i.test(node.label)) return false;
   if (term.plan && !named && !new RegExp(`\\b${term.plan}\\b`, 'i').test(`${node.label} ${node.sub ?? ''}`)) {
     if (term.period === 'month' && /\bmonth/i.test(node.label)) return true;
@@ -187,11 +198,22 @@ function scrub(text: string, amount: number, lead: boolean): string {
   return next;
 }
 
+function periodOf(text: string): 'month' | 'year' | undefined {
+  const cleaned = text.replace(/\bfirst[- ]year\b/gi, ' ');
+  if (/\b(?:annual|annually|yearly|per year|billed annually)\b/i.test(cleaned)) return 'year';
+  if (/\b(?:monthly|per month|billed monthly|\/mo)\b/i.test(cleaned)) return 'month';
+  return undefined;
+}
+
 function walk(node: CardNode, term: AskedTerm, amount: number, lead: { text: boolean }): CardNode {
   if (node.type === 'hero') {
+    const caption = node.caption && periodOf(node.caption) && periodOf(node.caption) !== term.period ? undefined : node.caption;
     const spoken = dollars(node.value)[0];
-    if (spoken !== undefined && sameMoney(spoken, amount)) return node;
-    return { ...node, value: moneyText(amount) };
+    if (spoken !== undefined && sameMoney(spoken, amount) && caption === node.caption) return node;
+    return { ...node, value: moneyText(amount), caption };
+  }
+  if (node.type === 'tile') {
+    return keepTile(node, term, amount) ? node : { type: 'stack', children: [] };
   }
   if (node.type === 'text') {
     const first = !lead.text;
@@ -208,12 +230,18 @@ function walk(node: CardNode, term: AskedTerm, amount: number, lead: { text: boo
   }
   if (node.type === 'stack' || node.type === 'grid' || node.type === 'section' || node.type === 'scroller') {
     const mapped = node.children.map((child) => walk(child, term, amount, lead));
-    const tiles = mapped.filter((child) => child.type === 'tile');
-    if (tiles.length < 2) return { ...node, children: mapped };
-    const prices = tiles.filter((tile) => keepTile(tile, term, amount)).slice(0, 1);
-    const rest = mapped.filter((child) => child.type !== 'tile');
-    const children = [...rest, ...prices];
-    return { ...node, children: children.length ? children : mapped };
+    let priced = false;
+    const children = mapped.filter((child) => {
+      if (child.type === 'stack' && child.children.length === 0) return false;
+      if (child.type !== 'tile') return true;
+      if (!keepTile(child, term, amount)) return false;
+      const value = dollars(`${child.value ?? ''}`)[0];
+      if (value === undefined) return true;
+      if (priced) return false;
+      priced = true;
+      return true;
+    });
+    return { ...node, children };
   }
   if (node.type === 'tabs') {
     return { ...node, tabs: node.tabs.map((tab) => ({ ...tab, children: tab.children.map((child) => walk(child, term, amount, lead)) })) };
@@ -221,12 +249,50 @@ function walk(node: CardNode, term: AskedTerm, amount: number, lead: { text: boo
   return node;
 }
 
-/** The hero matches the asked term, and a repeated rate for another plan is dropped. */
-export function citeAskedNode(query: string, results: readonly SearchResult[], node: CardNode): CardNode {
-  if (!askedPrice(query)) return node;
+function collectHints(nodes: readonly CardNode[]): { amount: number; period?: 'month' | 'year' }[] {
+  const hints: { amount: number; period?: 'month' | 'year' }[] = [];
+  const visit = (node: CardNode) => {
+    if (node.type === 'hero') {
+      const amount = dollars(node.value)[0];
+      if (amount !== undefined) hints.push({ amount, period: periodOf(`${node.label ?? ''} ${node.caption ?? ''} ${node.unit ?? ''}`) });
+    } else if (node.type === 'tile') {
+      const amount = dollars(node.value ?? '')[0];
+      if (amount !== undefined) hints.push({ amount, period: periodOf(`${node.label} ${node.sub ?? ''}`) });
+    } else if (node.type === 'stack' || node.type === 'grid' || node.type === 'section' || node.type === 'scroller') {
+      node.children.forEach(visit);
+    } else if (node.type === 'tabs') {
+      node.tabs.forEach((tab) => tab.children.forEach(visit));
+    }
+  };
+  nodes.forEach(visit);
+  return hints;
+}
+
+/** A monthly label is the asked rate when the lead on the card is the annual price. */
+function labeledRate(term: AskedTerm, nodes: readonly CardNode[]): number | undefined {
+  if (term.period !== 'month' && term.period !== 'year') return undefined;
+  const hints = collectHints(nodes);
+  const wanted = hints.filter((hint) => hint.period === term.period);
+  const other = hints.filter((hint) => hint.period && hint.period !== term.period);
+  const lead = wanted[0];
+  if (!lead || other.some((hint) => sameMoney(hint.amount, lead.amount))) return undefined;
+  return lead.amount;
+}
+
+/**
+ * Every component on the card uses the asked rate.
+ * A second rate, including one that sits in its own tile, is removed.
+ */
+export function fitAskedNodes(query: string, results: readonly SearchResult[], nodes: readonly CardNode[]): CardNode[] {
+  if (!askedPrice(query) || !nodes.length) return [...nodes];
   const term = askedTerm(query);
   const rates = results.flatMap((row) => ratesIn(`${row.snippet ?? ''}\n${row.content ?? ''}`));
-  const amount = pickRate(term, rates);
-  if (amount === undefined) return node;
-  return walk(node, term, amount, { text: false });
+  const amount = pickRate(term, rates) ?? labeledRate(term, nodes);
+  if (amount === undefined) return [...nodes];
+  return nodes.map((node) => walk(node, term, amount, { text: false }));
+}
+
+/** The hero matches the asked term, and a repeated rate for another plan is dropped. */
+export function citeAskedNode(query: string, results: readonly SearchResult[], node: CardNode): CardNode {
+  return fitAskedNodes(query, results, [node])[0] ?? node;
 }

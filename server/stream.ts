@@ -62,9 +62,10 @@ import { permitted } from './images';
 import { hasLlm } from './llm';
 import { BROWSER_UA, collectPages, directPageText, ogImageOf, pageText } from './pages';
 import { softwarePriceAsk } from './vendorCatalog';
-import { citeAskedNode } from './askedTerm';
+import { citeAskedNode, fitAskedNodes } from './askedTerm';
+import { attachPhoneSources, citePhoneNode } from './phonePrice';
 import { attachIssuerSources, citeFeeNode } from './issuerFee';
-import { attachVendorSources, citeVendorNode, vendorPlanPatches } from './vendorPrice';
+import { attachVendorSources, citeVendorNode, vendorDirect, vendorPlanPatches } from './vendorPrice';
 import { applyFetched, fetchCitePages, fillFromSearch, pagesFromContent, renumberPages, shiftBrief, snippetSupports, thinPlan, type FetchedPage } from './thinSource';
 import { MADE_PATTERNS, compareSideQueries, compareSides, heuristicPattern, skeletonCard } from './patterns';
 import { planLayout } from './plan';
@@ -102,7 +103,7 @@ import { isQuoteRow, liveQuote, quoteRow, tickerNode } from './liveQuote';
 import { noteSeenCard } from './priceWatch';
 import { nwsForecastRow } from './weatherService';
 import { isGameScoreRow, isLiveScoreRow, liveScoreRow, staleGameRow } from './liveScore';
-import { brandPriceProbe, makerPlaybackQuery, makerSpecsUrl, probeHost, retailPriceRow } from './brandPrice';
+import { brandPriceProbe, makerPlaybackQuery, makerSpecsUrl, phonePriceAsk, probeHost, retailPriceRow } from './brandPrice';
 import { cleanSideName } from '../shared/objects';
 import { cardCitesName, citedNames, nameSeekingQuery, namedListNode, wantsNamedList } from './namedList';
 import { addedComparison, challengedWith, fallbackQuery, followSearchPlan, judgeSources, judgeTurn, sideNamed } from './turnJudge';
@@ -373,7 +374,12 @@ async function attachOfficial(query: string, results: SearchResponse, env: Env, 
  * search; it gets a short grace, since a resale listing is what the card leads with without it.
  */
 async function foldBrandPrice(query: string, results: SearchResponse, early: (EarlyOfficial & { host: string }) | undefined): Promise<SearchResponse> {
-  if (!early) return results;
+  if (!early) {
+    if (!phonePriceAsk(query)) return results;
+    const lead = results.results.filter((row) => retailPriceRow(query, row));
+    if (lead.length === results.results.length) return results;
+    return { ...results, results: lead };
+  }
   const found = early.ready() ?? await Promise.race([early.promise, new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), 700))]);
   const own = (found?.response.results ?? []).filter((row) => row.domain.replace(/^www\./, '').endsWith(early.host.replace(/^store\./, '')) && retailPriceRow(query, row));
   const add = own.slice(0, 3).filter((row) => !results.results.some((have) => normalizeUrl(have.url) === normalizeUrl(row.url)));
@@ -382,7 +388,8 @@ async function foldBrandPrice(query: string, results: SearchResponse, early: (Ea
   const held = rest.filter((row) => !retailPriceRow(query, row));
   if (!add.length && held.length === 0) return results;
   console.log(JSON.stringify({ zo: 'brand-price', host: early.host, added: add.length, held: held.length }));
-  return { ...results, results: [...add, ...lead, ...held] };
+  // A resale row kept at the end is still what the card quotes. A phone ask drops it.
+  return { ...results, results: phonePriceAsk(query) ? [...add, ...lead] : [...add, ...lead, ...held] };
 }
 
 /** Merges the authority search, waiting up to `ms` for it: the page that answers ("USPSTF: do not start aspirin") is often a beat behind. */
@@ -728,7 +735,7 @@ async function design(send: Send, env: Env, req: DesignArgs, started: number, sc
     const tidy = withoutShells(quoted ?? { type: 'stack', children: [] }, `${designReq.query} ${designReq.followup?.question ?? ''}`);
     const drafted = (tidy && withoutRepeatedFacts(tidy, factsElsewhere(shown, index))) ?? { type: 'stack', children: [] };
     const priced = citeVendorNode(designReq.query, designReq.search.results, drafted);
-    const node = citeAskedNode(designReq.query, designReq.search.results, citeFeeNode(designReq.query, designReq.search.results, priced));
+    const node = citePhoneNode(designReq.query, designReq.search.results, citeAskedNode(designReq.query, designReq.search.results, citeFeeNode(designReq.query, designReq.search.results, priced)));
     // Which check emptied a component that arrived with content: the one place to look when a region goes blank.
     if (isBlankLayout(node) && !isBlankLayout(raw)) {
       const stage = !quoted0 ? (fx ? 'fx' : 'quote') : !agreed ? 'forecast' : !quoted ? 'quotes' : !tidy ? 'shells' : 'repeated';
@@ -1282,8 +1289,16 @@ async function design(send: Send, env: Env, req: DesignArgs, started: number, sc
   const settleVendor = () => {
     for (const patch of vendorPlanPatches(designReq.query, designReq.search.results, shown)) publish(patch.index, patch.node);
   };
+  const settleAsked = () => {
+    const indexes = [...shown.keys()].sort((a, b) => a - b);
+    const next = fitAskedNodes(designReq.query, designReq.search.results, indexes.map((index) => shown.get(index)!));
+    indexes.forEach((index, i) => {
+      if (JSON.stringify(next[i]) !== JSON.stringify(shown.get(index))) publish(index, next[i]!);
+    });
+  };
   settleHowTo();
   settleVendor();
+  settleAsked();
   settleCitations();
   send('done', { ...summary, pagesRead: pages.length, ms: Date.now() - started, ...(designReq.search.results.some(isLiveScoreRow) ? { live: true } : {}) });
   if (pendingReview && !arrived.ready) {
@@ -1328,6 +1343,7 @@ async function design(send: Send, env: Env, req: DesignArgs, started: number, sc
   }
   settleHowTo();
   settleVendor();
+  settleAsked();
   settleCitations();
   // A later change in this price notifies watches. The card itself is already published.
   if (!chat) {
@@ -1394,6 +1410,25 @@ async function searchAndDesign(send: Send, env: Env, query: string, freshness: F
     send('plan', plan);
     return plan;
   });
+
+  // A named product's price is on its own pricing page. Read that page and skip the web search.
+  if (!rewritten) {
+    const direct = await vendorDirect(query);
+    if (direct) {
+      mark(scope.ledger, 'found');
+      send('peek', direct.results.slice(0, PEEK_ROWS).map(({ title, url, domain, date }) => ({ title, url, domain, date })));
+      send('search', direct);
+      const plan = await planned;
+      await design(send, env, {
+        query,
+        pattern: plan.pattern,
+        depth: plan.depth,
+        readPages: false,
+        search: direct,
+      }, started, scope);
+      return;
+    }
+  }
 
   // Keyless, in parallel with the web search: a price ask is answered from the live quote, not old articles.
   const quoting = liveQuote(query).finally(() => mark(scope.ledger, 'quote'));
@@ -2021,6 +2056,7 @@ async function searchAndDesign(send: Send, env: Env, query: string, freshness: F
   }
   if (softwarePriceAsk(query)) results = await attachVendorSources(query, results, env, scope);
   results = await attachIssuerSources(query, results, env, scope);
+  results = await attachPhoneSources(query, results);
   send('search', results);
   const boost = imageBoost(pattern, results, env, scope, boostQuery, portraitAgain);
   const crypto = cryptographyHint(query, results.results);

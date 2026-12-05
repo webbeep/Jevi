@@ -42,8 +42,14 @@ export function probeHost(probe: string): string {
   return probe.match(/site:(\S+)/)?.[1] ?? '';
 }
 
-const RESALE = /\b(?:re[- ]?newed|refurbished|pre[- ]?owned|open[- ]?box|swappa|ebay|backmarket|gazelle)\b/i
+const RESALE = /\b(?:re[- ]?newed|refurbished|pre[- ]?owned|open[- ]?box|swappa|ebay|backmarket|gazelle|walmart|best\s?buy)\b/i
+const RESALE_HOST = /(^|\.)(?:ebay|walmart|backmarket|swappa|gazelle|amazon|bestbuy|target)\./i
 const MODEL = /\b((?:pixel|iphone|galaxy\s+s)\s*\d{1,2}(?:\s*(?:pro\s*max|pro|plus|ultra|mini|fe|a))?)\b/i
+
+/** A new-phone price ask. Software plans and annual fees are not. */
+export function phonePriceAsk(query: string): boolean {
+  return !!askedModel(query) && PRICE_ASK.test(query)
+}
 
 /** The phone the question names, so a nearby model is not its price. */
 export function askedModel(query: string): string | undefined {
@@ -60,9 +66,9 @@ function hasModel(text: string, model: string): boolean {
  * A new-phone price is the asked model, not a renewed listing or the next model over.
  * Questions that are not about a phone keep every row.
  */
-export function retailPriceRow(query: string, row: { title?: string; url?: string; snippet?: string }): boolean {
-  const blob = `${row.title ?? ''} ${row.url ?? ''} ${row.snippet ?? ''}`
-  if (!RESALE.test(query) && RESALE.test(blob)) return false
+export function retailPriceRow(query: string, row: { title?: string; url?: string; snippet?: string; domain?: string }): boolean {
+  const blob = `${row.title ?? ''} ${row.url ?? ''} ${row.snippet ?? ''} ${row.domain ?? ''}`
+  if (!RESALE.test(query) && (RESALE.test(blob) || RESALE_HOST.test(blob))) return false
   const model = askedModel(query)
   if (!model) return true
   const text = blob.toLowerCase().replace(/[-_]+/g, ' ').replace(/\s+/g, ' ')
