@@ -17,6 +17,7 @@ interface PhonePage {
   maker: string;
   newsUrl?: string;
   retailUrl?: string;
+  retailUrls?: string[];
 }
 
 const PHONES: PhonePage[] = [
@@ -41,6 +42,10 @@ const PHONES: PhonePage[] = [
     url: 'https://store.google.com/us/product/pixel_9?hl=en-US',
     maker: 'Google',
     newsUrl: 'https://blog.google/products-and-platforms/devices/pixel/google-pixel-9-pro-xl/',
+    retailUrls: [
+      'https://www.bestbuy.com/site/google-pixel-9-128gb-unlocked-obsidian/10924367.p',
+      'https://www.amazon.com/dp/B0D7HVCD8R',
+    ],
   },
 ];
 
@@ -180,7 +185,7 @@ export function launchPrice(raw: string, model: string, storage?: string): numbe
 
 export interface RetailNew {
   amount: number;
-  seller: 'Best Buy' | 'Amazon';
+  seller: 'Best Buy' | 'Amazon' | 'Walmart';
 }
 
 /** A current new-condition price whose page title is this model. Refurbished, open-box, and third-party offers are not. */
@@ -194,15 +199,16 @@ export function retailNewPrice(raw: string, pageUrl: string, model: string): Ret
   } catch {
     return undefined;
   }
-  const seller = host === 'bestbuy.com' ? 'Best Buy' as const : host === 'amazon.com' ? 'Amazon' as const : undefined;
+  const seller = host === 'bestbuy.com' ? 'Best Buy' as const : host === 'amazon.com' ? 'Amazon' as const : host === 'walmart.com' ? 'Walmart' as const : undefined;
   if (!seller) return undefined;
   const title = pageTitle(raw);
   if (!title || !nameMatches(title, model) || casePage(pageUrl, title)) return undefined;
   const head = `${title} ${plain(raw).slice(0, 1600)}`;
   if (/refurbished|renewed|pre-owned|preowned|open[- ]box|no longer available in new condition/i.test(head)) return undefined;
-  if (seller === 'Amazon') {
+  if (seller === 'Amazon' || seller === 'Walmart') {
     const sellers = [...head.matchAll(/sold by:?\s*([^<\n.]{2,80})/gi)].map((item) => item[1]!.trim());
-    if (!sellers.length || sellers.some((name) => !/^amazon(?:\.com)?$/i.test(name))) return undefined;
+    const own = seller === 'Amazon' ? /^amazon(?:\.com)?$/i : /^walmart(?:\.com)?$/i;
+    if (!sellers.length || sellers.some((name) => !own.test(name))) return undefined;
   }
   if (/\/(?:openbox|refurbished)\b/i.test(path)) return undefined;
   const your = head.match(/Your price for this item is \$(\d{1,3}(?:,\d{3})?(?:\.\d{2})?)/i);
@@ -260,12 +266,29 @@ function makerRow(phone: PhonePage, url: string, snippet: string): SearchResult 
   };
 }
 
-/** The newsroom launch price, plus one labeled new retailer price when that page is this model. */
+function retailLinks(phone: PhonePage): string[] {
+  const urls = [...(phone.retailUrls ?? [])];
+  if (phone.retailUrl && !urls.includes(phone.retailUrl)) urls.unshift(phone.retailUrl);
+  return urls.slice(0, 3);
+}
+
+/** Lowest and highest new price, when two retailers disagree. One price is not a range. */
+export function newPriceRange(amounts: readonly number[]): { low: number; high: number } | undefined {
+  const prices = [...new Set(amounts.map((amount) => Math.round(amount * 100)))].sort((a, b) => a - b);
+  if (prices.length < 2) return undefined;
+  const low = prices[0]! / 100;
+  const high = prices[prices.length - 1]! / 100;
+  if (high - low < 1) return undefined;
+  return { low, high };
+}
+
+/** The newsroom launch price, plus new retailer prices when those pages are this model. */
 async function discontinuedRows(phone: PhonePage, storage: string | undefined): Promise<SearchResult[] | undefined> {
   if (!phone.newsUrl) return undefined;
-  const [news, retail] = await Promise.all([
+  const links = retailLinks(phone);
+  const [news, ...retailPages] = await Promise.all([
     fetchPage(phone.newsUrl).catch(() => undefined),
-    phone.retailUrl ? fetchPage(phone.retailUrl).catch(() => undefined) : Promise.resolve(undefined),
+    ...links.map((url) => fetchPage(url).catch(() => undefined)),
   ]);
   if (!news) return undefined;
   const newsHost = hostOf(news.finalUrl);
@@ -273,8 +296,12 @@ async function discontinuedRows(phone: PhonePage, storage: string | undefined): 
   const msrp = launchPrice(news.html, phone.model, storage);
   if (msrp === undefined) return undefined;
   const rows = [makerRow(phone, news.finalUrl, `Launch MSRP ${moneyText(msrp)}.`)];
-  const offer = retail ? retailNewPrice(retail.html, retail.finalUrl, phone.model) : undefined;
-  if (retail && offer) rows.push(makerRow(phone, retail.finalUrl, `${offer.seller} new ${moneyText(offer.amount)}.`));
+  for (const retail of retailPages) {
+    if (!retail) continue;
+    const offer = retailNewPrice(retail.html, retail.finalUrl, phone.model);
+    if (!offer) continue;
+    rows.push(makerRow(phone, retail.finalUrl, `${offer.seller} new ${moneyText(offer.amount)}.`));
+  }
   return rows;
 }
 
@@ -411,11 +438,22 @@ export function discontinuedCard(query: string, results: readonly SearchResult[]
     { type: 'hero', value: moneyText(parsed), label: 'Launch price' },
     { type: 'text', text, size: 'lg' },
   ];
-  const retail = results.find((item) => /^(?:Best Buy|Amazon) new \$/i.test(item.snippet ?? ''));
-  const retailAmount = Number((retail?.snippet ?? '').match(/ new \$(\d+(?:\.\d{2})?)/i)?.[1]);
-  const retailName = retail?.snippet?.startsWith('Amazon') ? 'Amazon' : 'Best Buy';
-  if (retail && Number.isFinite(retailAmount)) {
-    children.push({ type: 'tile', label: `${retailName}, new`, value: moneyText(retailAmount), sub: 'Current price', source: 2 });
+  const retail = results.filter((item) => /^(?:Best Buy|Amazon|Walmart) new \$/i.test(item.snippet ?? ''));
+  const priced = retail.flatMap((item) => {
+    const amount = Number((item.snippet ?? '').match(/ new \$(\d+(?:\.\d{2})?)/i)?.[1]);
+    return Number.isFinite(amount) ? [{ item, amount }] : [];
+  });
+  const range = newPriceRange(priced.map((item) => item.amount));
+  if (range) {
+    children.push({
+      type: 'tile',
+      label: 'New, unlocked',
+      value: `${moneyText(range.low)}–${moneyText(range.high)}`,
+      sub: 'Current price',
+    });
+  } else if (priced[0]) {
+    const name = priced[0].item.snippet?.match(/^(Best Buy|Amazon|Walmart)/)?.[1] ?? 'Retailer';
+    children.push({ type: 'tile', label: `${name}, new`, value: moneyText(priced[0].amount), sub: 'Current price', source: 2 });
   }
   return { type: 'stack', children };
 }

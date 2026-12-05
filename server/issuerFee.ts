@@ -17,27 +17,45 @@ function feeAmount(raw: string): number | undefined {
   return amount;
 }
 
+/** "No annual fee" and "Annual fee – None" are $0. A bonus or a statement credit is not the fee. */
+function feeIsNone(plain: string, at: number): boolean {
+  const before = plain.slice(Math.max(0, at - 36), at);
+  if (/\b(?:no|without an|does not charge an)\s+$/i.test(before)) return true;
+  return /^annual fee\s*[:\-–—]?\s*none\b/i.test(plain.slice(at, at + 28));
+}
+
 /** The dollar sitting next to "annual fee", not the next fee in the same sentence. */
 export function annualFeeNear(raw: string): number | undefined {
   const plain = raw.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   let best: { amount: number; dist: number } | undefined;
+  let none = false;
   for (const phrase of plain.matchAll(/annual fee/gi)) {
     const at = phrase.index ?? 0;
-    if (/\bno\s+$/i.test(plain.slice(Math.max(0, at - 4), at))) continue;
+    if (feeIsNone(plain, at)) {
+      none = true;
+      continue;
+    }
     const start = Math.max(0, at - 24);
     const window = plain.slice(start, Math.min(plain.length, at + phrase[0].length + 48));
     const phraseAt = at - start;
     for (const money of window.matchAll(/\$\s?(\d{1,3}(?:,\d{3})?(?:\.\d{2})?)/g)) {
       const amount = feeAmount(money[1]!);
-      if (amount === undefined) continue;
+      if (amount === undefined || amount === 0) continue;
       const moneyAt = money.index ?? 0;
+      const betweenStart = Math.min(moneyAt + money[0].length, phraseAt);
+      const betweenEnd = Math.max(moneyAt, phraseAt + phrase[0].length);
+      const between = window.slice(betweenStart, betweenEnd);
+      if (/\b(?:bonus|statement credit|cash back|reward|points)\b/i.test(between)) continue;
       const dist = moneyAt + money[0].length <= phraseAt
         ? phraseAt - (moneyAt + money[0].length)
         : Math.max(0, moneyAt - (phraseAt + phrase[0].length));
       if (!best || dist < best.dist) best = { amount, dist };
     }
   }
-  return best?.amount;
+  if (best) return best.amount;
+  const explicitZero = /\$\s?0(?:\.00)?\s*annual fee|annual fee\s*[:\-–—]?\s*\$\s?0(?:\.00)?\b/i.test(plain);
+  if (none || explicitZero) return 0;
+  return undefined;
 }
 
 function moneyText(amount: number): string {
@@ -153,7 +171,7 @@ export async function issuerDirect(query: string): Promise<SearchResponse | unde
       });
       if (!response.ok) return undefined;
       const fee = annualFeeNear(await response.text());
-      if (fee === undefined || fee === 0) return undefined;
+      if (fee === undefined) return undefined;
       const snippet = `Annual fee ${moneyText(fee)}.`;
       const row: SearchResult = {
         title: card.names[0] ?? 'Card',

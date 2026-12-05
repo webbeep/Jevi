@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
+import { test } from 'node:test';
 import { cardsNamed, feeAsk, filingOrWiki } from '../server/issuerCatalog';
 import { annualFeeNear, citeFeeNode } from '../server/issuerFee';
+import type { CardNode } from '../shared/card';
 import type { SearchResult } from '../shared/types';
 
 const preferred = cardsNamed('Chase Sapphire Preferred annual fee');
@@ -44,3 +46,33 @@ const split = citeFeeNode('What is the American Express Gold Card annual fee in 
 assert.equal(split.type === 'text' && split.text, '$325.');
 
 console.log('issuer fee ok');
+
+function heroValue(node: CardNode): string | undefined {
+  return node.type === 'hero' ? node.value : undefined;
+}
+
+test('the fee hero is the issuer annual fee, not a bonus or a statement credit', () => {
+  let seed = 1;
+  const next = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+  for (let i = 0; i < 40; i++) {
+    const bonus = Math.round(25 + next() * 900);
+    const fee = i % 5 === 0 ? 0 : Math.round(95 + next() * 700);
+    const page = fee === 0
+      ? `Redeem points for a $${bonus} statement credit. The card does not charge an annual fee. Annual Fee – None.`
+      : `Annual fee $${fee}. A welcome bonus is a $${bonus} statement credit.`;
+    assert.equal(annualFeeNear(page), fee);
+    const shown = fee === 0 ? '$0' : `$${fee}`;
+    const card = citeFeeNode('What is the Citi Double Cash annual fee in US dollars?', [{
+      title: 'Citi Double Cash',
+      url: 'https://www.citi.com/credit-cards/citi-double-cash-credit-card',
+      snippet: `Annual fee ${shown}`,
+      content: `Annual fee ${shown}. Redeem 10,000 points for a $${bonus} statement credit.`,
+      domain: 'citi.com',
+      engines: ['web'],
+    }], { type: 'hero', value: `$${bonus}`, label: 'Annual fee', caption: 'No annual fee' });
+    assert.equal(heroValue(card), shown);
+  }
+});

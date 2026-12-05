@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { casePage, citePhoneNode, launchPrice, pageKept, phonePriceIn, retailNewPrice } from '../server/phonePrice.ts';
+import { casePage, citePhoneNode, launchPrice, newPriceRange, pageKept, phonePriceIn, retailNewPrice } from '../server/phonePrice.ts';
 import type { SearchResult } from '../shared/types.ts';
 
 const iphone = 'What is the iPhone 16 128GB unlocked starting price in the US?';
@@ -133,4 +133,52 @@ test('a phone the maker no longer sells leads with the launch price and one labe
   assert.equal(tile?.type === 'tile' && tile.label, 'Best Buy, new');
   assert.equal(tile?.type === 'tile' && tile.value, '$699.99');
   assert.equal(JSON.stringify(card).includes('case'), false);
+});
+
+test('two new retailer prices become a range and the launch price stays the hero', () => {
+  let seed = 4;
+  const next = () => {
+    seed = (seed * 48271) % 2147483647;
+    return seed / 2147483647;
+  };
+  for (let i = 0; i < 20; i++) {
+    const low = Math.round(450 + next() * 120);
+    const high = low + 15 + Math.round(next() * 80);
+    assert.deepEqual(newPriceRange([high, low, low]), { low, high });
+    const rows: SearchResult[] = [
+      {
+        title: 'Google Pixel 9',
+        url: 'https://blog.google/products-and-platforms/devices/pixel/google-pixel-9-pro-xl/',
+        snippet: 'Launch MSRP $799.',
+        domain: 'blog.google',
+        engines: ['web'],
+      },
+      {
+        title: 'Google Pixel 9',
+        url: 'https://www.bestbuy.com/site/google-pixel-9/1.p',
+        snippet: `Best Buy new $${low}.`,
+        domain: 'bestbuy.com',
+        engines: ['web'],
+      },
+      {
+        title: 'Google Pixel 9',
+        url: 'https://www.amazon.com/dp/B0D7HVCD8R',
+        snippet: `Amazon new $${high}.`,
+        domain: 'amazon.com',
+        engines: ['web'],
+      },
+    ];
+    const card = citePhoneNode('What is the unlocked Google Pixel 9 price in the US?', rows, { type: 'text', text: 'Sold out.' });
+    assert.equal(card.type, 'stack');
+    if (card.type !== 'stack') return;
+    const hero = card.children.find((child) => child.type === 'hero');
+    const text = card.children.find((child) => child.type === 'text');
+    const tile = card.children.find((child) => child.type === 'tile');
+    assert.equal(hero?.type === 'hero' && hero.value, '$799');
+    assert.equal(text?.type === 'text' && text.text, 'Google no longer sells the Pixel 9 new. Launch price was $799.');
+    assert.equal(tile?.type === 'tile' && tile.label, 'New, unlocked');
+    assert.equal(tile?.type === 'tile' && tile.value.includes('–'), true);
+  }
+  const marketplace = '<title>Google Pixel 9 128GB Unlocked</title> Sold by: Techrific Deals $557.95';
+  assert.equal(retailNewPrice(marketplace, 'https://www.walmart.com/ip/10437850289', 'pixel 9'), undefined);
 });
