@@ -383,22 +383,26 @@ async function foldBrandPrice(query: string, results: SearchResponse, early: (Ea
   return { ...results, results: [...add, ...lead, ...held] };
 }
 
-/** The bank's own page leads an annual fee. A hearing or an encyclopedia does not, once that page is in hand. */
+/** The bank's own page leads an annual fee. A hearing, a regulator PDF, or an encyclopedia does not, once that page is in hand. */
 async function foldIssuerFee(results: SearchResponse, early: (EarlyOfficial & { host: string }) | undefined): Promise<SearchResponse> {
   if (!early) return results;
-  const found = early.ready() ?? await Promise.race([early.promise, new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), 700))]);
   const onIssuer = (domain: string) => {
     const host = domain.replace(/^www\./, '');
     return host === early.host || host.endsWith(`.${early.host}`);
   };
+  const already = results.results.some((row) => onIssuer(row.domain));
+  const found = early.ready() ?? (already ? undefined : await Promise.race([early.promise, new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), 1200))]));
   const own = (found?.response.results ?? []).filter((row) => onIssuer(row.domain));
   const add = own.slice(0, 3).filter((row) => !results.results.some((have) => normalizeUrl(have.url) === normalizeUrl(row.url)));
   const rest = results.results.filter((row) => !add.some((item) => normalizeUrl(item.url) === normalizeUrl(row.url)));
-  const haveIssuer = add.length > 0 || rest.some((row) => onIssuer(row.domain));
-  const kept = haveIssuer ? rest.filter((row) => !feeAside(row.domain)) : rest;
-  if (!add.length && kept.length === rest.length) return results;
-  console.log(JSON.stringify({ zo: 'issuer-fee', host: early.host, added: add.length, dropped: rest.length - kept.length }));
-  return { ...results, results: [...add, ...kept] };
+  const bank = rest.filter((row) => onIssuer(row.domain));
+  const other = rest.filter((row) => !onIssuer(row.domain));
+  const haveIssuer = add.length > 0 || bank.length > 0;
+  const aside = (domain: string) => feeAside(domain) || domain.replace(/^www\./, '').endsWith('.gov');
+  const kept = haveIssuer ? other.filter((row) => !aside(row.domain)) : other;
+  if (!add.length && bank.length === 0 && kept.length === other.length) return results;
+  console.log(JSON.stringify({ zo: 'issuer-fee', host: early.host, added: add.length, bank: bank.length, dropped: other.length - kept.length }));
+  return { ...results, results: [...add, ...bank, ...kept] };
 }
 
 /** Merges the authority search, waiting up to `ms` for it: the page that answers ("USPSTF: do not start aspirin") is often a beat behind. */
