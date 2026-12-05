@@ -3,6 +3,7 @@ import type { SearchResponse, SearchResult } from '../shared/types';
 import type { AskScope } from './budget';
 import { statedRateLines } from './askedTerm';
 import { BROWSER_UA, pageText } from './pages';
+import { applyVendorHint, readPriceHintWithin } from './priceHint';
 import {
   isVendorUrl,
   softwarePriceAsk,
@@ -175,9 +176,13 @@ export async function vendorDirect(query: string): Promise<SearchResponse | unde
   const started = Date.now();
   const rows = (await Promise.all(vendors.map(async (vendor) => {
     try {
+      const hintPromise = readPriceHintWithin(vendor.id);
       const raw = await readHtml(vendor.url);
-      let excerpt = pricingExcerpt(raw);
+      const excerpt = pricingExcerpt(raw);
       const stated = await statedRateLines(vendor.id, raw);
+      const hint = await hintPromise;
+      const confirmed = applyVendorHint(stated, raw, hint);
+      if (confirmed) return vendorRow(vendor, confirmed);
       if (stated) return vendorRow(vendor, stated);
       if (!excerpt.trim()) return undefined;
       return vendorRow(vendor, excerpt);
