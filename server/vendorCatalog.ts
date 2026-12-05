@@ -102,10 +102,14 @@ export function vendorsNamed(text: string): VendorPage[] {
   return found;
 }
 
-/** A software price question: it names a mapped product, or it asks for the cheapest tool in a category. */
+/** A software price question: it names a mapped product, compares two of them, or asks for the cheapest tool in a category. */
 export function softwarePriceAsk(query: string): boolean {
-  if (MARKET.test(query) || !PRICE.test(query)) return false;
-  if (vendorsNamed(query).length) return true;
+  if (MARKET.test(query)) return false;
+  const named = vendorsNamed(query);
+  // "Zoom Pro vs Google Meet for a small team" names two products and no price word. The pages are still the prices.
+  if (named.length >= 2 && /\b(?:vs\.?|versus|compare)\b/i.test(query)) return true;
+  if (!PRICE.test(query)) return false;
+  if (named.length) return true;
   return /\b(?:cheapest|best|affordable)\b/i.test(query) && /\b(?:crm|saas|software|platform|app|tool)\b/i.test(query);
 }
 

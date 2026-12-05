@@ -25,6 +25,8 @@ test('the catalog is products, and a price question names them', () => {
   assert.equal(softwarePriceAsk('How tall is Mount Everest?'), false);
   assert.equal(softwarePriceAsk('Slack Pro price per user per month'), true);
   assert.equal(softwarePriceAsk('cheapest CRM for a 3-person startup'), true);
+  assert.equal(softwarePriceAsk('Zoom Pro vs Google Meet for a small team'), true);
+  assert.deepEqual(vendorsNamed('Zoom Pro vs Google Meet for a small team').map((vendor) => vendor.id).sort(), ['meet', 'zoom']);
   assert.deepEqual(vendorsNamed('Linear vs Jira cost for a 10-person team').map((vendor) => vendor.id), ['linear', 'jira']);
   assert.equal(vendorsNamed('close the deal on a price').length, 0);
   const jira = VENDOR_PAGES.find((vendor) => vendor.id === 'jira')!;
@@ -64,4 +66,19 @@ test('a third-party Jira price is replaced by the vendor page', () => {
   assert.match(extra, /Jira Free/);
   assert.match(extra, /Free for 10 users/);
   assert.match(extra, /"source":1/);
+});
+
+test('a Zoom price on a comparison site cites zoom.us when that page is a source', () => {
+  const query = 'Zoom Pro vs Google Meet for a small team';
+  const results: SearchResult[] = [
+    row({ title: 'Zoom pricing', url: 'https://zoom.us/pricing', content: 'Pro — $14.16 per user / month', snippet: 'Pro — $14.16' }),
+    row({ title: 'Google Workspace pricing', url: 'https://workspace.google.com/pricing', content: 'Business Standard — $14 per user / month', snippet: 'Business Standard — $14' }),
+    row({ title: 'Zoom vs Meet', url: 'https://rightconf.io/zoom-pricing', snippet: 'Zoom Pro is $14.16' }),
+  ];
+  const tile: CardNode = { type: 'tile', label: 'Zoom Workplace Pro', value: '$14.16', sub: 'Per user/month', source: 3 };
+  const cited = citeVendorNode(query, results, tile);
+  assert.equal(cited.type, 'tile');
+  if (cited.type !== 'tile') return;
+  assert.equal(cited.source, 1);
+  assert.equal(results[cited.source - 1]?.url, 'https://zoom.us/pricing');
 });
