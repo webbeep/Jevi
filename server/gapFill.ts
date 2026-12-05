@@ -1,5 +1,6 @@
 import type { CardNode } from '../shared/card';
 import { GAP_MARK } from '../shared/gap';
+import { playbackHours } from './compareAnswer';
 
 const BLANK = /^[\s—–\-−~]*$/;
 const NOT_STATED = /\bnot stated\b/i;
@@ -51,6 +52,10 @@ function mentionsLabel(label: string, clause: string): boolean {
 
 /** A number and unit in the same clause as this row. A price row only takes a price. */
 export function phraseForLabel(blob: string, label: string): string | undefined {
+  if (/\bbattery[\s-]+life\b|\bendurance\b|\bruntime\b|\bplayback\b/i.test(label)) {
+    const hours = playbackHours(blob);
+    if (hours) return hours;
+  }
   const price = keysOf(label).some((key) => key.startsWith('pric') || key.startsWith('cost'));
   // "Income limits", "Phase-out", "Fee": a dollar figure is the measurement, and a range keeps both ends.
   const dollars = !price && keysOf(label).some((key) => ['incom', 'limit', 'thres', 'phase', 'salar', 'wage'].includes(key) || key === 'fees');

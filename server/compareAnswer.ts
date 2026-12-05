@@ -236,6 +236,21 @@ const ROW_UNITS: [RegExp, RegExp][] = [
   [/\bweight\b|\bweighs\b/i, /\b(?:g|grams?|kg|oz|lbs?)\b/i],
 ];
 
+function isLifeRow(label: string): boolean {
+  return /\bbattery[\s-]+life\b|\bendurance\b|\bruntime\b|\bplayback\b/i.test(label);
+}
+
+/**
+ * The maker's video-playback rating. "Video playback Up to 30 hours" and "Up to 30 hours video playback"
+ * are that rating. "11 more hours" is a delta against another phone, and streamed playback is a second figure.
+ */
+export function playbackHours(text: string): string | undefined {
+  const pattern = /video playback(?!\s*\()[^0-9]{0,40}(\d+(?:\.\d+)?)\s*hours?|(\d+(?:\.\d+)?)\s*hours?(?!\s+more\b)[^.]{0,40}?video playback(?!\s*\()/gi;
+  const match = pattern.exec(text);
+  const hours = match?.[1] ?? match?.[2];
+  return hours ? `Up to ${hours} hours` : undefined;
+}
+
 function fitsRow(label: string, phrase: string): boolean {
   // A money or rules row ("Income limits", "Tax treatment") is never a length or weight: "96\"" there was a number
   // before a closing quote mark on some page.
@@ -256,6 +271,17 @@ function measuredPhrase(sentence: string): string | undefined {
 
 /** A spec cell with no measurement takes the number the source states for that row. */
 function specFromSources(label: string, side: string, search: SearchResponse, others?: readonly string[]): string | undefined {
+  if (!labelKeys(label).length && !isLifeRow(label)) return undefined;
+  // A battery-life row is hours of playback, not the mAh beside it. The maker's own page states that rating
+  // under "video playback", often in a sentence that never repeats the words "battery life".
+  if (isLifeRow(label)) {
+    for (const result of search.results) {
+      const title = result.title ?? '';
+      if (!namesSide(side, title) || others?.some((other) => namesSide(other, title))) continue;
+      const hours = playbackHours(`${title}. ${result.snippet ?? ''} ${result.content ?? ''}`);
+      if (hours) return hours;
+    }
+  }
   if (!labelKeys(label).length) return undefined;
   for (const result of search.results) {
     const blob = `${result.title ?? ''}. ${result.snippet ?? ''} ${result.content ?? ''}`;
@@ -1069,7 +1095,7 @@ function askedLabel(question: string): string | undefined {
   return word[0]!.toUpperCase() + word.slice(1);
 }
 
-const FACT_DENIAL = /\b(?:not stated|not in (?:the |these )?sources|unavailable|none of the sources|no sources?|neither|don'?t state|do not state|does not state|doesn'?t state)\b|\bcan(?:'|’|no)?t be (?:shown|given|stated)\b|\bno\b[^.]{0,48}\b(?:rating|figure|spec|capacity|number|value|data|measurement|price)s?\b/i;
+const FACT_DENIAL = /\b(?:not stated|not in (?:the |these )?sources|unavailable|none of the sources|no sources?|neither|don'?t state|do not state|does not state|doesn'?t state|don'?t include|do not include)\b|\bcan(?:'|’|no)?t be (?:shown|given|stated|quantified)\b|\bno\b[^.]{0,48}\b(?:rating|figure|spec|capacity|number|value|data|measurement|price)s?\b/i;
 const BLANKET_DENIAL = /\b(?:neither|either|both|all of them|every one|none of the)\b/i;
 
 interface ShownFact {
@@ -1109,11 +1135,16 @@ function shownFacts(nodes: Iterable<CardNode>): ShownFact[] {
   for (const node of nodes) walk(node);
   // "Battery claim | 3692 mAh | 4970 mAh" and "Battery capacity | 3692 mAh | Not stated" are one fact: a row that
   // shares a label word with a filled row counts that row's sides as shown, so "no Pixel 10 capacity" is a denial.
+  const factClass = (label: string) => (isLifeRow(label) ? 'life' : /\bcapacity\b/i.test(label) ? 'capacity' : 'other');
   const all = [...facts.values()];
   for (const fact of all) {
     const keys = labelKeys(fact.label);
+    const kind = factClass(fact.label);
     for (const other of all) {
       if (other === fact || !labelKeys(other.label).some((key) => keys.includes(key))) continue;
+      // Hours of battery life and milliamp-hours are different facts. A filled capacity cell does not show the life.
+      const otherKind = factClass(other.label);
+      if (kind !== 'other' && otherKind !== 'other' && kind !== otherKind) continue;
       for (const side of other.filled) if (!fact.filled.includes(side)) fact.filled.push(side);
     }
     fact.empty = fact.empty.filter((side) => !fact.filled.includes(side));
@@ -1127,9 +1158,13 @@ function deniesShown(sentence: string, facts: readonly ShownFact[]): boolean {
   if (!text || !FACT_DENIAL.test(text)) return false;
   for (const fact of facts) {
     if (!mentionsLabel(fact.label, text)) continue;
+    // "battery life" shares its first letters with "battery capacity". A life sentence is not a capacity denial.
+    if (isLifeRow(text) && !isLifeRow(fact.label)) continue;
+    if (/\bcapacity\b/i.test(text) && isLifeRow(fact.label)) continue;
     const namesFilled = fact.filled.some((side) => mentionsSide(side, text) || sideWord(side, text));
     const namesEmpty = fact.empty.some((side) => mentionsSide(side, text) || sideWord(side, text));
-    if (namesEmpty && !namesFilled && !BLANKET_DENIAL.test(text)) continue;
+    // Naming a side whose cell is still blank keeps the sentence. A blanket "neither side" denial does not.
+    if (namesEmpty && !BLANKET_DENIAL.test(text)) continue;
     return true;
   }
   return false;

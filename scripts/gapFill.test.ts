@@ -121,4 +121,5 @@ test('a versus cell is searched for its own side, and words in a measured row ar
 test('an income-limit cell takes the dollar range its clause states, thousands separator and all', () => {
   assert.equal(phraseForLabel('The Roth IRA income phase-out range for single filers is $153,000 to $168,000.', 'Income limits'), '$153,000 to $168,000');
   assert.equal(phraseForLabel('Battery 5,000 mAh, charging 45 W.', 'Battery'), '5,000 mAh');
+  assert.equal(phraseForLabel('Video playback Up to 30 hours. Video playback (streamed) Up to 27 hours.', 'Rated battery life'), 'Up to 30 hours');
 });

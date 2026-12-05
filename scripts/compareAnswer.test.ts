@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import type { CardNode } from '../shared/card.ts';
 import type { SearchResponse } from '../shared/types.ts';
 import { asksToCompare } from '../server/askGuard.ts';
-import { acceptProductPhoto, answersComparison, appendAskedFact, breakdownStays, comparisonNodes, comparisonRepair, comparisonTitle, dropShownDenials, keepComparedProducts, mentionsSide, missingSideNode, nameForms, placeSidePhotos, restoreSideTiles, sameProduct, showsComparison, statedForSide } from '../server/compareAnswer.ts';
+import { acceptProductPhoto, answersComparison, appendAskedFact, breakdownStays, comparisonNodes, comparisonRepair, comparisonTitle, dropShownDenials, keepComparedProducts, mentionsSide, missingSideNode, nameForms, placeSidePhotos, playbackHours, restoreSideTiles, sameProduct, showsComparison, statedForSide } from '../server/compareAnswer.ts';
 import { candidates } from '../server/extract.ts';
 import { compareSideQueries, compareSides, withoutLeadVerb } from '../server/patterns.ts';
 import { Polisher, completeSentences, emptyFigure, withoutEmptySlots } from '../server/polish.ts';
@@ -626,6 +626,7 @@ test('a trailing aspect word is what to compare, not part of the last product na
   assert.deepEqual(compareSides('iphone 17 specs vs pixel 10 specs'), ['iphone 17', 'pixel 10']);
   assert.deepEqual(compareSides('PS5 vs Xbox Series X full specs comparison'), ['PS5', 'Xbox Series X']);
   assert.deepEqual(compareSides('Nike Pegasus vs Asics Novablast review'), ['Nike Pegasus', 'Asics Novablast']);
+  assert.deepEqual(compareSides('iPhone 17 vs Pixel 10 battery life'), ['iPhone 17', 'Pixel 10']);
   assert.deepEqual(compareSides('price vs value'), ['price', 'value']);
 });
 
@@ -709,6 +710,41 @@ test('a spec row takes a whole number in a unit that fits it, and an instalment 
   assert.ok(!/\["Display"[^\]]*oz/.test(text), 'a weight is not a display spec');
   assert.ok(!/\["Battery life"[^\]]*mAh/.test(text), 'a capacity is not battery life');
   assert.ok(/\["Weight"[^\]]*7\.2 oz/.test(text), JSON.stringify(table));
+});
+
+test('a blank battery-life cell takes the maker video-playback rating, not the streamed or delta figure', () => {
+  assert.equal(playbackHours('Video playback Up to 30 hours. Video playback (streamed) Up to 27 hours.'), 'Up to 30 hours');
+  assert.equal(playbackHours('Up to 30 hours video playback. Up to 11 more hours video playback than iPhone 16.'), 'Up to 30 hours');
+  assert.equal(playbackHours('Up to 11 more hours video playback.'), undefined);
+  const row = (title: string, content: string) => ({ title, url: `https://example.com/${encodeURIComponent(title)}`, snippet: '', content, domain: 'example.com', engines: ['web'] });
+  const search = {
+    query: 'iPhone 17 vs Pixel 10 battery life', freshness: 'any', images: [], discussions: [], engines: [],
+    results: [
+      row('iPhone 17 - Technical Specifications - Apple', 'Power and Battery. Video playback Up to 30 hours. Video playback (streamed) Up to 27 hours.'),
+      row('iPhone 17 vs Pixel 10 battery', 'The iPhone 17 lasts up to 22 hours video playback in this test, and the Pixel 10 lasts 24 hours.'),
+      row('Google Pixel 10', 'Battery life up to 24 hours of typical use.'),
+    ],
+  } as unknown as SearchResponse;
+  const table: CardNode = {
+    type: 'table',
+    columns: ['Factor', 'iPhone 17', 'Pixel 10'],
+    rows: [
+      ['Battery capacity', '3692 mAh [2]', '4970 mAh [3]'],
+      ['Rated battery life', '—', '24 hours [3]'],
+    ],
+  };
+  const patches = comparisonRepair('iPhone 17 vs Pixel 10 battery life', search, new Map([[0, table]]));
+  const next = patches?.find((patch) => patch.index === 0)?.node;
+  const text = JSON.stringify(next ?? {});
+  assert.match(text, /Up to 30 hours/);
+  assert.doesNotMatch(text, /27 hours/);
+  assert.doesNotMatch(text, /22 hours/);
+  const stillBlank: CardNode = { type: 'callout', text: "The results don't include an iPhone 17 battery-life figure, so how much longer the Pixel 10 lasts can't be quantified." };
+  const kept = dropShownDenials(new Map([[0, stillBlank], [1, table]]));
+  assert.equal(kept, undefined);
+  const filled = next?.type === 'table' ? next : table;
+  const dropped = dropShownDenials(new Map([[0, stillBlank], [1, filled]]));
+  assert.ok(dropped?.some((patch) => patch.index === 0 && (patch.node.type !== 'callout' || !patch.node.text)));
 });
 
 test('a sentence denying a figure another row with the same label word shows is dropped', () => {

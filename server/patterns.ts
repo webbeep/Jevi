@@ -72,7 +72,7 @@ function sideName(side: string): string {
   return bare.length >= 2 ? bare : named;
 }
 
-const ASPECT_TAIL = /(?:\s+(?:full|tech(?:nical)?|spec(?:s|ification)?s?|sheet|prices?|pricing|costs?|reviews?|comparison|compared|differences?))+$/i;
+const ASPECT_TAIL = /(?:\s+(?:full|tech(?:nical)?|spec(?:s|ification)?s?|sheet|prices?|pricing|costs?|reviews?|comparison|compared|differences?|battery\s+life|endurance|runtime|playback))+$/i;
 
 /**
  * Each named side, searched on its own in addition to the full question.
