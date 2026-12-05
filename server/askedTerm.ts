@@ -175,7 +175,84 @@ export async function statedRateLines(vendorId: string, raw: string): Promise<st
   if (vendorId === 'netflix') return netflixLines(raw);
   if (vendorId === 'hulu') return huluLines(raw);
   if (vendorId === 'youtube') return youtubeLines(raw);
-  return '';
+  return billingTermLines(raw);
+}
+
+function rememberRate(found: Map<string, { plan: string; monthly?: number; annual?: number }>, plan: string, period: 'monthly' | 'annual', amount: number) {
+  if (!Number.isFinite(amount) || amount <= 0 || amount >= 1000) return;
+  const key = plan.toLowerCase();
+  const row = found.get(key) ?? { plan };
+  if (period === 'monthly') row.monthly ??= amount;
+  else row.annual ??= amount;
+  found.set(key, row);
+}
+
+function planNamed(text: string): string | undefined {
+  return PLANS.find((name) => new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(text));
+}
+
+/**
+ * Monthly and annual prices any pricing page states for a plan.
+ * A page that leads with the annual price still keeps the monthly price beside it.
+ * A promo for the first year is not the annual price.
+ */
+export function billingTermLines(raw: string): string {
+  const found = new Map<string, { plan: string; monthly?: number; annual?: number }>();
+  if (/"priceMonthly"\s*:\s*"\$/.test(raw)) {
+    for (const block of raw.split(/"entryTitle"\s*:\s*"/).slice(1)) {
+      const titleEnd = block.indexOf('"');
+      if (titleEnd <= 0) continue;
+      const title = block.slice(0, titleEnd);
+      if (/\b(?:CAD|EUR|GBP|AUD|JPY)\b/i.test(title)) continue;
+      const plan = planNamed(title);
+      if (!plan) continue;
+      const body = block.slice(titleEnd, titleEnd + 2500);
+      const monthly = body.match(/"priceMonthly"\s*:\s*"\$(\d+(?:\.\d{1,2})?)/);
+      if (!monthly) continue;
+      rememberRate(found, plan, 'monthly', Number(monthly[1]));
+      const slash = body.match(/"slashPriceAnnual"\s*:\s*"\$(\d+(?:\.\d{1,2})?)/);
+      const annual = body.match(/"priceAnnual"\s*:\s*"\$(\d+(?:\.\d{1,2})?)/);
+      const promo = /first\s+\d+\s+months|%\s*off|additional\s+\d+\s*%/i.test(body);
+      const annualAmount = slash ? Number(slash[1]) : promo ? undefined : annual ? Number(annual[1]) : undefined;
+      if (annualAmount !== undefined) rememberRate(found, plan, 'annual', annualAmount);
+    }
+  }
+  const plain = raw.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  const nearestPlan = (before: string) => {
+    let plan: string | undefined;
+    let at = -1;
+    for (const name of PLANS) {
+      const re = new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'g');
+      for (const match of before.matchAll(re)) {
+        const index = match.index ?? -1;
+        if (index >= at) {
+          at = index;
+          plan = name;
+        }
+      }
+    }
+    return plan;
+  };
+  const paired = /\$\s?(\d+(?:\.\d{1,2})?)[\s\S]{0,90}?billed annually[\s\S]{0,70}?\$\s?(\d+(?:\.\d{1,2})?)[\s\S]{0,40}?billed monthly/gi;
+  for (const match of plain.matchAll(paired)) {
+    const before = plain.slice(Math.max(0, (match.index ?? 0) - 180), match.index ?? 0);
+    const plan = nearestPlan(before);
+    if (!plan) continue;
+    rememberRate(found, plan, 'annual', Number(match[1]));
+    rememberRate(found, plan, 'monthly', Number(match[2]));
+  }
+  const yearly = /\$\s?(\d+(?:\.\d{1,2})?)\s*\/\s*month[\s\S]{0,50}?billed (?:yearly|annually)/gi;
+  for (const match of plain.matchAll(yearly)) {
+    const plan = nearestPlan(plain.slice(Math.max(0, (match.index ?? 0) - 180), match.index ?? 0));
+    if (!plan) continue;
+    rememberRate(found, plan, 'annual', Number(match[1]));
+  }
+  const lines: string[] = [];
+  for (const row of found.values()) {
+    if (row.monthly !== undefined) lines.push(`${row.plan} billed monthly ${moneyText(row.monthly)}`);
+    if (row.annual !== undefined) lines.push(`${row.plan} billed annually ${moneyText(row.annual)}`);
+  }
+  return lines.join('\n');
 }
 
 export function ratesIn(text: string): Rate[] {
@@ -220,7 +297,7 @@ export function pickRate(term: AskedTerm, rates: readonly Rate[]): number | unde
   }
   if (term.period === 'year') return list.find((rate) => rate.period === 'year')?.amount ?? list[0]?.amount;
   const monthly = list.filter((rate) => rate.period !== 'year' && !annual.has(rate.amount));
-  return (monthly[0] ?? list[0])?.amount;
+  return monthly[0]?.amount;
 }
 
 function dollars(text: string): number[] {
@@ -349,7 +426,7 @@ export function fitAskedNodes(query: string, results: readonly SearchResult[], n
   const amount = pickRate(term, rates) ?? labeledRate(term, nodes);
   if (amount === undefined) return [...nodes];
   const fitted = nodes.map((node) => walk(node, term, amount, { text: false }));
-  return term.period === 'year' || !/\bfigma\b/i.test(query) ? fitted : stampAnnual(fitted, term, rates, amount);
+  return term.period === 'year' ? fitted : stampAnnual(fitted, term, rates, amount);
 }
 
 function stampAnnual(nodes: CardNode[], term: AskedTerm, rates: readonly Rate[], amount: number): CardNode[] {
