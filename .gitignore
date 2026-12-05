@@ -5,6 +5,7 @@ dist
 .secrets.tmp.json
 .secrets/
 .wrangler
+watch-cron/worker-configuration.d.ts
 *.tsbuildinfo
 .DS_Store
 public/icons

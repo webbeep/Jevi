@@ -1,0 +1,21 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "zo-watch-cron",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-05",
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "triggers": {
+    "crons": ["15 13 * * *"]
+  },
+  "vars": {
+    "WATCH_URL": "https://zo.fyi/api/watch/check"
+  },
+  "secrets": {
+    "required": ["ZO_WATCH_CRON"]
+  }
+}

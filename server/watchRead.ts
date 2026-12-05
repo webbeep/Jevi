@@ -4,8 +4,15 @@
  */
 
 import { priceNearPlan } from '../shared/deviceWatch';
+import { safeEqual } from './auth/crypto';
 import { d1 } from './auth/env';
 import type { Env } from './util';
+
+/** The daily worker sends X-Zo-Watch. A missing secret never matches. */
+export function watchCronAuthorized(header: string | null, secret: string | undefined): boolean {
+  if (!secret) return false;
+  return safeEqual(header ?? '', secret);
+}
 
 const DDL = `CREATE TABLE IF NOT EXISTS price_readings (
   vendor_url TEXT NOT NULL,

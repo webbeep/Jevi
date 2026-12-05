@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { dropWatch, priceNearPlan, readWatches, upsertWatch, watchNote, type DeviceWatch } from '../shared/deviceWatch.ts';
+import { watchCronAuthorized } from '../server/watchRead.ts';
 
 const saved: DeviceWatch = {
   url: 'https://www.vendor.example/pricing',
@@ -30,6 +31,14 @@ test('the device record keeps the vendor page and drops a bad row', () => {
   assert.equal(readWatches(dropWatch(raw, saved.url, saved.plan)).length, 0);
   const junk = JSON.stringify([{ url: 'not a url', plan: 'Pro', price: 1, currency: 'USD', on: '2026-12-05' }]);
   assert.equal(readWatches(junk).length, 0);
+});
+
+test('the daily check rejects a missing secret', () => {
+  assert.equal(watchCronAuthorized(null, undefined), false);
+  assert.equal(watchCronAuthorized('present', undefined), false);
+  assert.equal(watchCronAuthorized('present', ''), false);
+  assert.equal(watchCronAuthorized('nope', 'expected'), false);
+  assert.equal(watchCronAuthorized('expected', 'expected'), true);
 });
 
 test('a reread takes the price beside the plan', () => {
