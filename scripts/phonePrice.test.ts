@@ -50,4 +50,22 @@ test('the hero is the maker MSRP and the first line starts with it', () => {
   assert.equal(text?.type === 'text' && text.text.startsWith('$829'), true);
   assert.equal(text?.type === 'text' && text.text.includes('679'), false);
   assert.equal(card.children.some((child) => child.type === 'tile'), false);
+  assert.equal(JSON.stringify(card).includes('799'), false);
+});
+
+test('a phone card keeps the hero dollar and drops every other price', () => {
+  const card = citePhoneNode('What is the Samsung Galaxy S25 Ultra 256GB unlocked starting price in the US?', [], {
+    type: 'stack',
+    children: [
+      { type: 'hero', value: '$1,299.99', caption: 'was $1,419.99' },
+      { type: 'tile', label: 'Trade-in', value: '$898.44' },
+      { type: 'stat', label: 'Storage', value: '$599.99' },
+      { type: 'text', text: 'Also $1,050.31 with a carrier credit.' },
+    ],
+  });
+  assert.equal(JSON.stringify(card).includes('898'), false);
+  assert.equal(JSON.stringify(card).includes('599'), false);
+  assert.equal(JSON.stringify(card).includes('1,050'), false);
+  assert.equal(JSON.stringify(card).includes('1,419'), false);
+  assert.match(JSON.stringify(card), /\$1299\.99/);
 });

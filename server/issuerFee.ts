@@ -126,6 +126,47 @@ function walk(node: CardNode, fee: number): CardNode {
   return node;
 }
 
+/** The issuer's card page, with no web search, when the HTML states the annual fee. */
+export async function issuerDirect(query: string): Promise<SearchResponse | undefined> {
+  if (!feeAsk(query)) return undefined;
+  const cards = cardsNamed(query);
+  if (!cards.length) return undefined;
+  const started = Date.now();
+  const rows = (await Promise.all(cards.map(async (card) => {
+    try {
+      const response = await fetch(card.url, {
+        headers: { 'User-Agent': BROWSER_UA, Accept: 'text/html' },
+        signal: AbortSignal.timeout(4000),
+        redirect: 'follow',
+      });
+      if (!response.ok) return undefined;
+      const fee = annualFeeNear(await response.text());
+      if (fee === undefined) return undefined;
+      const snippet = `Annual fee ${moneyText(fee)}.`;
+      const row: SearchResult = {
+        title: card.names[0] ?? 'Card',
+        url: response.url || card.url,
+        snippet,
+        content: snippet,
+        domain: issuerHostOf(card.url),
+        engines: ['web'],
+      };
+      return row;
+    } catch {
+      return undefined;
+    }
+  }))).filter((row): row is SearchResult => !!row);
+  if (!rows.length) return undefined;
+  return {
+    query,
+    freshness: 'any',
+    results: rows,
+    images: [],
+    discussions: [],
+    engines: [{ name: 'web', ok: true, count: rows.length, ms: Date.now() - started }],
+  };
+}
+
 /** The lead fee is the figure on the issuer page, not a filing. */
 export function citeFeeNode(query: string, results: readonly SearchResult[], node: CardNode): CardNode {
   if (!feeAsk(query)) return node;

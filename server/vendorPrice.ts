@@ -178,7 +178,7 @@ export async function vendorDirect(query: string): Promise<SearchResponse | unde
       const raw = await readHtml(vendor.url);
       let excerpt = pricingExcerpt(raw);
       const stated = await statedRateLines(vendor.id, raw);
-      if (stated) excerpt = `${stated}\n${excerpt}`.trim();
+      if (stated) return vendorRow(vendor, stated);
       if (!excerpt.trim()) return undefined;
       return vendorRow(vendor, excerpt);
     } catch {

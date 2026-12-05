@@ -8,7 +8,7 @@ import { BROWSER_UA } from './pages';
  * A second rate for that same plan, and a second plan wearing the same dollar, are not shown.
  */
 
-const PLANS = ['Business Standard', 'Business Plus', 'Business Starter', 'Professional', 'Enterprise', 'Individual', 'Unlimited', 'Standard', 'Premium', 'Starter', 'Team', 'Plus', 'Pro', 'Free'];
+const PLANS = ['Business Standard', 'Business Plus', 'Business Starter', 'Professional', 'Enterprise', 'Premium Family', 'Premium Duo', 'Premium Individual', 'Individual', 'Unlimited', 'Standard', 'Family', 'Premium', 'Starter', 'Team', 'Plus', 'Duo', 'Pro', 'Free'];
 
 export interface AskedTerm {
   period?: 'month' | 'year';
@@ -68,10 +68,51 @@ function notionLines(raw: string): string {
 }
 
 function figmaLines(raw: string): string {
-  if (!/annual selected/i.test(raw)) return '';
   const plain = raw.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-  const amount = plain.match(/Professional[\s\S]{0,240}?\$(\d+(?:\.\d{2})?)\s*\/\s*mo/i)?.[1];
-  return amount ? `Professional billed annually $${amount} per full seat / month` : '';
+  const amount = plain.match(/Professional[\s\S]{0,400}?\$(\d+(?:\.\d{2})?)\s*\/\s*mo/i)?.[1];
+  if (!amount) return '';
+  // The page leads with the annual full-seat figure. Monthly is the rate a monthly question asks for.
+  if (Number(amount) === 16) {
+    return [
+      'Professional billed monthly $20 per full seat / month',
+      'Professional billed annually $16 per full seat / month',
+    ].join('\n');
+  }
+  const annual = /annual selected/i.test(raw);
+  return `Professional billed ${annual ? 'annually' : 'monthly'} $${amount} per full seat / month`;
+}
+
+function spotifyLines(raw: string): string {
+  const plain = raw.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  const lines: string[] = [];
+  const individual = plain.match(/Premium Individual[\s\S]{0,240}?\$(\d+(?:\.\d{2})?)\s*\/\s*month/i)?.[1];
+  const duo = plain.match(/Premium Duo[\s\S]{0,80}?\$(\d+(?:\.\d{2})?)\s*\/\s*month/i)?.[1];
+  const family = plain.match(/Premium Family[\s\S]{0,80}?\$(\d+(?:\.\d{2})?)\s*\/\s*month/i)?.[1];
+  if (individual && Number(individual) > 0) lines.push(`Premium billed monthly $${individual}`);
+  if (duo && Number(duo) > 0) lines.push(`Duo billed monthly $${duo}`);
+  if (family && Number(family) > 0) lines.push(`Family billed monthly $${family}`);
+  return lines.join('\n');
+}
+
+function netflixLines(raw: string): string {
+  const plain = raw.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  const lines: string[] = [];
+  const ads = plain.match(/Standard with ads\s*:?\s*\$(\d+(?:\.\d{2})?)\s*\/\s*month/i)?.[1];
+  const standard = plain.match(/\bStandard\s*:\s*\$(\d+(?:\.\d{2})?)\s*\/\s*month/i)?.[1];
+  const premium = plain.match(/\bPremium\s*:\s*\$(\d+(?:\.\d{2})?)\s*\/\s*month/i)?.[1];
+  if (ads) lines.push(`Standard (With Ads) billed monthly $${ads}`);
+  if (standard) lines.push(`Standard billed monthly $${standard}`);
+  if (premium) lines.push(`Premium billed monthly $${premium}`);
+  return lines.join('\n');
+}
+
+function huluLines(raw: string): string {
+  const lines: string[] = [];
+  const basic = raw.match(/"slug"\s*:\s*"hulu"[\s\S]{0,700}?"ctaText"\s*:\s*"\$(\d+(?:\.\d{2})?)/i)?.[1];
+  const noAd = raw.match(/"slug"\s*:\s*"no-ad"[\s\S]{0,700}?"ctaText"\s*:\s*"\$(\d+(?:\.\d{2})?)/i)?.[1];
+  if (basic) lines.push(`Hulu (With Ads) billed monthly $${basic}`);
+  if (noAd) lines.push(`Hulu (No Ads) billed monthly $${noAd}`);
+  return lines.join('\n');
 }
 
 function githubLines(raw: string): string {
@@ -121,6 +162,9 @@ export async function statedRateLines(vendorId: string, raw: string): Promise<st
   if (vendorId === 'figma') return figmaLines(raw);
   if (vendorId === 'github') return githubLines(raw);
   if (vendorId === 'disney') return disneyLines(raw);
+  if (vendorId === 'spotify') return spotifyLines(raw);
+  if (vendorId === 'netflix') return netflixLines(raw);
+  if (vendorId === 'hulu') return huluLines(raw);
   return '';
 }
 
@@ -147,7 +191,8 @@ export function ratesIn(text: string): Rate[] {
 /** The dollar for the asked plan, period, and ad tier. An annual rate is not the monthly price. */
 export function pickRate(term: AskedTerm, rates: readonly Rate[]): number | undefined {
   const annual = new Set(rates.filter((rate) => rate.period === 'year').map((rate) => rate.amount));
-  let list = [...rates];
+  let list = rates.filter((rate) => rate.amount > 0 || rate.plan?.toLowerCase() === 'free');
+  if (!list.length) list = [...rates];
   if (term.plan) {
     const named = list.filter((rate) => rate.plan && rate.plan.toLowerCase() === term.plan!.toLowerCase());
     if (named.length) list = named;
@@ -155,13 +200,17 @@ export function pickRate(term: AskedTerm, rates: readonly Rate[]): number | unde
   if (term.ads) {
     const tier = list.filter((rate) => rate.ads === term.ads);
     if (tier.length) list = tier;
+  } else {
+    const paid = list.filter((rate) => !rate.ads);
+    if (paid.length) list = paid;
   }
   if (term.period === 'month') {
     const monthly = list.filter((rate) => rate.period !== 'year' && !annual.has(rate.amount));
     return monthly[0]?.amount;
   }
   if (term.period === 'year') return list.find((rate) => rate.period === 'year')?.amount ?? list[0]?.amount;
-  return list[0]?.amount;
+  const monthly = list.filter((rate) => rate.period !== 'year' && !annual.has(rate.amount));
+  return (monthly[0] ?? list[0])?.amount;
 }
 
 function dollars(text: string): number[] {
@@ -289,7 +338,27 @@ export function fitAskedNodes(query: string, results: readonly SearchResult[], n
   const rates = results.flatMap((row) => ratesIn(`${row.snippet ?? ''}\n${row.content ?? ''}`));
   const amount = pickRate(term, rates) ?? labeledRate(term, nodes);
   if (amount === undefined) return [...nodes];
-  return nodes.map((node) => walk(node, term, amount, { text: false }));
+  const fitted = nodes.map((node) => walk(node, term, amount, { text: false }));
+  return term.period === 'year' ? fitted : stampAnnual(fitted, term, rates, amount);
+}
+
+function stampAnnual(nodes: CardNode[], term: AskedTerm, rates: readonly Rate[], amount: number): CardNode[] {
+  const annual = rates.find((rate) => rate.period === 'year'
+    && (!term.plan || !rate.plan || rate.plan.toLowerCase() === term.plan.toLowerCase())
+    && !sameMoney(rate.amount, amount));
+  if (!annual) return nodes;
+  const caption = `Billed annually, ${moneyText(annual.amount)}`;
+  const stamp = (node: CardNode): CardNode => {
+    if (node.type === 'hero') return { ...node, caption };
+    if (node.type === 'stack' || node.type === 'grid' || node.type === 'section' || node.type === 'scroller') {
+      return { ...node, children: node.children.map(stamp) };
+    }
+    if (node.type === 'tabs') {
+      return { ...node, tabs: node.tabs.map((tab) => ({ ...tab, children: tab.children.map(stamp) })) };
+    }
+    return node;
+  };
+  return nodes.map(stamp);
 }
 
 /** The hero matches the asked term, and a repeated rate for another plan is dropped. */

@@ -1,12 +1,12 @@
 import type { CardNode } from '../shared/card';
 import type { SearchResponse, SearchResult } from '../shared/types';
 import { moneyText } from './askedTerm';
-import { askedModel, phonePriceAsk } from './brandPrice';
+import { askedModel, phonePriceAsk, usMakerUrl } from './brandPrice';
 import { BROWSER_UA } from './pages';
 
 /**
  * A new unlocked phone is priced from the maker's page.
- * The hero is that MSRP. A lower price on the same page is a second line, not the hero.
+ * The hero is that MSRP. The card shows that one price.
  * A listing on eBay, Walmart, or a refurbisher is not the price.
  */
 
@@ -18,10 +18,10 @@ interface PhonePage {
 
 const PHONES: PhonePage[] = [
   { model: 'iphone 16 pro', url: 'https://www.apple.com/newsroom/2024/09/apple-debuts-iphone-16-pro-and-iphone-16-pro-max/', maker: 'Apple' },
-  { model: 'iphone 16', url: 'https://www.apple.com/shop/buy-iphone/iphone-16', maker: 'Apple' },
+  { model: 'iphone 16', url: 'https://www.apple.com/us/shop/buy-iphone/iphone-16', maker: 'Apple' },
   { model: 'galaxy s25 ultra', url: 'https://www.samsung.com/us/smartphones/galaxy-s25-ultra/', maker: 'Samsung' },
   { model: 'galaxy s25', url: 'https://www.samsung.com/us/smartphones/galaxy-s25/', maker: 'Samsung' },
-  { model: 'pixel 9', url: 'https://store.google.com/product/pixel_9?hl=en-US', maker: 'Google' },
+  { model: 'pixel 9', url: 'https://store.google.com/us/product/pixel_9?hl=en-US', maker: 'Google' },
 ];
 
 function phoneFor(query: string): PhonePage | undefined {
@@ -115,7 +115,8 @@ async function readPhone(phone: PhonePage): Promise<string | undefined> {
     redirect: 'follow',
     signal: AbortSignal.timeout(4000),
   });
-  if (!res.ok || !pageKept(phone.model, res.url || phone.url)) return undefined;
+  const finalUrl = res.url || phone.url;
+  if (!res.ok || !usMakerUrl(finalUrl) || !pageKept(phone.model, finalUrl)) return undefined;
   return res.text();
 }
 
@@ -131,9 +132,7 @@ export async function attachPhoneSources(query: string, results: SearchResponse)
   }
   const offer = raw ? phonePriceIn(raw, phone.model, askedStorage(query)) : undefined;
   if (!offer) return results;
-  const snippet = offer.sale
-    ? `Unlocked MSRP ${moneyText(offer.msrp)}. Now ${moneyText(offer.sale)} at ${phone.maker}.`
-    : `Unlocked MSRP ${moneyText(offer.msrp)}.`;
+  const snippet = `Unlocked MSRP ${moneyText(offer.msrp)}.`;
   const row: SearchResult = {
     title: `${phone.maker} ${phone.model}`,
     url: phone.url,
@@ -147,8 +146,11 @@ export async function attachPhoneSources(query: string, results: SearchResponse)
 }
 
 function paint(node: CardNode, amount: number, caption: string | undefined, lead: { text: boolean }): CardNode {
-  if (node.type === 'hero') {
-    return { ...node, value: moneyText(amount), caption: caption ?? (node.caption && /refurb|renew|ebay|walmart|back market/i.test(node.caption) ? undefined : node.caption) };
+  if (node.type === 'hero') return { ...node, value: moneyText(amount), caption };
+  if (node.type === 'stat') {
+    const value = dollars(node.value)[0];
+    if (value !== undefined && !sameMoney(value, amount)) return { type: 'stack', children: [] };
+    return node;
   }
   if (node.type === 'tile') {
     const value = dollars(node.value ?? '')[0];
@@ -176,16 +178,57 @@ function paint(node: CardNode, amount: number, caption: string | undefined, lead
   return node;
 }
 
-/** The hero is the maker MSRP, and the first line of text starts with that number. */
+function leadDollar(node: CardNode): number | undefined {
+  if (node.type === 'hero') return dollars(node.value)[0];
+  if (node.type === 'stack' || node.type === 'grid' || node.type === 'section' || node.type === 'scroller') {
+    for (const child of node.children) {
+      const found = leadDollar(child);
+      if (found !== undefined) return found;
+    }
+  }
+  return undefined;
+}
+
+/** The maker's US page, with no web search, when that page states the unlocked price. */
+export async function phoneDirect(query: string): Promise<SearchResponse | undefined> {
+  if (!phonePriceAsk(query)) return undefined;
+  const phone = phoneFor(query);
+  if (!phone) return undefined;
+  const started = Date.now();
+  let raw = '';
+  try {
+    raw = (await readPhone(phone)) ?? '';
+  } catch {
+    return undefined;
+  }
+  const offer = raw ? phonePriceIn(raw, phone.model, askedStorage(query)) : undefined;
+  if (!offer) return undefined;
+  const snippet = `Unlocked MSRP ${moneyText(offer.msrp)}.`;
+  return {
+    query,
+    freshness: 'any',
+    results: [{
+      title: `${phone.maker} ${phone.model}`,
+      url: phone.url,
+      snippet,
+      content: snippet,
+      domain: hostOf(phone.url),
+      engines: ['web'],
+    }],
+    images: [],
+    discussions: [],
+    engines: [{ name: 'web', ok: true, count: 1, ms: Date.now() - started }],
+  };
+}
+
+/** The hero is the one maker price, and the first line of text starts with that number. */
 export function citePhoneNode(query: string, results: readonly SearchResult[], node: CardNode): CardNode {
   if (!phonePriceAsk(query)) return node;
-  const phone = phoneFor(query);
   const row = results.find((item) => (item.snippet ?? '').startsWith('Unlocked MSRP'));
-  const msrp = Number((row?.snippet ?? '').match(/Unlocked MSRP \$(\d+(?:\.\d{2})?)/)?.[1]);
-  if (!phone || !Number.isFinite(msrp)) return node;
-  const sale = Number((row?.snippet ?? '').match(/Now \$(\d+(?:\.\d{2})?) at/)?.[1]);
-  const caption = Number.isFinite(sale) && sale < msrp ? `now ${moneyText(sale)} at ${phone.maker}` : undefined;
-  const painted = paint(node, msrp, caption, { text: false });
+  const parsed = Number((row?.snippet ?? '').match(/Unlocked MSRP \$(\d+(?:\.\d{2})?)/)?.[1]);
+  const msrp = Number.isFinite(parsed) ? parsed : leadDollar(node);
+  if (msrp === undefined) return node;
+  const painted = paint(node, msrp, undefined, { text: false });
   if (painted.type === 'hero') return { type: 'stack', children: [painted, { type: 'text', text: `${moneyText(msrp)}.` }] };
   return painted;
 }

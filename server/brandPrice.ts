@@ -34,12 +34,37 @@ export function brandPriceProbe(query: string): string | undefined {
   if (!hit) return undefined;
   const product = query.replace(/[?!.,]/g, ' ').replace(FILLER, ' ').replace(/\s+/g, ' ').trim();
   if (product.length < 3) return undefined;
-  return `${product} price site:${hit[1]}`;
+  const site = phonePriceAsk(query) ? phoneSite(query) : hit[1];
+  return `${product} price site:${site}`;
+}
+
+function phoneSite(query: string): string {
+  if (/\bpixel\b/i.test(query)) return 'store.google.com/us';
+  if (/\bsamsung|galaxy\b/i.test(query)) return 'samsung.com/us';
+  return 'apple.com/us';
 }
 
 /** The maker's host for a probe, so its rows can be recognised among the results. */
 export function probeHost(probe: string): string {
-  return probe.match(/site:(\S+)/)?.[1] ?? '';
+  const site = probe.match(/site:(\S+)/)?.[1] ?? '';
+  return site.split('/')[0] ?? '';
+}
+
+/** A phone price is the maker's US store. A country store and a reseller are not. */
+export function usMakerUrl(url: string): boolean {
+  let host = '';
+  let path = '';
+  try {
+    const parsed = new URL(url);
+    host = parsed.hostname.replace(/^www\./, '').toLowerCase();
+    path = parsed.pathname.toLowerCase();
+  } catch {
+    return false;
+  }
+  if (host === 'samsung.com' || host === 'store.google.com') return path === '/us' || path.startsWith('/us/');
+  if (host !== 'apple.com') return false;
+  const country = path.match(/^\/([a-z]{2})(?:\/|$)/)?.[1];
+  return !country || country === 'us';
 }
 
 const RESALE = /\b(?:re[- ]?newed|refurbished|pre[- ]?owned|open[- ]?box|swappa|ebay|backmarket|gazelle|walmart|best\s?buy)\b/i
@@ -77,6 +102,7 @@ export function retailPriceRow(query: string, row: { title?: string; url?: strin
   const after = text.slice(at + model.length, at + model.length + 16)
   const suffix = after.match(/^\s*(a|pro max|pro|plus|ultra|mini|fe)\b/)?.[1]
   if (suffix && !model.endsWith(suffix)) return false
+  if (phonePriceAsk(query) && (!row.url || !usMakerUrl(row.url))) return false
   return true
 }
 

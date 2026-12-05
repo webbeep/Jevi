@@ -62,9 +62,10 @@ import { permitted } from './images';
 import { hasLlm } from './llm';
 import { BROWSER_UA, collectPages, directPageText, ogImageOf, pageText } from './pages';
 import { softwarePriceAsk } from './vendorCatalog';
-import { citeAskedNode, fitAskedNodes } from './askedTerm';
-import { attachPhoneSources, citePhoneNode } from './phonePrice';
-import { attachIssuerSources, citeFeeNode } from './issuerFee';
+import { askedPrice, askedTerm, citeAskedNode, fitAskedNodes, moneyText, pickRate, ratesIn } from './askedTerm';
+import { attachPhoneSources, citePhoneNode, phoneDirect } from './phonePrice';
+import { annualFeeNear, attachIssuerSources, citeFeeNode, issuerDirect } from './issuerFee';
+import { feeAsk } from './issuerCatalog';
 import { attachVendorSources, citeVendorNode, vendorDirect, vendorPlanPatches } from './vendorPrice';
 import { applyFetched, fetchCitePages, fillFromSearch, pagesFromContent, renumberPages, shiftBrief, snippetSupports, thinPlan, type FetchedPage } from './thinSource';
 import { MADE_PATTERNS, compareSideQueries, compareSides, heuristicPattern, skeletonCard } from './patterns';
@@ -476,6 +477,34 @@ type Publish = (index: number, node: CardNode) => void;
 /** A slot whose component was dropped. The client draws nothing for it. */
 const EMPTY_STACK: CardNode = { type: 'stack', children: [] };
 
+function openingPrice(query: string, results: readonly SearchResult[]): Extract<CardNode, { type: 'hero' }> | undefined {
+  if (askedPrice(query)) {
+    const term = askedTerm(query);
+    const text = results.map((row) => `${row.snippet ?? ''}\n${row.content ?? ''}`).join('\n');
+    if (!/billed (?:monthly|annually)/i.test(text)) return undefined;
+    const rates = ratesIn(text);
+    const amount = pickRate(term, rates);
+    if (amount === undefined) return undefined;
+    const annual = term.period === 'year' ? undefined : rates.find((rate) => rate.period === 'year'
+      && (!term.plan || !rate.plan || rate.plan.toLowerCase() === term.plan.toLowerCase())
+      && Math.round(rate.amount * 100) !== Math.round(amount * 100));
+    return { type: 'hero', value: moneyText(amount), label: term.plan ?? 'Price', caption: annual ? `Billed annually, ${moneyText(annual.amount)}` : undefined };
+  }
+  if (phonePriceAsk(query)) {
+    const row = results.find((item) => (item.snippet ?? '').startsWith('Unlocked MSRP'));
+    const msrp = Number((row?.snippet ?? '').match(/Unlocked MSRP \$(\d+(?:\.\d{2})?)/)?.[1]);
+    if (!Number.isFinite(msrp)) return undefined;
+    return { type: 'hero', value: moneyText(msrp), label: 'Price' };
+  }
+  if (feeAsk(query)) {
+    const row = results.find((item) => /^Annual fee /i.test(item.snippet ?? ''));
+    const fee = row ? annualFeeNear(`${row.snippet ?? ''}\n${row.content ?? ''}`) : undefined;
+    if (fee === undefined) return undefined;
+    return { type: 'hero', value: moneyText(fee), label: 'Annual fee' };
+  }
+  return undefined;
+}
+
 async function design(send: Send, env: Env, req: DesignArgs, started: number, scope: AskScope, late?: Promise<LateExtras>) {
   // Follow-ups keep the sources already gated for the original question.
   if (!req.followup) {
@@ -680,7 +709,9 @@ async function design(send: Send, env: Env, req: DesignArgs, started: number, sc
     ? factAnswer(req.query, snippetCorpus) ?? factAnswer(req.query, factCorpus)
     : factAnswer(req.query, factCorpus) ?? factAnswer(req.query, snippetCorpus);
   if (facts) console.log(JSON.stringify({ zo: 'facts', lead: facts.lead }));
-  const designReq: DesignRequest = { ...req, pages, brief, facts, context: fitContext(req.context, 4000) || undefined, rowImages };
+  const opening = openingPrice(req.query, req.search.results);
+  // 1600 sits under the model floor, so a resolved price does not wait on composition. The hero is already on the stream.
+  const designReq: DesignRequest = { ...req, pages, brief, facts, context: fitContext(req.context, 4000) || undefined, rowImages, deadlineMs: opening ? 1600 : undefined };
   const shown = new Map<number, CardNode>();
   const subject = subjectWords(req.query, req.followup?.question);
   let head: Omit<AnswerCard, 'body'> | undefined;
@@ -820,6 +851,16 @@ async function design(send: Send, env: Env, req: DesignArgs, started: number, sc
     }
     indexes.forEach((index, i) => publish(index, quality[i] ?? EMPTY_STACK));
   };
+  if (opening) {
+    const line: CardNode = { type: 'text', text: `${opening.value}.`, size: 'lg' };
+    shown.set(0, opening);
+    shown.set(1, line);
+    sentNode.set(0, JSON.stringify(opening));
+    sentNode.set(1, JSON.stringify(line));
+    arrival.push(0, 1);
+    sendRaw('node', { index: 0, node: opening });
+    sendRaw('node', { index: 1, node: line });
+  }
   const summary = await designer(designReq, env, {
     thinking: () => send('thinking', {}),
     layout: (regions) => send('layout', regions),
@@ -1246,7 +1287,7 @@ async function design(send: Send, env: Env, req: DesignArgs, started: number, sc
     const lead = [...shown.keys()].sort((a, b) => a - b).find((index) => !['citations', 'actions', 'ticker'].includes(shown.get(index)!.type));
     if (lead !== undefined) publish(lead, namedListNode(askedNames, designReq.search.results));
   }
-  if (!chat) await searchGaps();
+  if (!chat && !opening) await searchGaps();
   separateObjects();
   republishFees();
   await showAskedFigure();
@@ -1321,7 +1362,7 @@ async function design(send: Send, env: Env, req: DesignArgs, started: number, sc
   } else if (pendingReview) {
     mark(scope.ledger, 'reviewed');
   }
-  if (!chat) {
+  if (!chat && !opening) {
     try {
       const patch = await reviewComponents({
         query: designReq.followup?.question ?? designReq.query,
@@ -1413,7 +1454,7 @@ async function searchAndDesign(send: Send, env: Env, query: string, freshness: F
 
   // A named product's price is on its own pricing page. Read that page and skip the web search.
   if (!rewritten) {
-    const direct = await vendorDirect(query);
+    const direct = (await Promise.all([vendorDirect(query), phoneDirect(query), issuerDirect(query)])).find((found) => found);
     if (direct) {
       mark(scope.ledger, 'found');
       send('peek', direct.results.slice(0, PEEK_ROWS).map(({ title, url, domain, date }) => ({ title, url, domain, date })));

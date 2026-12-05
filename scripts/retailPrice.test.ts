@@ -11,6 +11,9 @@ test('a new phone price is that model, not a renewed listing or the next one', (
   assert.equal(retailPriceRow('iPhone 16 Pro 128GB price', { title: 'Refurbished iPhone 16 Pro', url: 'https://www.apple.com/shop/product/refurbished-iphone-16-pro' }), false);
   assert.equal(retailPriceRow('iPhone 16 128GB price', { title: 'iPhone 16 Pro', url: 'https://www.apple.com/iphone-16-pro/' }), false);
   assert.equal(retailPriceRow('Galaxy S25 128GB price', { title: 'Galaxy S25', url: 'https://www.samsung.com/us/smartphones/galaxy-s25/buy/' }), true);
+  assert.equal(retailPriceRow('Galaxy S25 128GB price', { title: 'Galaxy S25', url: 'https://www.samsung.com/ca/smartphones/galaxy-s25/buy/' }), false);
+  assert.equal(retailPriceRow('Pixel 9 128GB unlocked price', { title: 'Pixel 9', url: 'https://www.plug.tech/pixel-9' }), false);
+  assert.equal(retailPriceRow('iPhone 16 128GB price', { title: 'iPhone 16', url: 'https://www.apple.com/us/shop/buy-iphone/iphone-16' }), true);
   assert.equal(retailPriceRow('Slack Pro price', { title: 'Slack pricing', url: 'https://slack.com/pricing' }), true);
   assert.equal(retailPriceRow('Galaxy S25 128GB unlocked price', { title: 'Galaxy S25', url: 'https://www.walmart.com/ip/galaxy-s25' }), false);
   assert.equal(retailPriceRow('Pixel 9 128GB unlocked price', { title: 'Pixel 9', url: 'https://www.backmarket.com/pixel-9' }), false);

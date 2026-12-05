@@ -149,6 +149,8 @@ export interface DesignRequest {
   facts?: { lead: string; note: string; hint?: boolean };
   /** Server-built lead (live price and chart) the card opens with; the model designs what follows. */
   ticker?: CardNode;
+  /** Stop the model once a lead price is already on the card. */
+  deadlineMs?: number;
   /** Products already compared. A follow-up that adds one keeps their price and picture. */
   priorBody?: CardNode[];
   priorImages?: { thumb: string }[];
@@ -617,6 +619,12 @@ const FINISH_SLOTS = 3;
  * follow-ups. Regions fill their placeholders as soon as they are ready, so the
  * card completes in roughly the time of its slowest region.
  */
+function modelLimit(req: DesignRequest): { deadlineMs: number } | undefined {
+  if (req.deadlineMs) return { deadlineMs: req.deadlineMs };
+  if (req.followup || req.fromFollowup) return { deadlineMs: 12_000 };
+  return undefined;
+}
+
 export async function designParallel(req: DesignRequest, env: Env, on: DesignEvents): Promise<DesignSummary> {
   const imageCount = Math.min(req.search.images.length, 12);
   if (!hasLlm(env)) return extractive(req, on);
@@ -656,7 +664,7 @@ export async function designParallel(req: DesignRequest, env: Env, on: DesignEve
         contentNodes++;
         pictures.emit(node, diagramRegionIndex(i, !!lead, diagramOn, diagramFirst), emitNode);
       } else if (parsed?.kind === 'dropped') removed++;
-    }, req.followup || req.fromFollowup ? { deadlineMs: 12_000 } : {});
+    }, modelLimit(req));
   };
 
   const finishCall = () => {
@@ -692,7 +700,7 @@ export async function designParallel(req: DesignRequest, env: Env, on: DesignEve
           return unreachable;
         }
       }
-    }, req.followup || req.fromFollowup ? { deadlineMs: 12_000 } : {});
+    }, modelLimit(req));
   };
 
   if (lead) {
@@ -711,6 +719,7 @@ export async function designParallel(req: DesignRequest, env: Env, on: DesignEve
   results.filter((r) => r.status === 'rejected').forEach((r) => console.error('region failed', (r as PromiseRejectedResult).reason));
   if (!contentNodes) {
     await pictures.flush();
+    if (req.deadlineMs) return { engine: 'composed', removed: 0 };
     return extractive(req, on);
   }
   on.beginReview?.();

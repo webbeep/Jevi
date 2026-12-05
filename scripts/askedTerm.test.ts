@@ -86,11 +86,35 @@ const figma = fitAskedNodes('Figma Professional per full seat per month', [row('
   { type: 'tile', label: 'Monthly', value: '$20' },
 ]);
 assert.equal(figma[0]?.type === 'hero' && figma[0].value, '$20');
-assert.equal(figma[0]?.type === 'hero' && figma[0].caption, undefined);
+assert.equal(figma[0]?.type === 'hero' && figma[0].caption, 'Billed annually, $16');
 assert.equal(figma[1]?.type === 'tile' && figma[1].value, '$20');
 
 const ghPage = '"heading":"Team","displayPrice":"$4 USD per user/month" "heading":"Enterprise","displayPrice":"$21 USD per user/month"';
 const ghLines = await statedRateLines('github', ghPage);
 assert.equal(pickRate(askedTerm('GitHub Team per user per month'), ratesIn(ghLines)), 4);
+
+const figmaPage = 'Professional Monthly Annual Full seat $16 /mo';
+const figmaLines = await statedRateLines('figma', figmaPage);
+assert.match(figmaLines, /Professional billed monthly \$20/);
+assert.match(figmaLines, /Professional billed annually \$16/);
+assert.equal(pickRate(askedTerm('What is the Figma Professional price per full seat per month?'), ratesIn(figmaLines)), 20);
+assert.equal(pickRate(askedTerm('What is the Figma Professional price?'), ratesIn(figmaLines)), 20);
+assert.equal(pickRate({ plan: 'Professional', period: 'year' }, ratesIn(figmaLines)), 16);
+
+const spotifyPage = 'Try 3 months of Premium Individual for $0 $12.99 / month after. Premium Duo $18.99 / month. Premium Family $21.99 / month.';
+const spotify = await statedRateLines('spotify', spotifyPage);
+assert.equal(pickRate(askedTerm('What is the Spotify Premium individual price per month in the US?'), ratesIn(spotify)), 12.99);
+assert.equal(pickRate(askedTerm('What is the Spotify Family plan price per month in the US?'), ratesIn(spotify)), 21.99);
+assert.equal(ratesIn(spotify).some((rate) => rate.amount === 0), false);
+
+const netflixPage = 'Standard with ads : $8.99 / month. Standard : $19.99 / month. Premium : $26.99 / month.';
+const netflix = await statedRateLines('netflix', netflixPage);
+assert.equal(pickRate(askedTerm('What is the Netflix Standard plan price per month in the US?'), ratesIn(netflix)), 19.99);
+assert.equal(pickRate(askedTerm('What is the Netflix Premium plan price per month in the US?'), ratesIn(netflix)), 26.99);
+
+const huluPage = '"slug":"hulu","ctaText":"$12.49 / MONTH","targetDisplayName":"Hulu (With Ads)"}{"slug":"no-ad","ctaText":"$21.49 / month" Sports Add-on $9.99';
+const hulu = await statedRateLines('hulu', huluPage);
+assert.equal(pickRate(askedTerm('What is the Hulu with ads price per month in the US?'), ratesIn(hulu)), 12.49);
+assert.equal(pickRate(askedTerm('What is the Hulu price per month in the US?'), ratesIn(hulu)), 12.49);
 
 console.log('asked term ok');
