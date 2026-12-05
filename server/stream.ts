@@ -59,7 +59,7 @@ import { keepShownComponent } from '../shared/keepShown';
 import { keepPictures, reviewCard, reviewComponents, type Review } from './review';
 import { permitted } from './images';
 import { hasLlm } from './llm';
-import { BROWSER_UA, collectPages, ogImageOf, pageText } from './pages';
+import { BROWSER_UA, collectPages, directPageText, ogImageOf, pageText } from './pages';
 import { applyFetched, fetchCitePages, fillFromSearch, pagesFromContent, renumberPages, shiftBrief, snippetSupports, thinPlan, type FetchedPage } from './thinSource';
 import { MADE_PATTERNS, compareSideQueries, compareSides, heuristicPattern, skeletonCard } from './patterns';
 import { planLayout } from './plan';
@@ -95,7 +95,7 @@ import { guessFreshness, preferFresh, staleComplaint, stricter } from './freshne
 import { isQuoteRow, liveQuote, quoteRow, tickerNode } from './liveQuote';
 import { nwsForecastRow } from './weatherService';
 import { isGameScoreRow, isLiveScoreRow, liveScoreRow, staleGameRow } from './liveScore';
-import { brandPriceProbe, makerPlaybackQuery, probeHost } from './brandPrice';
+import { brandPriceProbe, makerPlaybackQuery, makerSpecsUrl, probeHost } from './brandPrice';
 import { cleanSideName } from '../shared/objects';
 import { cardCitesName, citedNames, nameSeekingQuery, namedListNode, wantsNamedList } from './namedList';
 import { addedComparison, challengedWith, fallbackQuery, followSearchPlan, judgeSources, judgeTurn, sideNamed } from './turnJudge';
@@ -971,6 +971,7 @@ async function design(send: Send, env: Env, req: DesignArgs, started: number, sc
         })
       : [gapSearchQuery(question, gaps)];
     try {
+      if (seekLife) for (const _side of sides.slice(0, 2)) searchRoom(scope);
       const searched = await Promise.all(queries.map((query) => Promise.race([
         searchWithLate({ q: query, freshness: 'any', count: 6, lite: true }, env, scope).catch(() => null),
         new Promise<null>((resolve) => setTimeout(() => resolve(null), 4000)),
@@ -989,17 +990,36 @@ async function design(send: Send, env: Env, req: DesignArgs, started: number, sc
       }
       if (seekLife) {
         const pool = [...designReq.search.results, ...addedRows];
+        const specs: SearchResult[] = [];
         await Promise.all(sides.slice(0, 2).map(async (side) => {
           const host = probeHost(makerPlaybackQuery(side) ?? '');
           const page = makerPageToRead(side, host, pool);
-          if (!page?.url) return;
+          const read = async (url: string) => {
+            const text = await directPageText(url, 4000, 'video playback', 8000);
+            return text && playbackHours(text) ? text : '';
+          };
           try {
-            const text = await pageText(page.url, env, 3000, 8000, undefined, scope, 'video playback');
-            if (text && playbackHours(text)) page.content = text;
+            if (page?.url) {
+              const text = await read(page.url);
+              if (text) {
+                page.content = text;
+                return;
+              }
+            }
+            const url = makerSpecsUrl(side);
+            if (!url || url === page?.url) return;
+            const text = await read(url);
+            const hours = text ? playbackHours(text) : undefined;
+            if (text && hours) specs.push({ title: `${side} - Technical Specifications`, url, domain: host, snippet: hours, content: text });
           } catch {
             // The page did not load. The cell stays as it is.
           }
         }));
+        if (specs.length) {
+          addedRows = [...addedRows, ...specs];
+          addedSources = addedRows.length;
+          send('search', { ...designReq.search, results: [...designReq.search.results, ...addedRows] });
+        }
       }
       const byIndex = new Map<number, PieceGap[]>();
       for (const gap of gaps) {

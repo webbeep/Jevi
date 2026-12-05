@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { CardNode } from '../shared/card.ts';
 import { GAP_MARK, keptCardNodes } from '../shared/gap.ts';
-import { makerPlaybackQuery } from '../server/brandPrice.ts';
+import { makerPlaybackQuery, makerSpecsUrl } from '../server/brandPrice.ts';
 import { cardGaps, citeForGap, gapSearchQuery, makerPlaybackCite, markGap, phraseForLabel, settleGap } from '../server/gapFill.ts';
 
 const table: CardNode = {
@@ -129,6 +129,9 @@ test('a life cell with no hours searches the maker page and cites only the hours
   assert.equal(makerPlaybackQuery('iPhone 17'), 'iPhone 17 video playback site:apple.com');
   assert.equal(makerPlaybackQuery('Pixel 10'), 'Pixel 10 video playback site:store.google.com');
   assert.equal(makerPlaybackQuery('sourdough starter'), undefined);
+  assert.equal(makerSpecsUrl('iPhone 17'), 'https://www.apple.com/iphone-17/specs/');
+  assert.equal(makerSpecsUrl('Pixel 10'), 'https://store.google.com/product/pixel_10_specs?hl=en-US');
+  assert.equal(makerSpecsUrl('sourdough starter'), undefined);
   const table: CardNode = {
     type: 'table',
     columns: ['Factor', 'iPhone 17', 'Pixel 10'],

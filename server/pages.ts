@@ -291,6 +291,17 @@ async function readReadable(url: string, env: Env, signal: AbortSignal, images: 
   return enough(await direct(url, signal, images));
 }
 
+/**
+ * The page itself, not a reader that stops at the introduction. A specs page states video playback
+ * far below the price and the colors, and a short extract of the top misses it.
+ */
+export async function directPageText(url: string, timeoutMs: number, focus: string | undefined, maxChars: number): Promise<string> {
+  if (!isFetchable(url)) throw new Error('URL not allowed');
+  if (!readable(url)) throw new Error('site refuses automated reads');
+  const text = await direct(url, AbortSignal.timeout(timeoutMs));
+  return focusPage(text, focus, maxChars);
+}
+
 /** Fetches one page's readable text. Keyless Jina when the key is missing or Jina is dead; direct fetch is the fallback. */
 export async function pageText(url: string, env: Env, timeoutMs = 9000, maxChars = 6000, images?: Map<string, string>, scope?: AskScope, focus?: string): Promise<string> {
   if (!isFetchable(url)) throw new Error('URL not allowed');

@@ -50,3 +50,22 @@ export function makerPlaybackQuery(side: string): string | undefined {
   if (!hit) return undefined;
   return `${name} video playback site:${hit[1]}`;
 }
+
+/**
+ * The maker's specs page when the product name maps onto a known URL.
+ * Undefined for a brand whose specs page is not a stable path. A miss is not a number.
+ */
+export function makerSpecsUrl(side: string): string | undefined {
+  const host = probeHost(makerPlaybackQuery(side) ?? '');
+  const name = side.replace(/\s+/g, ' ').trim();
+  if (!host || name.length < 2) return undefined;
+  if (host === 'apple.com') {
+    const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    return slug ? `https://www.apple.com/${slug}/specs/` : undefined;
+  }
+  if (host === 'store.google.com') {
+    const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+    return slug ? `https://store.google.com/product/${slug}_specs?hl=en-US` : undefined;
+  }
+  return undefined;
+}
