@@ -60,9 +60,8 @@ import { keepPictures, reviewCard, reviewComponents, type Review } from './revie
 import { permitted } from './images';
 import { hasLlm } from './llm';
 import { BROWSER_UA, collectPages, directPageText, ogImageOf, pageText } from './pages';
-import { groundVendorPrices, leadVendorRows } from './vendorPrice';
 import { applyFetched, fetchCitePages, fillFromSearch, pagesFromContent, renumberPages, shiftBrief, snippetSupports, thinPlan, type FetchedPage } from './thinSource';
-import { MADE_PATTERNS, compareSideQueries, compareSides, heuristicPattern, skeletonCard, softwarePriceAsk, vendorPricingQueries } from './patterns';
+import { MADE_PATTERNS, compareSideQueries, compareSides, heuristicPattern, skeletonCard } from './patterns';
 import { planLayout } from './plan';
 import type { AskScope, CallLedger } from './budget';
 import { SEARCH_CALL_CAP, extraSearchRoom, logAsk, mark, moreQueries, newLedger, queriesForAsk, searchCalls } from './budget';
@@ -1087,13 +1086,6 @@ async function design(send: Send, env: Env, req: DesignArgs, started: number, sc
       publishAll(appendAskedFact(designReq.followup.question, designReq.query, shown, designReq.search));
     }
     publishAll(dropShownDenials(shown));
-    if (softwarePriceAsk(designReq.query)) {
-      const withPages = designReq.search.results.map((row, index) => {
-        const page = designReq.pages.find((item) => item.n === index + 1);
-        return page?.text && !row.content ? { ...row, content: page.text.slice(0, 4000) } : row;
-      });
-      publishAll(groundVendorPrices(designReq.query, withPages, shown));
-    }
     const extra = scoreCard ? undefined : missingSideNode(question, [...shown.values()], designReq.search);
     if (extra) publish(Math.max(-1, ...shown.keys()) + 1, extra);
   };
@@ -1372,8 +1364,7 @@ async function searchAndDesign(send: Send, env: Env, query: string, freshness: F
   if (unglued !== query.trim()) query = unglued;
   const extra = fanout.map((item) => item.trim()).filter((item) => item && item.toLowerCase() !== query.toLowerCase());
   const sideList = compareSideQueries(query);
-  const searchSides = sideList.length ? sideList : vendorPricingQueries(query);
-  const shown = [...searchSides, ...extra].filter((item, index, all) => all.findIndex((q) => q.toLowerCase() === item.toLowerCase()) === index);
+  const shown = [...sideList, ...extra].filter((item, index, all) => all.findIndex((q) => q.toLowerCase() === item.toLowerCase()) === index);
   // The search the card is about, shown before its sources arrive. A comparison lists each product.
   send('intent', { intent: query, queries: shown.length ? shown : [query] });
   const located = queryWithPlace(query, scope.place);
@@ -1462,7 +1453,7 @@ async function searchAndDesign(send: Send, env: Env, query: string, freshness: F
   const scoreRow = liveScoreRow(query);
   // Searches that need no model ("$rdw" → "RDW stock news today") lead the rewrites.
   const instant = [...tickerQueries(query), ...formalNameQueries(query), ...workplaceQueries(query)];
-  const sides = searchSides;
+  const sides = sideList;
   if (!rewritten) {
     // SPD2 (t457): every ask searches its literal words at once; the understood rewrites join the same
     // engine when the intent read lands (~1 s), instead of the whole search waiting for it. A time-sensitive
@@ -1986,7 +1977,7 @@ async function searchAndDesign(send: Send, env: Env, query: string, freshness: F
   }
   // Each side's "price" and "specs" searches are for products. "Roth IRA vs traditional IRA: contribution limit, tax
   // treatment, income limits" asks about rules, and those searches added six seconds and found nothing to use.
-  if (!gameAsk && compareSides(query).length >= 2 && !rulesCompare(query) && !softwarePriceAsk(query)) results = await searchNamedSides(query, results, env, scope, send);
+  if (!gameAsk && compareSides(query).length >= 2 && !rulesCompare(query)) results = await searchNamedSides(query, results, env, scope, send);
   results = { ...results, results: leadMemberRows(query, leadPreprints(query, results.results), hopUrls) };
   const chargeAsk = /\b(?:tax|taxes|fee|fees|fine|fines|toll|tolls|duty|duties|surcharge|levy|levies)\b/i.test(query);
   const official = chargeAsk
@@ -2014,7 +2005,6 @@ async function searchAndDesign(send: Send, env: Env, query: string, freshness: F
     results = { ...results, results: [...scoreRows, ...results.results.filter((row) => !isLiveScoreRow(row) && !staleGameRow(row))] };
     designContext = [designContext, 'Scores: the LIVE ESPN scoreboard source is the only current score, clock and game status. Never show a score, quarter or clock from any other source; those are from earlier or from other games.'].filter(Boolean).join('\n');
   }
-  if (softwarePriceAsk(query)) results = { ...results, results: leadVendorRows(query, results.results) };
   send('search', results);
   const boost = imageBoost(pattern, results, env, scope, boostQuery, portraitAgain);
   const crypto = cryptographyHint(query, results.results);
