@@ -534,7 +534,9 @@ async function design(send: Send, env: Env, req: DesignArgs, started: number, sc
     ? fetchCitePages(env, scope, thin.kind, thin.fetches, undefined, asked).catch(() => [])
     : Promise.resolve([]);
   // Page reads overlap the source check. A rescue throws those pages away and reads the new rows.
-  const reading = collectPages(req.search.results, env, { ...budget, skip }, late, scope, req.query);
+  // A card that does not wait on pages must not start the reads. They came back empty and overlapped the answer.
+  const waitPages = wantsNamedQuote(req.query);
+  const reading = waitPages ? collectPages(req.search.results, env, { ...budget, skip }, late, scope, req.query) : Promise.resolve([]);
   const briefWait = skipReads && briefing
     ? Promise.race([briefing, new Promise<SourceBrief | undefined>((resolve) => setTimeout(() => resolve(undefined), 400))])
     : briefing;
@@ -591,9 +593,11 @@ async function design(send: Send, env: Env, req: DesignArgs, started: number, sc
     else if (again.search && again.kind) gapFill = fillFromSearch(asked, req.search, env, scope, again.kind, again.site).catch(() => undefined);
   }
   const pageBudgetNow = { ...budget, skip };
-  const pagesReady = reread ? collectPages(req.search.results, env, pageBudgetNow, undefined, scope, req.query) : reading;
+  const pagesReady = !waitPages
+    ? Promise.resolve([])
+    : reread ? collectPages(req.search.results, env, pageBudgetNow, undefined, scope, req.query) : reading;
   const [pagesRaw, fetched, filled] = await Promise.all([
-    wantsNamedQuote(req.query) ? pagesReady : Promise.race([pagesReady, new Promise<Awaited<typeof pagesReady>>((resolve) => setTimeout(() => resolve([]), 0))]),
+    pagesReady,
     citeWait,
     gapFill ?? Promise.resolve(undefined),
   ]);
@@ -1396,9 +1400,8 @@ async function searchAndDesign(send: Send, env: Env, query: string, freshness: F
     // A first look at what the search found, shown while the rest of the search and the layout finish.
     const kept = preferSources(query, gateResults(query, hits.map(webRow)).kept);
     send('peek', kept.slice(0, PEEK_ROWS).map(({ title, url, domain, date }) => ({ title, url, domain, date })));
-    // The pages most likely to be read start loading now, while the rewrites search, so the writer has page text
-    // without waiting for it after the search.
-    if (!paper) {
+    // Only a quote ask waits on page text. Other asks use the snippets, so a page read here would finish after the card and slow it.
+    if (!paper && wantsNamedQuote(query)) {
       scope.prefetch ??= new Map();
       const domains = new Set<string>();
       for (const row of kept) {
@@ -1406,7 +1409,7 @@ async function searchAndDesign(send: Send, env: Env, query: string, freshness: F
         const key = normalizeUrl(row.url);
         if (scope.prefetch.has(key) || domains.has(row.domain) || isVideoHost(row.domain) || isSocialHost(row.domain)) continue;
         domains.add(row.domain);
-        scope.prefetch.set(key, pageText(row.url, env, 5000, 6000, undefined, scope, query).catch(() => ''));
+        scope.prefetch.set(key, pageText(row.url, env, 1200, 6000, undefined, scope, query).catch(() => ''));
       }
     }
     if (!paper && !sourceJudge) {
