@@ -1,0 +1,135 @@
+import type { CardNode } from '../shared/card';
+import type { SearchResponse, SearchResult } from '../shared/types';
+import type { AskScope } from './budget';
+import { cardsNamed, feeAsk, filingOrWiki, issuerHostOf, type IssuerCard } from './issuerCatalog';
+import { BROWSER_UA, pageText } from './pages';
+import type { Env } from './util';
+
+/**
+ * An annual fee is read from the issuer's card page.
+ * Only a figure under $1,000 that sits next to the words "annual fee" counts. A PDF or a wiki does not lead.
+ */
+
+function feeAmount(raw: string): number | undefined {
+  const amount = Number(raw.replace(/,/g, ''));
+  // $0.50 is a finance charge. $0 and a fee under $1,000 are annual fees.
+  if (!Number.isFinite(amount) || amount >= 1000 || (amount > 0 && amount < 1)) return undefined;
+  return amount;
+}
+
+/** The dollar sitting next to "annual fee", not the next fee in the same sentence. */
+export function annualFeeNear(raw: string): number | undefined {
+  const plain = raw.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  let best: { amount: number; dist: number } | undefined;
+  for (const phrase of plain.matchAll(/annual fee/gi)) {
+    const at = phrase.index ?? 0;
+    if (/\bno\s+$/i.test(plain.slice(Math.max(0, at - 4), at))) continue;
+    const start = Math.max(0, at - 24);
+    const window = plain.slice(start, Math.min(plain.length, at + phrase[0].length + 48));
+    const phraseAt = at - start;
+    for (const money of window.matchAll(/\$\s?(\d{1,3}(?:,\d{3})?(?:\.\d{2})?)/g)) {
+      const amount = feeAmount(money[1]!);
+      if (amount === undefined) continue;
+      const moneyAt = money.index ?? 0;
+      const dist = moneyAt + money[0].length <= phraseAt
+        ? phraseAt - (moneyAt + money[0].length)
+        : Math.max(0, moneyAt - (phraseAt + phrase[0].length));
+      if (!best || dist < best.dist) best = { amount, dist };
+    }
+  }
+  return best?.amount;
+}
+
+function moneyText(amount: number): string {
+  return Number.isInteger(amount) ? `$${amount}` : `$${amount.toFixed(2)}`;
+}
+
+async function readHtml(url: string): Promise<string> {
+  const res = await fetch(url, {
+    headers: { 'User-Agent': BROWSER_UA, Accept: 'text/html' },
+    redirect: 'follow',
+    signal: AbortSignal.timeout(4000),
+  });
+  if (!res.ok) throw new Error(String(res.status));
+  return res.text();
+}
+
+async function readCard(item: IssuerCard, env: Env, scope: AskScope): Promise<SearchResult | undefined> {
+  let raw = '';
+  try {
+    raw = await readHtml(item.url);
+  } catch {
+    raw = '';
+  }
+  let fee = annualFeeNear(raw);
+  if (fee === undefined) {
+    try {
+      raw = await pageText(item.url, env, 8000, 12000, undefined, scope, undefined);
+      fee = annualFeeNear(raw);
+    } catch {
+      fee = fee;
+    }
+  }
+  const line = fee === undefined ? `${item.names[0]} card page` : `Annual fee ${moneyText(fee)}`;
+  return {
+    title: item.names[0],
+    url: item.url,
+    snippet: line,
+    content: line,
+    domain: issuerHostOf(item.url),
+    engines: ['web'],
+  };
+}
+
+/** Fetch the mapped card pages and drop filings and wikis from the fee sources. */
+export async function attachIssuerSources(query: string, results: SearchResponse, env: Env, scope: AskScope): Promise<SearchResponse> {
+  if (!feeAsk(query)) return results;
+  const cards = cardsNamed(query);
+  const fetched = (await Promise.all(cards.map((item) => readCard(item, env, scope).catch(() => undefined)))).filter((row): row is SearchResult => !!row);
+  const pages = fetched.filter((row, index) => fetched.findIndex((item) => item.url === row.url) === index);
+  if (!pages.length) return results;
+  const have = new Set(pages.map((row) => row.url));
+  const kept = results.results.filter((row) => !have.has(row.url) && !filingOrWiki(row.url));
+  console.log(JSON.stringify({ zo: 'issuer-fee', cards: cards.map((item) => item.id), pages: pages.length, dropped: results.results.length - kept.length }));
+  return { ...results, results: [...pages, ...kept] };
+}
+
+function feeOn(results: readonly SearchResult[]): number | undefined {
+  for (const row of results) {
+    if (filingOrWiki(row.url)) continue;
+    const fee = annualFeeNear(`${row.snippet ?? ''} ${row.content ?? ''}`);
+    if (fee !== undefined) return fee;
+  }
+  return undefined;
+}
+
+function walk(node: CardNode, fee: number): CardNode {
+  if (node.type === 'hero') {
+    const spoken = node.value.match(/\$\s?(\d{1,3}(?:,\d{3})?(?:\.\d{2})?)/);
+    const amount = spoken ? Number(spoken[1]!.replace(/,/g, '')) : undefined;
+    if (amount === fee) return node;
+    return { ...node, value: moneyText(fee) };
+  }
+  if (node.type === 'tile' && /annual fee/i.test(`${node.label ?? ''} ${node.sub ?? ''}`)) {
+    return { ...node, value: moneyText(fee) };
+  }
+  if (node.type === 'text' && /annual fee/i.test(node.text)) {
+    const next = node.text.replace(/\$\s?\d{1,3}(?:,\d{3})?(?:\.\d{2})?/, moneyText(fee));
+    return next === node.text ? node : { ...node, text: next };
+  }
+  if (node.type === 'stack' || node.type === 'grid' || node.type === 'section' || node.type === 'scroller') {
+    return { ...node, children: node.children.map((child) => walk(child, fee)) };
+  }
+  if (node.type === 'tabs') {
+    return { ...node, tabs: node.tabs.map((tab) => ({ ...tab, children: tab.children.map((child) => walk(child, fee)) })) };
+  }
+  return node;
+}
+
+/** The lead fee is the figure on the issuer page, not a filing. */
+export function citeFeeNode(query: string, results: readonly SearchResult[], node: CardNode): CardNode {
+  if (!feeAsk(query)) return node;
+  const fee = feeOn(results);
+  if (fee === undefined) return node;
+  return walk(node, fee);
+}

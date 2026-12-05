@@ -62,6 +62,7 @@ import { permitted } from './images';
 import { hasLlm } from './llm';
 import { BROWSER_UA, collectPages, directPageText, ogImageOf, pageText } from './pages';
 import { softwarePriceAsk } from './vendorCatalog';
+import { attachIssuerSources, citeFeeNode } from './issuerFee';
 import { attachVendorSources, citeVendorNode, vendorPlanPatches } from './vendorPrice';
 import { applyFetched, fetchCitePages, fillFromSearch, pagesFromContent, renumberPages, shiftBrief, snippetSupports, thinPlan, type FetchedPage } from './thinSource';
 import { MADE_PATTERNS, compareSideQueries, compareSides, heuristicPattern, skeletonCard } from './patterns';
@@ -725,7 +726,7 @@ async function design(send: Send, env: Env, req: DesignArgs, started: number, sc
     const quoted = dated ? withVerbatimQuotes(dated, quotes()) : undefined;
     const tidy = withoutShells(quoted ?? { type: 'stack', children: [] }, `${designReq.query} ${designReq.followup?.question ?? ''}`);
     const drafted = (tidy && withoutRepeatedFacts(tidy, factsElsewhere(shown, index))) ?? { type: 'stack', children: [] };
-    const node = citeVendorNode(designReq.query, designReq.search.results, drafted);
+    const node = citeFeeNode(designReq.query, designReq.search.results, citeVendorNode(designReq.query, designReq.search.results, drafted));
     // Which check emptied a component that arrived with content: the one place to look when a region goes blank.
     if (isBlankLayout(node) && !isBlankLayout(raw)) {
       const stage = !quoted0 ? (fx ? 'fx' : 'quote') : !agreed ? 'forecast' : !quoted ? 'quotes' : !tidy ? 'shells' : 'repeated';
@@ -2017,6 +2018,7 @@ async function searchAndDesign(send: Send, env: Env, query: string, freshness: F
     designContext = [designContext, 'Scores: the LIVE ESPN scoreboard source is the only current score, clock and game status. Never show a score, quarter or clock from any other source; those are from earlier or from other games.'].filter(Boolean).join('\n');
   }
   if (softwarePriceAsk(query)) results = await attachVendorSources(query, results, env, scope);
+  results = await attachIssuerSources(query, results, env, scope);
   send('search', results);
   const boost = imageBoost(pattern, results, env, scope, boostQuery, portraitAgain);
   const crypto = cryptographyHint(query, results.results);
