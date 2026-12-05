@@ -61,6 +61,8 @@ import { keepPictures, reviewCard, reviewComponents, type Review } from './revie
 import { permitted } from './images';
 import { hasLlm } from './llm';
 import { BROWSER_UA, collectPages, directPageText, ogImageOf, pageText } from './pages';
+import { softwarePriceAsk } from './vendorCatalog';
+import { attachVendorSources, citeVendorNode, vendorPlanPatches } from './vendorPrice';
 import { applyFetched, fetchCitePages, fillFromSearch, pagesFromContent, renumberPages, shiftBrief, snippetSupports, thinPlan, type FetchedPage } from './thinSource';
 import { MADE_PATTERNS, compareSideQueries, compareSides, heuristicPattern, skeletonCard } from './patterns';
 import { planLayout } from './plan';
@@ -720,7 +722,8 @@ async function design(send: Send, env: Env, req: DesignArgs, started: number, sc
     const dated = monthsChecked && roleFixed !== roleJson ? (JSON.parse(roleFixed) as CardNode) : monthsChecked;
     const quoted = dated ? withVerbatimQuotes(dated, quotes()) : undefined;
     const tidy = withoutShells(quoted ?? { type: 'stack', children: [] }, `${designReq.query} ${designReq.followup?.question ?? ''}`);
-    const node = (tidy && withoutRepeatedFacts(tidy, factsElsewhere(shown, index))) ?? { type: 'stack', children: [] };
+    const drafted = (tidy && withoutRepeatedFacts(tidy, factsElsewhere(shown, index))) ?? { type: 'stack', children: [] };
+    const node = citeVendorNode(designReq.query, designReq.search.results, drafted);
     // Which check emptied a component that arrived with content: the one place to look when a region goes blank.
     if (isBlankLayout(node) && !isBlankLayout(raw)) {
       const stage = !quoted0 ? (fx ? 'fx' : 'quote') : !agreed ? 'forecast' : !quoted ? 'quotes' : !tidy ? 'shells' : 'repeated';
@@ -1271,7 +1274,11 @@ async function design(send: Send, env: Env, req: DesignArgs, started: number, sc
     }
     publish(Math.max(-1, ...shown.keys()) + 1, { type: 'citations', refs });
   };
+  const settleVendor = () => {
+    for (const patch of vendorPlanPatches(designReq.query, designReq.search.results, shown)) publish(patch.index, patch.node);
+  };
   settleHowTo();
+  settleVendor();
   settleCitations();
   send('done', { ...summary, pagesRead: pages.length, ms: Date.now() - started, ...(designReq.search.results.some(isLiveScoreRow) ? { live: true } : {}) });
   if (pendingReview && !arrived.ready) {
@@ -1315,6 +1322,7 @@ async function design(send: Send, env: Env, req: DesignArgs, started: number, sc
     }
   }
   settleHowTo();
+  settleVendor();
   settleCitations();
   // A later change in this price notifies watches. The card itself is already published.
   if (!chat) {
@@ -1978,7 +1986,7 @@ async function searchAndDesign(send: Send, env: Env, query: string, freshness: F
   }
   // Each side's "price" and "specs" searches are for products. "Roth IRA vs traditional IRA: contribution limit, tax
   // treatment, income limits" asks about rules, and those searches added six seconds and found nothing to use.
-  if (!gameAsk && compareSides(query).length >= 2 && !rulesCompare(query)) results = await searchNamedSides(query, results, env, scope, send);
+  if (!gameAsk && compareSides(query).length >= 2 && !rulesCompare(query) && !softwarePriceAsk(query)) results = await searchNamedSides(query, results, env, scope, send);
   results = { ...results, results: leadMemberRows(query, leadPreprints(query, results.results), hopUrls) };
   const chargeAsk = /\b(?:tax|taxes|fee|fees|fine|fines|toll|tolls|duty|duties|surcharge|levy|levies)\b/i.test(query);
   const official = chargeAsk
@@ -2006,6 +2014,7 @@ async function searchAndDesign(send: Send, env: Env, query: string, freshness: F
     results = { ...results, results: [...scoreRows, ...results.results.filter((row) => !isLiveScoreRow(row) && !staleGameRow(row))] };
     designContext = [designContext, 'Scores: the LIVE ESPN scoreboard source is the only current score, clock and game status. Never show a score, quarter or clock from any other source; those are from earlier or from other games.'].filter(Boolean).join('\n');
   }
+  if (softwarePriceAsk(query)) results = await attachVendorSources(query, results, env, scope);
   send('search', results);
   const boost = imageBoost(pattern, results, env, scope, boostQuery, portraitAgain);
   const crypto = cryptographyHint(query, results.results);

@@ -27,6 +27,7 @@ import { isQuoteRow } from './liveQuote';
 import { BRIEF_ROWS, rejectedSources, type SourceBrief } from './brief';
 import { CHART_TALK, withoutCharts } from '../shared/tickerNotes';
 import { brandPriceProbe } from './brandPrice';
+import { softwarePriceAsk } from './vendorCatalog';
 import { diagramRegionIndex, diagramSlotAt, diagramsOn, dropModelDiagram, explicitDiagram, layoutWithDiagram } from '../shared/diagram';
 import { requestDiagram } from './diagramAsk';
 import { teamLogos } from './liveScore';
@@ -355,6 +356,7 @@ function taskBlock(req: DesignRequest): string {
     req.facts ? (req.facts.hint ? `- The sources imply part of the answer: ${req.facts.lead}. ${req.facts.note}` : `- The sources already imply the answer. Lead with ${req.facts.lead}. ${req.facts.note}`) : '',
     timeRules(req),
     productPriceRule(asked),
+    softwarePriceAsk(asked) ? '- Software prices come only from the vendor pricing pages in the sources. A comparison site, a review, or a blog is not the price. Cite each price to that vendor page. A plan is free only when that page says so, including a user limit it states. A plan with a price on that page is paid. Show the per-user price, not a team total.' : '',
     liveQuoteRule(req),
     seasonStatRule(req),
     briefRules(req),
