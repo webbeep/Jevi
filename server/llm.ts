@@ -1,4 +1,4 @@
-import { canSpend, charge, charsToTokens, estimateNeurons, neuronsFromResponse } from './aiBudget.ts';
+import { canSpend, charge, charsToTokens, estimateNeurons, neuronsFromResponse, workersAiAffordable } from './aiBudget.ts';
 import { isQuotaError, markWorkersAiQuota, workersAiQuotaDown } from './aiQuota.ts';
 import type { Env } from './util';
 
@@ -373,9 +373,16 @@ function fail(p: Provider, err: unknown) {
   console.error(`LLM ${p.label} failed`, err instanceof Error ? err.message : err);
 }
 
-/** Healthy providers first; if every one is cooling down, try them all anyway rather than give up. */
-function candidates(env: Env): Provider[] {
-  const all = providers(env);
+/**
+ * Healthy providers first. Workers AI is left out when another call does not fit
+ * under the neuron cap, so a funded HTTP provider answers instead of a budget refusal.
+ * If every remaining provider is cooling down, try them all anyway rather than give up.
+ */
+async function candidates(env: Env): Promise<Provider[]> {
+  let all = providers(env);
+  if (all.some((p) => p.kind === 'binding') && !(await workersAiAffordable(env, 40))) {
+    all = all.filter((p) => p.kind !== 'binding');
+  }
   if (!all.length) throw new Error('No language model configured: set DEEPSEEK_API_KEY or another provider key');
   const up = all.filter((p) => !isDown(p));
   return up.length ? up : all;
@@ -384,7 +391,7 @@ function candidates(env: Env): Provider[] {
 /** One JSON object from the first provider that answers. Returns the provider's label alongside. */
 export async function llmJson<T>(env: Env, system: string, user: string, maxTokens = 1400): Promise<T> {
   let last: unknown;
-  for (const p of candidates(env)) {
+  for (const p of await candidates(env)) {
     try {
       return await jsonFrom<T>(env, p, system, user, maxTokens);
     } catch (err) {
@@ -412,7 +419,7 @@ export async function llmLines(
   // A stuck provider must not be retried until the card has waited for minutes.
   const deadline = opts.deadlineMs ?? 25_000;
   const started = Date.now();
-  for (const p of candidates(env)) {
+  for (const p of await candidates(env)) {
     const remain = deadline - (Date.now() - started);
     if (remain < 2000) {
       last = new Error('answer timed out');

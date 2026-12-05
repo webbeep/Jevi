@@ -152,6 +152,29 @@ function admit(env: Env, neurons: number, total: number): boolean {
  * (Workers AI is then skipped until the next UTC midnight, same as a 4006)
  * or when D1 is missing or errors (this call only; no throw).
  */
+/**
+ * Whether another Workers AI call of `neurons` would fit. Does not reserve.
+ * A false result means leave the binding out and use a funded HTTP provider.
+ */
+export function workersAiAffordable(env: Env, neurons: number): Promise<boolean> {
+  try {
+    const now = Date.now();
+    const day = utcDay(now);
+    const known = fresh(day, now);
+    const decide = (total: number | 'closed') => {
+      if (total === 'closed') return false;
+      const limit = neuronLimit(env);
+      if (total + reserved >= limit) return false;
+      if (neurons > 0 && total + reserved + neurons > limit) return false;
+      return true;
+    };
+    if (known !== undefined) return Promise.resolve(decide(known));
+    return load(env, day, now).then(decide, () => false);
+  } catch {
+    return Promise.resolve(false);
+  }
+}
+
 export function canSpend(env: Env, neurons: number): Promise<boolean> {
   try {
     const now = Date.now();

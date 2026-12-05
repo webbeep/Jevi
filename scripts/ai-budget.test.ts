@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
-import { canSpend, charge, charsToTokens, estimateNeurons, neuronLimit, neuronsFromResponse, releaseBudget, resetAiBudgetState, utcDay } from '../server/aiBudget.ts';
+import { canSpend, charge, charsToTokens, estimateNeurons, neuronLimit, neuronsFromResponse, releaseBudget, resetAiBudgetState, utcDay, workersAiAffordable } from '../server/aiBudget.ts';
 import { resetWorkersAiQuota, workersAiQuotaDown } from '../server/aiQuota.ts';
 import { hasLlm, llmJson } from '../server/llm.ts';
 import type { Env } from '../server/util.ts';
@@ -31,6 +31,14 @@ test('estimateNeurons uses the published per-model rates and rounds up', () => {
   assert.equal(neuronLimit({} as Env), 9500);
   assert.equal(neuronLimit({ AI_NEURON_CAP: '1000' } as Env), 950);
   assert.equal(neuronLimit({ AI_NEURON_CAP: 'nope' } as Env), 9500);
+});
+
+test('a full neuron budget is not affordable and the check does not reserve', async () => {
+  const db = openBudgetDb({ day: utcDay(), neurons: 9478 });
+  const env = { DB: db } as Env;
+  assert.equal(await workersAiAffordable(env, 40), false);
+  assert.equal(workersAiQuotaDown(), false);
+  assert.equal(await canSpend(env, 1), true);
 });
 
 test('canSpend refuses once the day total reaches the 95% limit and skips Workers AI like a 4006', async () => {
