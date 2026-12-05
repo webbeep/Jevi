@@ -78,6 +78,7 @@ import { anchoredFollowup, asksToCompare, comparisonFollow, cryptographyHint, fa
 import { calculationAnswer, isCalculationAsk, leadTaxedTotal, rateOnAmount, splitShare } from './calculate';
 import { acceptProductPhoto, appendAskedFact, comparisonRepair, comparisonTitle, dropShownDenials, keepComparedProducts, mentionsSide, missingSideNode, nameForms, placeSidePhotos, playbackHours, restoreSideTiles, stickerPrice } from './compareAnswer';
 import { cardGaps, citeForGap, gapSearchQuery, isLifeLabel, makerPageToRead, makerPlaybackCite, settleGap, type PieceGap } from './gapFill';
+import { howSources, shapeHowTo } from './howTo';
 import { keepChoices, keptChoices } from './stableChoices';
 import { factsElsewhere, quoteCorpus, withinSources, withoutRepeatedFacts, withoutShells, withVerbatimQuotes } from '../shared/shells';
 import { fxQuote, feedPcts, liveQuoteFacts, quoteRanges, withinFx, withinQuote } from '../shared/fxCard';
@@ -96,6 +97,7 @@ import { variantChoices, variantConflict } from './productModel';
 import { recallClips, wantsVideo, withProductClips, withVideos } from './videoSearch';
 import { guessFreshness, preferFresh, staleComplaint, stricter } from './freshness';
 import { isQuoteRow, liveQuote, quoteRow, tickerNode } from './liveQuote';
+import { noteSeenCard } from './priceWatch';
 import { nwsForecastRow } from './weatherService';
 import { isGameScoreRow, isLiveScoreRow, liveScoreRow, staleGameRow } from './liveScore';
 import { brandPriceProbe, makerPlaybackQuery, makerSpecsUrl, probeHost } from './brandPrice';
@@ -1262,6 +1264,16 @@ async function design(send: Send, env: Env, req: DesignArgs, started: number, sc
     const choices = [...shown.values()].find((node) => node.type === 'choices');
     if (choices) keepChoices(choicesFor, choices, scope.waitUntil);
   }
+  const settleHowTo = () => {
+    const question = questionOf();
+    const indexes = [...shown.keys()].sort((a, b) => a - b);
+    const rows = [...designReq.search.results, ...addedRows];
+    const next = shapeHowTo(question, indexes.map((index) => shown.get(index)), howSources(rows, designReq.pages));
+    if (!next) return;
+    indexes.forEach((index, i) => publish(index, next[i] ?? EMPTY_STACK));
+    let at = Math.max(-1, ...shown.keys());
+    for (let i = indexes.length; i < next.length; i++) publish(++at, next[i]!);
+  };
   const settleCitations = () => {
     const count = designReq.search.results.length + addedSources;
     const refs = citationRefs([...shown.values()], count);
@@ -1275,6 +1287,7 @@ async function design(send: Send, env: Env, req: DesignArgs, started: number, sc
     }
     publish(Math.max(-1, ...shown.keys()) + 1, { type: 'citations', refs });
   };
+  settleHowTo();
   settleCitations();
   send('done', { ...summary, pagesRead: pages.length, ms: Date.now() - started, ...(designReq.search.results.some(isLiveScoreRow) ? { live: true } : {}) });
   if (pendingReview && !arrived.ready) {
@@ -1317,7 +1330,13 @@ async function design(send: Send, env: Env, req: DesignArgs, started: number, sc
       console.log(JSON.stringify({ zo: 'precision-review', failed: String(err).slice(0, 120) }));
     }
   }
+  settleHowTo();
   settleCitations();
+  // A later change in this price notifies watches. The card itself is already published.
+  if (!chat) {
+    const body = [...shown.entries()].sort((a, b) => a[0] - b[0]).map(([, node]) => node);
+    scope.waitUntil?.(noteSeenCard(env, { title: head?.title ?? '', body }).catch(() => undefined));
+  }
 }
 
 /** The finished card, read once against the goal: wrong nodes are corrected in place. */

@@ -1,6 +1,7 @@
 import { personName } from '../shared/askAbout';
 import { withoutRepeatedLead, type AnswerCard, type CardNode, type CardPattern } from '../shared/card';
 import { isBriefingQuery } from '../shared/recency';
+import { isHowToAsk } from './howTo';
 import { asksLocalConditions } from './readings';
 
 interface PatternDef extends CardPattern {
@@ -311,7 +312,7 @@ export function heuristicPattern(q: string): string {
   if ((/\b(weather|forecast)\b/.test(s) || (/\btemperature\b/.test(s) && !/^(what is|what are|explain|define)/.test(s))) && !/\b(how (?:do|does)|why (?:do|does|is)|climate|historical|history)\b/.test(s)) return 'spotlight';
   if (/\b(itinerary|workout plan|meal plan|study plan|schedule|routine|\d+[- ]day)\b/.test(s)) return 'plan';
   if (/\b(vs\.?|versus|compare|or)\b/.test(s) && /\b(vs\.?|versus|compare)\b/.test(s)) return 'compare';
-  if (/^(how (to|do i|can i)|steps to|recipe|guide)/.test(s)) return 'steps';
+  if (isHowToAsk(q) || /^guide\b/.test(s)) return 'steps';
   if (/\b(best|top \d+|recommend)\b/.test(s)) return 'ranked';
   if (/\b(should i|worth it|is it good)\b/.test(s)) return 'decision';
   if (isBriefingQuery(s)) return 'briefing';

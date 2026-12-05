@@ -25,6 +25,17 @@ test('a missing step is the chip, and an empty card is not', () => {
     { type: 'steps', items: [{ title: 'Mix', detail: 'Stir the flour and water. [1]' }, { title: 'Fold', detail: '' }] },
   ], 'Sourdough');
   assert.equal(blankChip(steps), 'What happens during the fold step of Sourdough?');
+  const told = card([
+    {
+      type: 'steps',
+      items: [
+        { title: 'Button the shirt', detail: 'Button the shirt and lay it face down. [1]' },
+        { title: 'Fill out the form and mail it in [1]' },
+        { title: 'Pay', detail: '' },
+      ],
+    },
+  ], 'Passport');
+  assert.equal(blankChip(told), 'What happens during the pay step of Passport?');
   const empty = card([{ type: 'tile', label: 'Weight' }], 'Scale');
   assert.equal(blankChip(empty), undefined);
 });

@@ -807,7 +807,7 @@ export function Steps({ node }: { node: Of<'steps'> }) {
               {done.has(i) ? <Check className="size-3.5" /> : i + 1}
             </span>
             <span className={cn('min-w-0 transition-opacity', done.has(i) && 'opacity-50')}>
-              <span className={cn('block text-sm font-medium', done.has(i) && 'line-through')}>{s.title}</span>
+              <span className={cn('block text-sm font-medium', done.has(i) && 'line-through')}><RichText text={s.title} inline noLinks /></span>
               {s.detail && <span className="block text-sm text-muted-foreground"><RichText text={s.detail} inline noLinks /></span>}
             </span>
           </button>

@@ -8,6 +8,7 @@ import { bindAiWaitUntil } from '../../server/aiBudget';
 import { serveStream } from '../../server/answerCache';
 import { queryWithPlace, readerPlace } from '../../server/readings';
 import { type StreamRequest, runStream } from '../../server/stream';
+import { checkDueQuotes } from '../../server/priceWatch';
 import { Env, errorJson, json, readJson } from '../../server/util';
 
 const FRESHNESS = new Set<Freshness>(['any', 'day', 'week', 'month', 'year']);
@@ -91,5 +92,6 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUnti
   const req = body.kind === 'search' ? { ...body, query: queryWithPlace(body.query, readerPlace(cf)) } : body;
   const typed = body.kind === 'search' && req.kind === 'search' && req.query !== body.query ? body.query : undefined;
   bindAiWaitUntil(env, waitUntil);
+  waitUntil(checkDueQuotes(env).catch(() => undefined));
   return stamp(await serveStream({ request, env, req, run: (send) => runStream(req, env, send, { request, signedIn: !!gate.userId, waitUntil: (p) => waitUntil(p), typed }), waitUntil }), gate.headers);
 };
