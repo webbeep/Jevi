@@ -159,13 +159,43 @@ async function readVendor(vendor: VendorPage, env: Env, scope: AskScope): Promis
     }
   }
   if (!excerpt.trim()) return undefined;
+  return vendorRow(vendor, excerpt);
+}
+
+/** The curated pricing page, with no web search. Empty when the page has no readable price text. */
+export async function vendorDirect(query: string): Promise<SearchResponse | undefined> {
+  if (!softwarePriceAsk(query)) return undefined;
+  const vendors = vendorsNamed(query);
+  if (!vendors.length) return undefined;
+  const started = Date.now();
+  const rows = (await Promise.all(vendors.map(async (vendor) => {
+    try {
+      const excerpt = pricingExcerpt(await readHtml(vendor.url));
+      if (!excerpt.trim()) return undefined;
+      return vendorRow(vendor, excerpt);
+    } catch {
+      return undefined;
+    }
+  }))).filter((row): row is SearchResult => !!row);
+  if (!rows.length) return undefined;
+  return {
+    query,
+    freshness: 'any',
+    results: rows,
+    images: [],
+    discussions: [],
+    engines: [{ name: 'vendor', ok: true, count: rows.length, ms: Date.now() - started }],
+  };
+}
+
+function vendorRow(vendor: VendorPage, excerpt: string): SearchResult {
   return {
     title: `${vendor.names[0]} pricing`,
     url: vendor.url,
     snippet: excerpt.slice(0, 320),
     content: excerpt,
     domain: vendorHost(vendor.url),
-    engines: ['web'],
+    engines: ['vendor'],
   };
 }
 

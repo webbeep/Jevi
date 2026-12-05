@@ -63,7 +63,7 @@ import { hasLlm } from './llm';
 import { BROWSER_UA, collectPages, directPageText, ogImageOf, pageText } from './pages';
 import { softwarePriceAsk } from './vendorCatalog';
 import { attachIssuerSources, citeFeeNode } from './issuerFee';
-import { attachVendorSources, citeVendorNode, vendorPlanPatches } from './vendorPrice';
+import { attachVendorSources, citeVendorNode, vendorDirect, vendorPlanPatches } from './vendorPrice';
 import { applyFetched, fetchCitePages, fillFromSearch, pagesFromContent, renumberPages, shiftBrief, snippetSupports, thinPlan, type FetchedPage } from './thinSource';
 import { MADE_PATTERNS, compareSideQueries, compareSides, heuristicPattern, skeletonCard } from './patterns';
 import { planLayout } from './plan';
@@ -1392,6 +1392,25 @@ async function searchAndDesign(send: Send, env: Env, query: string, freshness: F
     send('plan', plan);
     return plan;
   });
+
+  // A named product's price is on its own pricing page. Read that page and skip the web search.
+  if (!rewritten) {
+    const direct = await vendorDirect(query);
+    if (direct) {
+      mark(scope.ledger, 'found');
+      send('peek', direct.results.slice(0, PEEK_ROWS).map(({ title, url, domain, date }) => ({ title, url, domain, date })));
+      send('search', direct);
+      const plan = await planned;
+      await design(send, env, {
+        query,
+        pattern: plan.pattern,
+        depth: plan.depth,
+        readPages: false,
+        search: direct,
+      }, started, scope);
+      return;
+    }
+  }
 
   // Keyless, in parallel with the web search: a price ask is answered from the live quote, not old articles.
   const quoting = liveQuote(query).finally(() => mark(scope.ledger, 'quote'));

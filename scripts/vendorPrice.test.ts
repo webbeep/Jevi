@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import type { CardNode } from '../shared/card.ts';
 import type { SearchResult } from '../shared/types.ts';
 import { isVendorUrl, softwarePriceAsk, vendorsNamed, VENDOR_PAGES } from '../server/vendorCatalog.ts';
-import { citeVendorNode, plansIn, pricingExcerpt, vendorPlanPatches } from '../server/vendorPrice.ts';
+import { citeVendorNode, plansIn, pricingExcerpt, vendorDirect, vendorPlanPatches } from '../server/vendorPrice.ts';
 
 const JIRA_HTML = `
 <script type="application/ld+json">
@@ -33,6 +33,11 @@ test('the catalog is products, and a price question names them', () => {
   assert.equal(isVendorUrl('https://www.atlassian.com/software/jira/pricing', [jira]), true);
   assert.equal(isVendorUrl('https://monday.com/blog/jira-pricing', [jira]), false);
   assert.equal(isVendorUrl('https://community.atlassian.com/t5/Jira/pricing', [jira]), false);
+});
+
+test('a price question with no mapped product still searches', async () => {
+  assert.equal(await vendorDirect('cheapest CRM for a 3-person startup'), undefined);
+  assert.equal(await vendorDirect('How tall is Mount Everest?'), undefined);
 });
 
 test('a Jira pricing page says Free is free for 10 and Standard is paid', () => {
