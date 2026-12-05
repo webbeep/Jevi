@@ -73,8 +73,8 @@ import { domainOf } from './util';
 import { choicesIn, distinctActions, subjectWords } from './chips';
 import { anchoredFollowup, asksToCompare, comparisonFollow, cryptographyHint, faithfulQuery, followSearchQuery, foreignName, isWritingAsk, lockChainQuery, needsOwnSearch, ownQuestion, personQuestion, quickPlan, quoteFollowQuery, sameSubjectQuery, screenSubject, scrubLeak, sourcesCover, standsAlone, withoutLeakActions, withoutRepeatedCallouts } from './askGuard';
 import { calculationAnswer, isCalculationAsk, leadTaxedTotal, rateOnAmount, splitShare } from './calculate';
-import { acceptProductPhoto, appendAskedFact, comparisonRepair, comparisonTitle, dropShownDenials, keepComparedProducts, mentionsSide, missingSideNode, nameForms, placeSidePhotos, restoreSideTiles, stickerPrice } from './compareAnswer';
-import { cardGaps, citeForGap, gapSearchQuery, settleGap, type PieceGap } from './gapFill';
+import { acceptProductPhoto, appendAskedFact, comparisonRepair, comparisonTitle, dropShownDenials, keepComparedProducts, mentionsSide, missingSideNode, nameForms, placeSidePhotos, playbackHours, restoreSideTiles, stickerPrice } from './compareAnswer';
+import { cardGaps, citeForGap, gapSearchQuery, isLifeLabel, makerPageToRead, makerPlaybackCite, settleGap, type PieceGap } from './gapFill';
 import { keepChoices, keptChoices } from './stableChoices';
 import { factsElsewhere, quoteCorpus, withinSources, withoutRepeatedFacts, withoutShells, withVerbatimQuotes } from '../shared/shells';
 import { fxQuote, feedPcts, liveQuoteFacts, quoteRanges, withinFx, withinQuote } from '../shared/fxCard';
@@ -95,7 +95,7 @@ import { guessFreshness, preferFresh, staleComplaint, stricter } from './freshne
 import { isQuoteRow, liveQuote, quoteRow, tickerNode } from './liveQuote';
 import { nwsForecastRow } from './weatherService';
 import { isGameScoreRow, isLiveScoreRow, liveScoreRow, staleGameRow } from './liveScore';
-import { brandPriceProbe, probeHost } from './brandPrice';
+import { brandPriceProbe, makerPlaybackQuery, probeHost } from './brandPrice';
 import { cleanSideName } from '../shared/objects';
 import { cardCitesName, citedNames, nameSeekingQuery, namedListNode, wantsNamedList } from './namedList';
 import { addedComparison, challengedWith, fallbackQuery, followSearchPlan, judgeSources, judgeTurn, sideNamed } from './turnJudge';
@@ -960,7 +960,13 @@ async function design(send: Send, env: Env, req: DesignArgs, started: number, sc
     // question brings back versus pages, and a number there can be the other side's.
     const sides = [...new Set(gaps.map((gap) => gap.side).filter((side): side is string => !!side))];
     const versus = compareSides(question).length >= 2 && sides.length > 0;
-    const queries = versus ? sides.slice(0, 2).map((side) => gapSearchQuery(side, gaps.filter((gap) => gap.side === side))) : [gapSearchQuery(question, gaps)];
+    const life = gaps.some((gap) => isLifeLabel(gap.label));
+    const queries = versus || life
+      ? sides.slice(0, 2).map((side) => {
+          const own = gaps.filter((gap) => gap.side === side);
+          return life ? (makerPlaybackQuery(side) ?? gapSearchQuery(side, own)) : gapSearchQuery(side, own);
+        })
+      : [gapSearchQuery(question, gaps)];
     try {
       const searched = await Promise.all(queries.map((query) => Promise.race([
         searchWithLate({ q: query, freshness: 'any', count: 6, lite: true }, env, scope).catch(() => null),
@@ -978,6 +984,20 @@ async function design(send: Send, env: Env, req: DesignArgs, started: number, sc
         send('search', { ...designReq.search, results: [...designReq.search.results, ...addedRows] });
         send('peek', add.slice(0, 4).map(({ title, url, domain, date }) => ({ title, url, domain, date })));
       }
+      if (life) {
+        const pool = [...designReq.search.results, ...addedRows];
+        await Promise.all(sides.slice(0, 2).map(async (side) => {
+          const host = probeHost(makerPlaybackQuery(side) ?? '');
+          const page = makerPageToRead(side, host, pool);
+          if (!page?.url) return;
+          try {
+            const text = await pageText(page.url, env, 3000, 8000, undefined, scope, 'video playback');
+            if (text && playbackHours(text)) page.content = text;
+          } catch {
+            // The page did not load. The cell stays as it is.
+          }
+        }));
+      }
       const byIndex = new Map<number, PieceGap[]>();
       for (const gap of gaps) {
         const list = byIndex.get(gap.index) ?? [];
@@ -988,7 +1008,14 @@ async function design(send: Send, env: Env, req: DesignArgs, started: number, sc
         const original = originals.get(index);
         if (!original) continue;
         let next = original;
+        const pool = [...designReq.search.results, ...addedRows];
         for (const gap of pieces) {
+          const host = isLifeLabel(gap.label) ? probeHost(makerPlaybackQuery(gap.side ?? '') ?? '') : '';
+          if (host) {
+            const cited = makerPlaybackCite(gap.side ?? '', host, pool);
+            if (cited) next = settleGap(next, gap, cited);
+            continue;
+          }
           const cited = add.length ? citeForGap(gap, add) : undefined;
           const text = cited?.replace(/\[(\d+)\]$/, (_match, n: string) => `[${base + Number(n)}]`);
           next = settleGap(next, gap, text);

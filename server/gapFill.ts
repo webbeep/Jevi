@@ -2,6 +2,7 @@ import type { CardNode } from '../shared/card';
 import { GAP_MARK } from '../shared/gap';
 import { playbackHours } from './compareAnswer';
 
+const LIFE = /\bbattery[\s-]+life\b|\bendurance\b|\bruntime\b|\bplayback\b/i;
 const BLANK = /^[\s—–\-−~]*$/;
 const NOT_STATED = /\bnot stated\b/i;
 const CITE = /\[\d+\]/;
@@ -25,6 +26,50 @@ export interface GapRow {
   title?: string;
   snippet?: string;
   content?: string;
+  url?: string;
+}
+
+export function isLifeLabel(label: string): boolean {
+  return LIFE.test(label);
+}
+
+function onMakerHost(url: string, host: string): boolean {
+  try {
+    const domain = new URL(url).hostname.replace(/^www\./, '');
+    return domain === host || domain.endsWith(`.${host}`);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Video-playback hours stated on the maker's own page, cited in this list.
+ * Undefined when that page is absent or does not state the figure. Nothing is guessed.
+ */
+/** The maker page that still needs reading: it names this side and does not already state the playback hours. */
+export function makerPageToRead(side: string, host: string, rows: readonly GapRow[]): GapRow | undefined {
+  if (!side || !host) return undefined;
+  return rows.find((row) => {
+    if (!row.url || !onMakerHost(row.url, host)) return false;
+    const head = `${row.title ?? ''} ${row.snippet ?? ''}`;
+    if (/\b(?:vs\.?|versus)\b/i.test(head)) return false;
+    if (!mentionsName(side, head) && !mentionsName(side, row.content ?? '')) return false;
+    return !playbackHours(blobOf(row));
+  });
+}
+
+export function makerPlaybackCite(side: string, host: string, rows: readonly GapRow[]): string | undefined {
+  if (!side || !host) return undefined;
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i]!;
+    if (!row.url || !onMakerHost(row.url, host)) continue;
+    const head = `${row.title ?? ''} ${row.snippet ?? ''}`;
+    if (/\b(?:vs\.?|versus)\b/i.test(head)) continue;
+    if (!mentionsName(side, head) && !mentionsName(side, row.content ?? '')) continue;
+    const phrase = playbackHours(blobOf(row));
+    if (phrase) return `${phrase} [${i + 1}]`;
+  }
+  return undefined;
 }
 
 function measureNumbers(text: string): string[] {
@@ -153,13 +198,28 @@ function collect(node: CardNode, index: number, path: Step[], out: PieceGap[]) {
       row.forEach((cell, column) => {
         if (column === 0) return;
         const text = cell.trim();
+        const side = sideName(node.columns, node.rows, column);
+        const bare = text.replace(/\s*\[(?:\d+\s*,\s*)*\d+\]/g, ' ');
+        const rowHasHours = row.slice(1).some((other) => /\d+(?:\.\d+)?\s*hours?\b/i.test(other.replace(/\s*\[(?:\d+\s*,\s*)*\d+\]/g, ' ')));
+        // A life row with no hours on either side is empty even when a slogan is cited. The hours come from the maker's page, or the slogan stays.
+        if (LIFE.test(factor) && !/\d+(?:\.\d+)?\s*hours?\b/i.test(bare) && !rowHasHours) {
+          out.push({
+            index,
+            path: [...path, { kind: 'cell', row: rowIndex, column }],
+            label: factor,
+            side,
+            previous: text,
+            missing: true,
+            whole: false,
+          });
+          return;
+        }
         if (MONEY.test(text) || measureNumbers(text).length > 0) return;
         // "Battery | Up to 8 hours [6] | Premium noise cancelling [12]": a measured row where this side's cell holds
         // words and no measurement is a missing figure, cited or not.
         const unmeasured = row.slice(1).some((other, at) => at + 1 !== column && MEASURE.test(other));
         if (CITE.test(text) && !unmeasured) return;
         const missing = !text || BLANK.test(text) || NOT_STATED.test(text) || unmeasured;
-        const side = sideName(node.columns, node.rows, column);
         out.push({
           index,
           path: [...path, { kind: 'cell', row: rowIndex, column }],
@@ -185,7 +245,7 @@ export function cardGaps(nodes: Iterable<[number, CardNode]>): PieceGap[] {
     if (node.type === 'actions' || node.type === 'citations' || node.type === 'ticker') continue;
     collect(node, index, [], out);
   }
-  out.sort((a, b) => Number(b.missing) - Number(a.missing));
+  out.sort((a, b) => Number(isLifeLabel(b.label)) - Number(isLifeLabel(a.label)) || Number(b.missing) - Number(a.missing));
   return out.slice(0, 2);
 }
 

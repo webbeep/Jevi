@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { CardNode } from '../shared/card.ts';
 import { GAP_MARK, keptCardNodes } from '../shared/gap.ts';
-import { cardGaps, citeForGap, gapSearchQuery, markGap, phraseForLabel, settleGap } from '../server/gapFill.ts';
+import { makerPlaybackQuery } from '../server/brandPrice.ts';
+import { cardGaps, citeForGap, gapSearchQuery, makerPlaybackCite, markGap, phraseForLabel, settleGap } from '../server/gapFill.ts';
 
 const table: CardNode = {
   type: 'table',
@@ -122,4 +123,34 @@ test('an income-limit cell takes the dollar range its clause states, thousands s
   assert.equal(phraseForLabel('The Roth IRA income phase-out range for single filers is $153,000 to $168,000.', 'Income limits'), '$153,000 to $168,000');
   assert.equal(phraseForLabel('Battery 5,000 mAh, charging 45 W.', 'Battery'), '5,000 mAh');
   assert.equal(phraseForLabel('Video playback Up to 30 hours. Video playback (streamed) Up to 27 hours.', 'Rated battery life'), 'Up to 30 hours');
+});
+
+test('a life cell with no hours searches the maker page and cites only the hours that page states', () => {
+  assert.equal(makerPlaybackQuery('iPhone 17'), 'iPhone 17 video playback site:apple.com');
+  assert.equal(makerPlaybackQuery('Pixel 10'), 'Pixel 10 video playback site:store.google.com');
+  assert.equal(makerPlaybackQuery('sourdough starter'), undefined);
+  const table: CardNode = {
+    type: 'table',
+    columns: ['Factor', 'iPhone 17', 'Pixel 10'],
+    rows: [['Typical-use endurance', 'Shorter in typical use [11]', 'Lasts longer in typical use [11]'], ['Battery capacity', '3692 mAh [2]', '4970 mAh [3]']],
+  };
+  const gaps = cardGaps([[0, table]]);
+  assert.deepEqual(gaps.map((gap) => `${gap.side}: ${gap.label}`), ['iPhone 17: Typical-use endurance', 'Pixel 10: Typical-use endurance']);
+  const stated = makerPlaybackCite('iPhone 17', 'apple.com', [
+    { title: 'iPhone 17 vs Pixel 10', url: 'https://www.apple.com/iphone/compare/', snippet: 'Video playback Up to 22 hours.' },
+    { title: 'iPhone 17 - Technical Specifications - Apple', url: 'https://www.apple.com/iphone-17/specs/', content: 'Video playback Up to 30 hours. Video playback (streamed) Up to 27 hours.' },
+  ]);
+  assert.equal(stated, 'Up to 30 hours [2]');
+  const missing = makerPlaybackCite('iPhone 17', 'apple.com', [
+    { title: 'iPhone 17 - Technical Specifications - Apple', url: 'https://www.apple.com/iphone-17/specs/', content: 'A19 chip. 48MP camera.' },
+  ]);
+  assert.equal(missing, undefined);
+  const roundup = makerPlaybackCite('iPhone 17', 'apple.com', [
+    { title: 'iPhone 17 battery test', url: 'https://www.macrumors.com/iphone-17-battery/', content: 'Video playback Up to 30 hours.' },
+  ]);
+  assert.equal(roundup, undefined);
+  const kept = settleGap(table, gaps[0]!, undefined);
+  assert.equal(kept.type === 'table' ? kept.rows[0]?.[1] : '', 'Shorter in typical use [11]');
+  const filled = settleGap(table, gaps[0]!, stated);
+  assert.equal(filled.type === 'table' ? filled.rows[0]?.[1] : '', 'Up to 30 hours [2]');
 });

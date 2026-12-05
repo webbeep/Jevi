@@ -41,3 +41,12 @@ export function brandPriceProbe(query: string): string | undefined {
 export function probeHost(probe: string): string {
   return probe.match(/site:(\S+)/)?.[1] ?? '';
 }
+
+/** The maker's own page for a product's video-playback rating. Undefined when the product has no known maker site. */
+export function makerPlaybackQuery(side: string): string | undefined {
+  const name = side.replace(/\s+/g, ' ').trim();
+  if (name.length < 2) return undefined;
+  const hit = BRANDS.find(([re]) => re.test(name));
+  if (!hit) return undefined;
+  return `${name} video playback site:${hit[1]}`;
+}
