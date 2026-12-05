@@ -108,35 +108,26 @@ export function AnswerCardView({ card, keys, ask = '', version, filling, streami
       {toast && <span className="block rounded-lg bg-foreground px-3 py-1.5 text-xs font-medium text-background shadow-float animate-in fade-in">{toast}</span>}
     </div>
     <Card className={cn('relative min-w-0 max-w-full gap-0 rounded-2xl py-0 shadow-card', embed ? 'overflow-visible' : 'overflow-hidden')}>
-      <div className="flex items-start gap-2.5 pb-1 pl-4 pr-2 pt-3.5 sm:gap-3 sm:pl-6 sm:pr-3 sm:pt-5">
-        <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg border bg-background sm:size-9">
-          {filling && !card.icon ? <LogoMark className="size-4 animate-pulse" /> : <Icon name={card.icon} fallback="layout-grid" className="size-4 text-foreground/80 sm:size-[18px]" />}
-        </div>
-        <div className="min-w-0 flex-1 self-center">
-          <h2 className={cn('text-balance text-[16.5px] font-semibold leading-[1.3] tracking-[-0.02em] sm:text-[17px]', provisional && 'line-clamp-1')}>{withoutRepeatedLead(card.title)}</h2>
-          {subtitle && (
-            <p className={cn('mt-0.5 text-pretty text-[13px] leading-snug text-muted-foreground', provisional && 'line-clamp-1')}>{subtitle}</p>
-          )}
-        </div>
-        <div className="flex shrink-0 items-center">
+      <div className="pb-1 pl-4 pr-1 pt-1.5 sm:flex sm:items-start sm:gap-3 sm:pl-6 sm:pr-3 sm:pt-5">
+        <div className="flex shrink-0 justify-end sm:order-2 sm:pt-0.5">
           {shareHref && (
             <a
               href={shareHref}
+              aria-label="Share"
               onClick={(event) => {
                 event.preventDefault();
                 void share(shareHref);
               }}
-              className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+              className="inline-flex size-10 items-center justify-center rounded-lg text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
             >
               <Share2 className="size-4" />
-              Share
             </a>
           )}
           {!filling && <WatchPrice card={card} query={ask} />}
           {toolbar}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="relative size-8 shrink-0 text-muted-foreground after:absolute after:-inset-1.5 after:content-['']" aria-label="Card options">
+            <Button variant="ghost" size="icon-lg" className="size-10 text-muted-foreground" aria-label="Card options">
 <MoreHorizontal className="size-4" />
             </Button>
           </DropdownMenuTrigger>
@@ -159,6 +150,17 @@ export function AnswerCardView({ card, keys, ask = '', version, filling, streami
             <DropdownMenuItem className="min-h-11" disabled={filling} onSelect={onRegenerate}><RefreshCw className="size-4" />Redesign</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        </div>
+        <div className="flex min-w-0 flex-1 items-start gap-2.5 pr-1 sm:pr-0">
+          <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg border bg-background sm:size-9">
+            {filling && !card.icon ? <LogoMark className="size-4 animate-pulse" /> : <Icon name={card.icon} fallback="layout-grid" className="size-4 text-foreground/80 sm:size-[18px]" />}
+          </div>
+          <div className="min-w-0 flex-1 self-center">
+            <h2 className={cn('text-pretty text-[16.5px] font-semibold leading-[1.3] tracking-[-0.02em] sm:text-[17px]', provisional && 'line-clamp-1')}>{withoutRepeatedLead(card.title)}</h2>
+            {subtitle && (
+              <p className={cn('mt-0.5 text-pretty text-[13px] leading-snug text-muted-foreground', provisional && 'line-clamp-1')}>{subtitle}</p>
+            )}
+          </div>
         </div>
       </div>
 

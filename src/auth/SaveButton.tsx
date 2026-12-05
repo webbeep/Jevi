@@ -73,10 +73,9 @@ export function SaveButton({ query, title, card }: { query: string; title: strin
       aria-invalid={failed ? true : undefined}
       aria-label={saved ? COPY.saved : COPY.save}
       title={failed ?? undefined}
-      className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50"
+      className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50"
     >
       {saved ? <BookmarkCheck className="size-4" /> : <Bookmark className="size-4" />}
-      {saved ? COPY.saved : COPY.save}
     </button>
   );
 }

@@ -161,10 +161,9 @@ export function WatchPrice({ card, query }: { card: AnswerCard; query: string })
         aria-pressed={watching}
         aria-label={watching ? `Watching ${shown.label}` : `Watch ${shown.label}, ${price}`}
         onClick={() => { setError(''); setOpen(true); }}
-        className="inline-flex h-11 shrink-0 items-center gap-1 rounded-lg px-2 text-[13px] font-medium text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
       >
-        <Bell className="size-3.5" />
-        {watching ? 'Watching' : 'Watch'}
+        <Bell className="size-4" />
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-sm">
