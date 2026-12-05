@@ -62,6 +62,22 @@ test('share, save, and watch counts drop the question', async () => {
   assert.deepEqual(usageCounts([{ name: 'share_click', n: '2' }, { name: 'save_click', n: 4 }, { name: 'watch_price', n: 1 }]), { share: 2, save: 4, watch: 1 });
 });
 
+test('a return after a cited number stores the day and not the question', async () => {
+  const { db, env } = mem();
+  const res = await recordEvent(post(JSON.stringify({
+    name: 'return_visit',
+    props: { day: 1, cited: 1, query: 'What is the Citi Double Cash annual fee?', question: 'Citi Double Cash', path: '/?q=citi' },
+  })), env);
+  assert.equal(res.status, 204);
+  const row = db.prepare('SELECT props_json FROM events').get() as { props_json: string };
+  const props = JSON.parse(row.props_json) as { day?: number; cited?: number; query?: string };
+  assert.equal(props.day, 1);
+  assert.equal(props.cited, 1);
+  assert.equal(props.query, undefined);
+  assert.equal(row.props_json.includes('Citi'), false);
+  assert.equal(row.props_json.includes('citi'), false);
+});
+
 test('a body over 1024 bytes is dropped and pii stays out', async () => {
   const { db, env } = mem();
   const big = JSON.stringify({ name: 'search_submitted', props: { q: 'x'.repeat(EVENT_MAX_BYTES) } });

@@ -55,7 +55,17 @@ export function track(name: string, extra: Record<string, unknown> = {}, force =
 }
 
 const ANSWER_AT = 'zo_answer_at';
+const CITED_AT = 'zo_cited_at';
 const RETURNED = 'zo_returned';
+
+/** Days from the first finished card to `now`, when that gap is a retention window. */
+export function returnWindow(firstIso: string, now: Date): 1 | 7 | 14 | 28 | undefined {
+  const start = new Date(firstIso);
+  if (Number.isNaN(start.getTime())) return undefined;
+  const days = Math.floor((Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate())) / 86400000);
+  if (days === 1 || days === 7 || days === 14 || days === 28) return days;
+  return undefined;
+}
 
 function localGet(key: string): string | null {
   try {
@@ -85,18 +95,22 @@ export function noteFollowup() {
   track('followup_sent', {}, true);
 }
 
+/** The first composed card that cites a number. The question is not stored. */
+export function noteCitedNumber() {
+  if (localGet(CITED_AT)) return;
+  localSet(CITED_AT, new Date().toISOString());
+}
+
 /** A return on day 1, 7, 14, or 28 after the first finished card. Once per window. */
 export function noteReturnVisit(now = new Date()) {
   const first = localGet(ANSWER_AT);
   if (!first) return;
-  const start = new Date(first);
-  if (Number.isNaN(start.getTime())) return;
-  const days = Math.floor((Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate())) / 86400000);
-  if (days !== 1 && days !== 7 && days !== 14 && days !== 28) return;
+  const days = returnWindow(first, now);
+  if (!days) return;
   const flag = `${RETURNED}:${days}`;
   if (localGet(flag)) return;
   localSet(flag, '1');
-  track('return_visit', { day: days }, true);
+  track('return_visit', localGet(CITED_AT) ? { day: days, cited: 1 } : { day: days }, true);
 }
 
 /** First accepted ask in this tab, then a session counter for One Tap. */

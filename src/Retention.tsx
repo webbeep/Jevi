@@ -76,7 +76,7 @@ export function RetentionView() {
                 <td className="py-2">{week.week}</td>
                 <td className="py-2">{week.size}</td>
                 {cells.map(([key]) => (
-                  <td key={key} className="py-2">{pct(week[key], week.size)}</td>
+                  <td key={key} className="py-2" data-count={week[key] ?? ''}>{pct(week[key], week.size)}</td>
                 ))}
               </tr>
             ))}

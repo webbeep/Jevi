@@ -44,6 +44,7 @@ function byteLength(value: string): number {
 
 const PII = /^(email|e-mail|ip|token|credential|password|secret|cookie|authorization|avatar|phone|google_sub|sub)$/i;
 const USAGE = new Set(['share_click', 'save_click', 'watch_price']);
+const RETENTION = new Set(['answer_done', 'return_visit']);
 const QUESTION = /^(query|question|q|ask|label|quote|title|path|card|answer)$/i;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -92,7 +93,7 @@ export async function recordEvent(request: Request, env: Env): Promise<Response>
     subject = id ? `d:${id}` : null;
   }
   const cleaned = body.props ? cleanProps(body.props) as Record<string, unknown> : null;
-  if (cleaned && USAGE.has(name)) {
+  if (cleaned && (USAGE.has(name) || RETENTION.has(name))) {
     for (const key of Object.keys(cleaned)) {
       if (QUESTION.test(key)) delete cleaned[key];
     }

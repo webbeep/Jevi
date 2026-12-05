@@ -81,6 +81,34 @@ test('weekly cohorts count returns and wait out a young week', () => {
   assert.equal(young?.d28, null);
 });
 
+test('the week of 2026-11-30 opens day 1 on 2026-12-07', () => {
+  const events = [
+    { name: 'answer_done', created_at: '2026-12-05T05:21:10.000Z', subject_key: 'd:a', props_json: null },
+    { name: 'return_visit', created_at: '2026-12-06T12:00:00.000Z', subject_key: 'd:a', props_json: '{"day":1,"cited":1}' },
+    { name: 'answer_done', created_at: '2026-12-05T15:22:00.000Z', subject_key: 'd:b', props_json: null },
+  ];
+  const before = weeklyCohorts(events, new Date('2026-12-06T23:59:59.000Z')).find((week) => week.week === '2026-11-30');
+  assert.equal(before?.size, 2);
+  assert.equal(before?.d1, null);
+  assert.equal(before?.d7, null);
+  assert.equal(before?.d14, null);
+  assert.equal(before?.d28, null);
+  const day1 = weeklyCohorts(events, new Date('2026-12-07T00:00:00.000Z')).find((week) => week.week === '2026-11-30');
+  assert.equal(day1?.d1, 1);
+  assert.equal(day1?.d7, null);
+  assert.equal(day1?.d14, null);
+  assert.equal(day1?.d28, null);
+  const day7 = weeklyCohorts(events, new Date('2026-12-13T00:00:00.000Z')).find((week) => week.week === '2026-11-30');
+  assert.equal(day7?.d1, 1);
+  assert.equal(day7?.d7, 0);
+  assert.equal(day7?.d14, null);
+  const day14 = weeklyCohorts(events, new Date('2026-12-20T00:00:00.000Z')).find((week) => week.week === '2026-11-30');
+  assert.equal(day14?.d14, 0);
+  assert.equal(day14?.d28, null);
+  const day28 = weeklyCohorts(events, new Date('2027-01-03T00:00:00.000Z')).find((week) => week.week === '2026-11-30');
+  assert.equal(day28?.d28, 0);
+});
+
 test('the accuracy gate fails a card cited by nothing and passes a sourced one', () => {
   const results = [{ title: 'Paris', url: 'https://example.com/paris', snippet: 'Paris is the capital.', domain: 'example.com', engines: ['web'] }];
   const empty: AnswerCard = { title: 'Paris', body: [{ type: 'text', text: 'Paris is the capital of France.' }] };

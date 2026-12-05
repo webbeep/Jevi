@@ -7,6 +7,7 @@ import { chainStartIndex } from '../shared/chainSubject';
 import { cardDigest } from '../shared/digest';
 import { MAX_AUTO_RECONNECTS, OFFLINE_MESSAGE, friendlyError, isConnectionError, reconnectDelay } from '../shared/offline';
 import { billingFromSources, settleCardPrices } from '../shared/pricing';
+import { citedFigure } from '../shared/citedFigure';
 import { followupLabel } from '../shared/followupLabel';
 import { emptyDoneState } from '../shared/sse-parse';
 import { keepShownComponent } from '../shared/keepShown';
@@ -15,7 +16,7 @@ import { objectContext } from '../shared/objects';
 import type { NoSourcesNotice, SearchResponse, SearchResult } from '../shared/types';
 import { api } from './api';
 import { withBrowserFallback } from './fallback';
-import { noteAnswerDone, noteFollowup } from './auth/events';
+import { noteAnswerDone, noteCitedNumber, noteFollowup } from './auth/events';
 import { reportNeedSignin } from './auth/gatebus';
 import { NeedSigninError, StreamError, type StreamBody, type PeekRow, type StreamEvent, shouldAutoRetry, stream } from './sse';
 
@@ -381,6 +382,12 @@ export function useSession() {
           const finishedTurn = get(route);
           const hasCard = Boolean(finishedTurn?.live?.nodes.some(Boolean) || (finishedTurn?.result?.card.body.length ?? 0) > 0);
           if (hasCard) noteAnswerDone();
+          const liveCard: AnswerCard | undefined = finishedTurn?.live?.nodes.some(Boolean)
+            ? { title: finishedTurn.live.head?.title ?? finishedTurn.question, body: settledBody(finishedTurn.live.nodes, liveSlots(finishedTurn.live, false)).body }
+            : undefined;
+          const doneCard = liveCard ?? finishedTurn?.result?.card;
+          const doneEngine = liveCard ? e.data.engine : finishedTurn?.result?.engine;
+          if (doneEngine === 'composed' && doneCard && citedFigure(doneCard)) noteCitedNumber();
           return update(route, (t) => {
             if (!t.live?.nodes.some(Boolean)) {
               // An ambiguous name ends with only "Which one?" options and no card body.

@@ -17,6 +17,7 @@ import type { AnswerCard, CardNode } from '../shared/card';
 import { packHistorySources, type HistorySource } from '../shared/historyCard';
 import { topicOf, usefulFollowups, type AskRef } from '../shared/askAbout';
 import { blankChip } from '../shared/blankChip';
+import { citedFigure } from '../shared/citedFigure';
 import { visibleSpelling } from '../shared/followupLabel';
 import { boundAsk } from '../shared/queryBound';
 import type { SearchResponse } from '../shared/types';
@@ -263,6 +264,7 @@ export default function App() {
   const root = turns[0];
   const last = [...turns].reverse().find((t) => t.result);
   const blank = last?.result?.engine === 'composed' ? blankChip(last.result.card) : undefined;
+  const citedNumber = last?.result?.engine === 'composed' ? citedFigure(last.result.card) : undefined;
   const related = (last?.result ? usefulFollowups(last.result.followups, last.result.card.title, last.question) : [])
     .filter((item) => !blank || item.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() !== blank.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim());
   const busy = turns.some((t) => t.filling);
@@ -700,6 +702,9 @@ export default function App() {
                 )}
                 {turns.map((t, i) => <TurnView key={t.id} turn={t} first={i === 0} search={session.searchOf(t)?.search} actions={session} onSources={openSources} threadBusy={threadBusy} pendingItem={queued?.item} onQueue={setQueued} onResend={(text) => startSearch(text, true)} />)}
 
+                {citedNumber && !busy && (
+                  <p className="-mt-2 px-4 text-[14px] leading-snug text-muted-foreground sm:-mt-4 sm:px-6" data-testid="cited-return">Come back tomorrow to check this number.</p>
+                )}
                 {(blank || related.length > 0) && !busy && (
                   <section className="-mt-2 px-4 animate-in fade-in sm:-mt-4 sm:px-6">
                     {related.length > 0 && <h3 className="zo-label mb-0.5">Related</h3>}
