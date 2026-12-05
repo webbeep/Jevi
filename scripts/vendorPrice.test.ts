@@ -86,8 +86,53 @@ test('a paid plan is not described as free', () => {
   const text = patches?.find((patch) => patch.index === 0)?.node;
   assert.equal(text?.type, 'text');
   if (text?.type !== 'text') return;
+  assert.match(text.text, /Free plan is free for up to 10 users/);
   assert.match(text.text, /Standard is \$8/);
   assert.doesNotMatch(text.text, /Standard is free/i);
+});
+
+test('a free value stays only on the plan the source names', () => {
+  const results = [
+    row({
+      title: 'Example Pricing',
+      url: 'https://example.com/pricing',
+      snippet: 'Standard is $12 per user per month.',
+      domain: 'example.com',
+    }),
+  ];
+  const nodes = new Map<number, CardNode>([
+    [0, { type: 'text', text: 'Standard is free for up to 10 users.' }],
+  ]);
+  const patches = groundVendorPrices('Example cost for a 10-person team', results, nodes);
+  const text = patches?.find((patch) => patch.index === 0)?.node;
+  assert.equal(text?.type, 'text');
+  if (text?.type !== 'text') return;
+  assert.match(text.text, /Unverified/);
+  assert.doesNotMatch(text.text, /Standard is free/i);
+});
+
+test('a plan the source calls free keeps that free value', () => {
+  const results = [
+    row({
+      title: 'Example Pricing',
+      url: 'https://example.com/pricing',
+      snippet: 'The Standard plan is free for 10 users.',
+      domain: 'example.com',
+    }),
+  ];
+  const nodes = new Map<number, CardNode>([
+    [0, { type: 'text', text: 'Standard is free for 10 users.' }],
+  ]);
+  const patches = groundVendorPrices('Example cost for a 10-person team', results, nodes);
+  const text = patches?.find((patch) => patch.index === 0)?.node;
+  if (text) {
+    assert.equal(text.type, 'text');
+    if (text.type === 'text') assert.match(text.text, /Standard is free for 10 users/);
+  } else {
+    const kept = nodes.get(0);
+    assert.equal(kept?.type, 'text');
+    if (kept?.type === 'text') assert.match(kept.text, /Standard is free for 10 users/);
+  }
 });
 
 test('a price with no vendor page is unverified and is not the verdict', () => {

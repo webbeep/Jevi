@@ -1,6 +1,7 @@
 import { DEEP_PAGES, routeOf } from './router';
 import { serperImages } from './cascade';
 import { playerStatRow } from './playerLine';
+import { PIPELINE } from '../shared/answerKey';
 import { publicEvent } from './publicPayload';
 import {
   askTopic,
@@ -2835,7 +2836,7 @@ export async function runStream(raw: StreamRequest, env: Env, rawSend: Send, opt
   ledger.stages = { at: started, ms: {} };
   const send: Send = (event, data) => {
     if (TIMED_EVENTS.has(event)) mark(ledger, event);
-    if (event === 'done' && data && typeof data === 'object') data = { ...data, t: ledger.stages?.ms };
+    if (event === 'done' && data && typeof data === 'object') data = { ...data, t: ledger.stages?.ms, v: PIPELINE };
     const out = publicEvent(event, data);
     if (out.via) ledger.via = out.via;
     rawSend(event, out.data);

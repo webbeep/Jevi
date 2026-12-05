@@ -1,6 +1,6 @@
 import { answerCacheUrl } from '../shared/answerKey';
 import { followupSlug } from '../shared/publicPage';
-import { cacheTier, TIER_TTL_S } from '../shared/cacheTtl';
+import { cacheTier, freshForS, keepForS } from '../shared/cacheTtl';
 import { savePublicAnswer } from './publicAnswer';
 import { type Send, sseResponse } from './sse';
 import type { StreamRequest } from './stream';
@@ -23,6 +23,14 @@ const HIT_HEADERS = {
   'x-accel-buffering': 'no',
   'X-ZO-Cache': 'HIT',
 };
+
+const refilling = new Set<string>();
+
+function savedAgeS(hit: Response): number {
+  const savedAt = Number(hit.headers.get('x-zo-saved-at'));
+  if (!Number.isFinite(savedAt) || savedAt <= 0) return 0;
+  return Math.max(0, (Date.now() - savedAt) / 1000);
+}
 
 /**
  * A follow-up's card gets its own share page: its `done` carries the path, and the finished card is published
@@ -80,6 +88,8 @@ export async function serveStream(o: {
   run: (send: Send) => Promise<void>;
   waitUntil?: (p: Promise<unknown>) => void;
   cache?: CacheLike | null;
+  /** Internal: write a fresh card without reading the one already stored. */
+  refill?: boolean;
 }): Promise<Response> {
   const cache = o.cache === undefined ? defaultCache() : o.cache;
   if (o.req.kind === 'followup') return followupStream(o);
@@ -90,11 +100,25 @@ export async function serveStream(o: {
   const bypass = cacheBypass(o.request, o.env);
   const refresh = wantsRefresh(o.request);
   const tier = cacheTier(o.req.query, o.req.freshness);
-  const ttl = TIER_TTL_S[tier];
-  if (cache && !bypass && !refresh) {
+  const fresh = freshForS(query, o.req.freshness);
+  const keep = keepForS(query, o.req.freshness);
+  if (cache && !bypass && !refresh && !o.refill) {
     try {
       const hit = await cache.match(key);
-      if (hit) return new Response(hit.body, { headers: { ...HIT_HEADERS, 'X-ZO-TTL': `${tier}:${ttl}` } });
+      if (hit) {
+        const ageS = savedAgeS(hit);
+        if (ageS <= keep) {
+          if (ageS > fresh && o.waitUntil && !refilling.has(key.url)) {
+            refilling.add(key.url);
+            const job = serveStream({ ...o, cache, refill: true })
+              .then((res) => res.arrayBuffer())
+              .finally(() => refilling.delete(key.url));
+            o.waitUntil(job);
+          }
+          const state = ageS > fresh ? 'STALE' : 'HIT';
+          return new Response(hit.body, { headers: { ...HIT_HEADERS, 'X-ZO-Cache': state, 'X-ZO-TTL': `${tier}:${fresh}` } });
+        }
+      }
     } catch {
       /* treat a broken cache as a miss */
     }
@@ -133,7 +157,11 @@ export async function serveStream(o: {
             .put(
               key,
               new Response(frames.join(''), {
-                headers: { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': `public, max-age=${ttl}` },
+                headers: {
+                  'content-type': 'text/event-stream; charset=utf-8',
+                  'cache-control': `public, max-age=${keep}`,
+                  'x-zo-saved-at': String(Date.now()),
+                },
               }),
             )
             .catch(() => undefined),
@@ -141,9 +169,10 @@ export async function serveStream(o: {
       }
       const pending = Promise.all(jobs);
       if (o.waitUntil) o.waitUntil(pending);
+      if (o.refill) await pending;
     },
     {
-      headers: { 'X-ZO-Cache': bypass ? 'BYPASS' : refresh ? 'REFRESH' : 'MISS', 'X-ZO-TTL': `${tier}:${ttl}` },
+      headers: { 'X-ZO-Cache': bypass ? 'BYPASS' : refresh ? 'REFRESH' : 'MISS', 'X-ZO-TTL': `${tier}:${fresh}` },
       onFrame: (event, frame) => {
         frames.push(frame);
         if (event === 'node') sawNode = true;

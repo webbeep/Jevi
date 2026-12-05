@@ -38,16 +38,20 @@ function memoryStore(): AnswerStore & { raw: Map<string, string> } {
 
 function memoryCache() {
   const entries = new Map<string, string>();
+  const headers = new Map<string, Headers>();
   const pending: Promise<unknown>[] = [];
   return {
     entries,
+    headers,
     pending,
     cache: {
       async match(req: Request) {
         const body = entries.get(req.url);
-        return body === undefined ? undefined : new Response(body);
+        if (body === undefined) return undefined;
+        return new Response(body, { headers: headers.get(req.url) });
       },
       async put(req: Request, res: Response) {
+        headers.set(req.url, new Headers(res.headers));
         entries.set(req.url, await res.text());
       },
     },
@@ -85,12 +89,12 @@ test('normalizeAnswerQuery collapses case, space, quotes and trailing punctuatio
 
 test('answerCacheUrl includes freshness and a context hash only when context is set', () => {
   const plain = answerCacheUrl({ query: '  Kindle  vs Kobo? ', freshness: 'week' });
-  assert.equal(plain, 'https://answer-cache.zo.internal/v1-e131?q=kindle%20vs%20kobo&f=week');
+  assert.equal(plain, 'https://answer-cache.zo.internal/v1-e132?q=kindle%20vs%20kobo&f=week');
   assert.equal(plain.includes('&c='), false);
   const empty = answerCacheUrl({ query: 'Kindle vs Kobo', freshness: 'any', context: '' });
   assert.equal(empty.includes('&c='), false);
   const withContext = answerCacheUrl({ query: 'Kindle vs Kobo', freshness: 'day', context: 'topic' });
-  assert.equal(withContext, `https://answer-cache.zo.internal/v1-e131?q=kindle%20vs%20kobo&f=day&c=${fnv1a('topic')}`);
+  assert.equal(withContext, `https://answer-cache.zo.internal/v1-e132?q=kindle%20vs%20kobo&f=day&c=${fnv1a('topic')}`);
   assert.equal(fnv1a('topic'), fnv1a('topic'));
   assert.notEqual(fnv1a('topic'), fnv1a('other'));
   assert.match(fnv1a('topic'), /^[0-9a-f]{8}$/);
@@ -197,7 +201,32 @@ test('the saved answer lives as long as its query stays current', async () => {
     const res = await serveStream({ request: new Request('https://zo.page/api/stream', { method: 'POST' }), env: {}, req: search(q), run, waitUntil: (p) => pending.push(p), cache });
     await finish(res, pending);
   }
-  assert.deepEqual(seen, ['public, max-age=86400', 'public, max-age=300', 'public, max-age=30']);
+  assert.deepEqual(seen, ['public, max-age=86400', 'public, max-age=86700', 'public, max-age=86430']);
+});
+
+test('a price card older than a day is served and rebuilt', async () => {
+  const mem = memoryCache();
+  const query = 'Notion vs Coda pricing for a 5-person team';
+  const key = answerCacheUrl({ query, freshness: 'any' });
+  const old = 'event: node\ndata: {"index":0,"node":{"type":"text","text":"old"}}\n\nevent: done\ndata: {"engine":"composed"}\n\n';
+  mem.entries.set(key, old);
+  mem.headers.set(key, new Headers({ 'x-zo-saved-at': String(Date.now() - 25 * 3600 * 1000) }));
+  let calls = 0;
+  const run = async (send: Send) => {
+    calls += 1;
+    send('node', { index: 0, node: { type: 'text', text: 'new' } });
+    send('done', { engine: 'composed', removed: 0, pagesRead: 1, ms: 4 });
+  };
+  const ask = () => serveStream({ request: new Request('https://zo.page/api/stream', { method: 'POST' }), env: {}, req: search(query), run, waitUntil: mem.waitUntil, cache: mem.cache });
+  const stale = await ask();
+  assert.equal(stale.headers.get('X-ZO-Cache'), 'STALE');
+  assert.match(await stale.text(), /old/);
+  await Promise.all(mem.pending);
+  assert.equal(calls, 1);
+  assert.match(mem.entries.get(key) ?? '', /new/);
+  const fresh = await ask();
+  assert.equal(fresh.headers.get('X-ZO-Cache'), 'HIT');
+  assert.equal(calls, 1);
 });
 
 test('a pressed Retry skips the saved answer and replaces it with the fresh one', async () => {

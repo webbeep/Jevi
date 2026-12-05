@@ -99,6 +99,59 @@ function sentencesOf(text: string): string[] {
     .filter(Boolean);
 }
 
+/** The plan a sentence calls free. "Free for 10 users" is the Free plan. "Standard is free" is Standard. */
+export function planClaimedFree(sentence: string): string | undefined {
+  if (!/\bfree\b/i.test(sentence)) return undefined;
+  const subject = sentence.match(new RegExp(`\\b(${PLAN_SOURCE})\\b\\s+(?:plan\\s+)?(?:is\\s+|are\\s+|costs?\\s+|:\\s*)?free\\b`, 'i'));
+  if (subject?.[1] && !/^free$/i.test(subject[1])) return subject[1];
+  if (/\bfree\s+plan\b/i.test(sentence)) return 'Free';
+  if (/^\s*(?:the\s+)?free\b/i.test(sentence)) return 'Free';
+  if (/\bfree\s+for\b/i.test(sentence)) return 'Free';
+  return undefined;
+}
+
+/** Plans the source text itself calls free or a Free plan. */
+export function plansCalledFree(corpus: string): string[] {
+  const seen: string[] = [];
+  for (const sentence of sentencesOf(corpus)) {
+    const plan = planClaimedFree(sentence);
+    if (!plan) continue;
+    const name = /^free$/i.test(plan) ? 'Free' : plan;
+    if (!seen.some((item) => item.toLowerCase() === name.toLowerCase())) seen.push(name);
+  }
+  return seen;
+}
+
+function userLimit(sentence: string): string {
+  return sentence.match(/\b(?:up to\s+)?\d[\d,]*\s+users?\b/i)?.[0] ?? '';
+}
+
+function freeLine(plan: string, sentence: string): string {
+  const name = /^free$/i.test(plan) ? 'Free' : plan;
+  const limit = userLimit(sentence);
+  return limit ? `${name} plan is free for ${limit}.` : `${name} plan is free.`;
+}
+
+/**
+ * A free value stays only on a plan the source names as free.
+ * A free value on any other plan moves to that plan, or becomes Unverified when the source names none.
+ */
+export function rewriteFreeSentence(sentence: string, corpus: string): string | undefined {
+  const claimed = planClaimedFree(sentence);
+  if (!claimed) return undefined;
+  const allowed = plansCalledFree(corpus);
+  if (allowed.some((plan) => plan.toLowerCase() === claimed.toLowerCase())) return undefined;
+  if (allowed.length === 1) return freeLine(allowed[0]!, userLimit(sentence) ? sentence : corpus);
+  return 'Unverified.';
+}
+
+function vendorCorpus(results: readonly SearchResult[]): string {
+  return results
+    .filter((row) => !priceAggregator(row.domain || row.url))
+    .map((row) => `${row.title}. ${row.snippet ?? ''} ${row.content ?? ''}`)
+    .join(' ');
+}
+
 function closestPlan(sentence: string, at: number): string | undefined {
   const plans = [...sentence.matchAll(planWord())];
   if (!plans.length) return undefined;
@@ -288,12 +341,17 @@ function matchLabel(label: string, shown: { label: string; plans: VendorPlan[] }
   return shown.find((item) => item.label.toLowerCase() === clean.toLowerCase() || item.plans.some((plan) => namesMatch(plan.vendor, clean) || namesMatch(plan.plan, clean)));
 }
 
-function scrubProse(text: string, shown: { plans: VendorPlan[] }[]): string {
+function scrubProse(text: string, shown: { plans: VendorPlan[] }[], corpus: string): string {
   const plans = shown.flatMap((item) => item.plans);
   const allowed = plans.map((plan) => plan.amount);
-  const sentences = text.split(/(?<=[.!?])\s+/).map((sentence) => {
-    const paid = plans.find((plan) => plan.tier === 'paid' && new RegExp(`\\b${plan.plan.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(sentence));
-    if (paid && /\bfree\b/i.test(sentence) && paid.amount > 0) return `${paid.vendor} ${paid.plan} is ${moneyText(paid.amount)} per user.`;
+  const sentences = sentencesOf(text).map((sentence) => {
+    const paid = plans.find((plan) => plan.tier === 'paid' && plan.amount > 0 && new RegExp(`\\b${plan.plan.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(sentence));
+    const retargeted = rewriteFreeSentence(sentence, corpus);
+    if (retargeted) {
+      if (paid && !/^Unverified/.test(retargeted)) return `${retargeted} ${paid.vendor} ${paid.plan} is ${moneyText(paid.amount)} per user.`;
+      return retargeted;
+    }
+    if (paid && /\bfree\b/i.test(sentence) && !planClaimedFree(sentence)) return `${paid.vendor} ${paid.plan} is ${moneyText(paid.amount)} per user.`;
     if (!allowed.length) return sentence.replace(moneyWord(), '').replace(/\s{2,}/g, ' ').trim();
     return sentence.replace(moneyWord(), (raw) => {
       const n = Number(raw.replace(/[^\d.]/g, ''));
@@ -314,22 +372,42 @@ function tileFrom(label: string, plans: VendorPlan[]): Extract<CardNode, { type:
   };
 }
 
-function pricingNode(existing: Extract<CardNode, { type: 'pricing' }>, shown: { label: string; plans: VendorPlan[] }[], question: string): CardNode | undefined {
+function pricingNode(existing: Extract<CardNode, { type: 'pricing' }>, shown: { label: string; plans: VendorPlan[] }[], question: string, corpus: string): CardNode | undefined {
   const ready = shown.filter((item) => item.plans.length);
   if (!ready.length) {
-    const plans = existing.plans.map((plan) => ({
-      ...plan,
-      note: 'Unverified',
-      prices: plan.prices.map((price) => ({ ...price, amount: undefined, sourceUrl: undefined })),
-    }));
+    const plans = existing.plans.map((plan) => {
+      const spoken = `${plan.name} ${plan.note ?? ''}`;
+      const retargeted = rewriteFreeSentence(spoken, corpus);
+      const note = retargeted ? retargeted.replace(/\.$/, '') : planClaimedFree(spoken) ? plan.note : 'Unverified';
+      return {
+        ...plan,
+        note,
+        prices: plan.prices.map((price) => ({ ...price, amount: undefined, sourceUrl: undefined })),
+      };
+    });
     return { ...existing, plans };
   }
   const seats = inferSeats(question) ?? existing.seats;
-  const plans = ready.map((item) => ({
-    name: item.label,
-    note: item.plans[0]!.plan,
-    prices: item.plans.map(priceOf),
-  }));
+  const plans = ready.map((item) => {
+    const own = existing.plans.find((plan) => {
+      const name = plan.name.toLowerCase();
+      const label = item.label.toLowerCase();
+      return name === label || name.includes(label) || label.includes(name);
+    });
+    const ownSpoken = `${own?.name ?? ''} ${own?.note ?? ''}`;
+    const claimed = planClaimedFree(ownSpoken);
+    const retargeted = claimed ? rewriteFreeSentence(ownSpoken, corpus) : undefined;
+    const freeNote = retargeted
+      ? (/^Unverified/.test(retargeted) ? undefined : retargeted)
+      : claimed
+        ? freeLine(claimed, userLimit(ownSpoken) ? ownSpoken : corpus)
+        : undefined;
+    return {
+      name: item.label,
+      note: freeNote ? `${freeNote.replace(/\.$/, '')}. ${item.plans[0]!.plan}` : item.plans[0]!.plan,
+      prices: item.plans.map(priceOf),
+    };
+  });
   const billing = itemBilling(existing.billing, ready.flatMap((item) => item.plans));
   return { ...existing, seats, billing, plans };
 }
@@ -339,29 +417,40 @@ function itemBilling(current: BillingBasis, plans: VendorPlan[]): BillingBasis {
   return plans[0]?.billing ?? current;
 }
 
-function walk(node: CardNode, shown: { label: string; plans: VendorPlan[] }[], question: string, listAsk: boolean): CardNode {
+function walk(node: CardNode, shown: { label: string; plans: VendorPlan[] }[], question: string, listAsk: boolean, corpus: string): CardNode {
   if (node.type === 'tile') {
+    const spoken = `${node.label} ${node.value ?? ''} ${node.sub ?? ''}`;
+    const retargeted = rewriteFreeSentence(spoken, corpus);
+    if (retargeted) {
+      return /^Unverified/.test(retargeted)
+        ? { ...node, value: 'Unverified', sub: undefined, source: undefined }
+        : { ...node, value: retargeted.replace(/\.$/, ''), sub: undefined };
+    }
     const hit = matchLabel(node.label, shown);
     if (hit?.plans.length) return { ...tileFrom(hit.label, hit.plans), icon: node.icon, imageSrc: node.imageSrc };
     if (/\$\s?\d/.test(`${node.value ?? ''} ${node.sub ?? ''}`)) return { ...node, value: 'Unverified', sub: 'No vendor pricing page', source: undefined };
     return node;
   }
   if (node.type === 'pricing') {
-    const next = pricingNode(node, shown, question);
+    const next = pricingNode(node, shown, question, corpus);
     return next ?? node;
   }
   if (node.type === 'hero') {
-    const next = scrubProse(node.value, shown);
+    const next = scrubProse(node.value, shown, corpus);
     return next === node.value ? node : { ...node, value: next || 'Price not on the vendor page' };
   }
   if (node.type === 'text') {
-    const next = scrubProse(node.text, shown);
+    const next = scrubProse(node.text, shown, corpus);
     return next === node.text ? node : { ...node, text: next || 'Price not on the vendor page' };
   }
   if (node.type === 'table') {
     const rows = node.rows.map((row) => row.map((cell, index) => {
-      if (index === 0 || !/\$\s?\d/.test(cell)) return cell;
       const header = node.columns[index] ?? row[0] ?? '';
+      if (/\bfree\b/i.test(cell)) {
+        const retargeted = rewriteFreeSentence(`${header} ${cell}`, corpus);
+        if (retargeted) return /^Unverified/.test(retargeted) ? 'Unverified' : retargeted.replace(/\.$/, '');
+      }
+      if (index === 0 || !/\$\s?\d/.test(cell)) return cell;
       const hit = matchLabel(header, shown) ?? matchLabel(row[0] ?? '', shown);
       if (!hit?.plans.length) return 'Unverified';
       const plan = hit.plans[0]!;
@@ -371,6 +460,10 @@ function walk(node: CardNode, shown: { label: string; plans: VendorPlan[] }[], q
   }
   if (node.type === 'list' && listAsk) {
     const items = node.items.map((item) => {
+      const retargeted = rewriteFreeSentence(`${item.text} ${item.meta ?? ''}`, corpus);
+      if (retargeted) {
+        return /^Unverified/.test(retargeted) ? { ...item, meta: 'Unverified', source: undefined } : { ...item, meta: retargeted.replace(/\.$/, '') };
+      }
       const hit = matchLabel(item.text, shown);
       if (hit?.plans.length) {
         const plan = hit.plans[0]!;
@@ -382,10 +475,10 @@ function walk(node: CardNode, shown: { label: string; plans: VendorPlan[] }[], q
     return { ...node, items };
   }
   if (node.type === 'stack' || node.type === 'grid' || node.type === 'section' || node.type === 'scroller') {
-    return { ...node, children: node.children.map((child) => walk(child, shown, question, listAsk)) };
+    return { ...node, children: node.children.map((child) => walk(child, shown, question, listAsk, corpus)) };
   }
   if (node.type === 'tabs') {
-    return { ...node, tabs: node.tabs.map((tab) => ({ ...tab, children: tab.children.map((child) => walk(child, shown, question, listAsk)) })) };
+    return { ...node, tabs: node.tabs.map((tab) => ({ ...tab, children: tab.children.map((child) => walk(child, shown, question, listAsk, corpus)) })) };
   }
   return node;
 }
@@ -397,10 +490,11 @@ function walk(node: CardNode, shown: { label: string; plans: VendorPlan[] }[], q
 export function groundVendorPrices(question: string, results: readonly SearchResult[], nodes: ReadonlyMap<number, CardNode>): { index: number; node: CardNode }[] | undefined {
   if (!softwarePriceAsk(question)) return undefined;
   const shown = shownForQuestion(question, results);
+  const corpus = vendorCorpus(results);
   const listAsk = compareSides(question).length < 2 && /^(?:cheapest|best|top|affordable)\b/i.test(question.trim());
   const patches: { index: number; node: CardNode }[] = [];
   for (const [index, node] of nodes) {
-    const next = walk(node, shown, question, listAsk);
+    const next = walk(node, shown, question, listAsk, corpus);
     if (JSON.stringify(next) !== JSON.stringify(node)) patches.push({ index, node: next });
   }
   if (!patches.length && listAsk && shown.some((item) => item.plans.length)) {

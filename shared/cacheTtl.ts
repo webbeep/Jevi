@@ -35,6 +35,34 @@ export function cacheTier(query: string, freshness: Freshness | string = 'any'):
 /** Seconds a saved answer or search for this query may be reused. */
 export const cacheTtlS = (query: string, freshness: Freshness | string = 'any'): number => TIER_TTL_S[cacheTier(query, freshness)];
 
+/** A published price, plan cost, or "how much" figure. "pricing" and "cost" count, not only the word "price". */
+const PRICE_ASK = /\b(?:pric(?:e|es|ing)|costs?|cheapest|how much)\b/i;
+
+/** Price, news, and live cards go stale. A long reference answer does not. */
+export function timeSensitive(query: string, freshness: Freshness | string = 'any'): boolean {
+  return cacheTier(query, freshness) !== 'long' || PRICE_ASK.test(query);
+}
+
+/** A price card is served from cache for a day, then rebuilt in the background. */
+export const STALE_AFTER_S = 24 * 3600;
+
+/** How long a cached card is still fresh. A price card stays fresh for a day. */
+export function freshForS(query: string, freshness: Freshness | string = 'any'): number {
+  const ttl = cacheTtlS(query, freshness);
+  if (PRICE_ASK.test(query)) return Math.max(ttl, STALE_AFTER_S);
+  return ttl;
+}
+
+/**
+ * How long the stored card can still be read. A time-sensitive card stays one more day
+ * after it goes stale, so the next request can serve it and rebuild it.
+ */
+export function keepForS(query: string, freshness: Freshness | string = 'any'): number {
+  const fresh = freshForS(query, freshness);
+  if (!timeSensitive(query, freshness)) return fresh;
+  return fresh + STALE_AFTER_S;
+}
+
 /**
  * Seconds a saved search may be reused. Searches spend free-plan provider credits, so they live a
  * little longer than answers: a re-ask redesigns from the saved rows instead of paying for a new search.
