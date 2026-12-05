@@ -1,4 +1,5 @@
 import { answerCacheUrl } from '../shared/answerKey';
+import { modelFixtureActive } from './modelFixture';
 import { followupSlug } from '../shared/publicPage';
 import { cacheTier, TIER_TTL_S } from '../shared/cacheTtl';
 import { savePublicAnswer } from './publicAnswer';
@@ -119,6 +120,8 @@ export async function serveStream(o: {
         send(event, data);
       };
       await o.run(wrapped);
+      // A recorded-model replay must not replace a cached answer or a public page.
+      if (modelFixtureActive()) return;
       if (o.request.headers.get('x-zo-retry') === '1') return;
       // Forced QA faults never write a cache.
       if (testForce(o.request, o.env)) return;

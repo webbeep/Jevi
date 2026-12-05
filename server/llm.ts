@@ -1,5 +1,6 @@
 import { canSpend, charge, charsToTokens, estimateNeurons, neuronsFromResponse, workersAiAffordable } from './aiBudget.ts';
 import { isQuotaError, markWorkersAiQuota, workersAiQuotaDown } from './aiQuota.ts';
+import { modelFixtureActive, replayModelJson, replayModelLines } from './modelFixture.ts';
 import type { Env } from './util';
 
 /**
@@ -85,7 +86,7 @@ function providers(env: Env): Provider[] {
 }
 
 export function hasLlm(env: Env): boolean {
-  return providers(env).length > 0;
+  return modelFixtureActive() || providers(env).length > 0;
 }
 
 export function llmNames(env: Env): string[] {
@@ -390,6 +391,7 @@ async function candidates(env: Env): Promise<Provider[]> {
 
 /** One JSON object from the first provider that answers. Returns the provider's label alongside. */
 export async function llmJson<T>(env: Env, system: string, user: string, maxTokens = 1400): Promise<T> {
+  if (modelFixtureActive()) return replayModelJson<T>();
   let last: unknown;
   for (const p of await candidates(env)) {
     try {
@@ -415,6 +417,7 @@ export async function llmLines(
   onLine: (line: string) => void,
   opts: { think?: boolean; onThinking?: () => void; deadlineMs?: number } = {},
 ): Promise<string> {
+  if (modelFixtureActive()) return replayModelLines(onLine);
   let last: unknown;
   // A stuck provider must not be retried until the card has waited for minutes.
   const deadline = opts.deadlineMs ?? 25_000;

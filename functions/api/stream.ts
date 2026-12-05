@@ -5,6 +5,7 @@ import { recordAsk } from '../../server/auth/history';
 import { cleanRef } from '../../shared/askAbout';
 import type { Freshness, SearchResponse } from '../../shared/types';
 import { bindAiWaitUntil } from '../../server/aiBudget';
+import { fixtureReplayRequested, withModelFixture } from '../../server/modelFixture';
 import { serveStream } from '../../server/answerCache';
 import { queryWithPlace, readerPlace } from '../../server/readings';
 import { type StreamRequest, runStream } from '../../server/stream';
@@ -93,5 +94,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUnti
   const typed = body.kind === 'search' && req.kind === 'search' && req.query !== body.query ? body.query : undefined;
   bindAiWaitUntil(env, waitUntil);
   waitUntil(checkDueQuotes(env).catch(() => undefined));
-  return stamp(await serveStream({ request, env, req, run: (send) => runStream(req, env, send, { request, signedIn: !!gate.userId, waitUntil: (p) => waitUntil(p), typed }), waitUntil }), gate.headers);
+  const run = () => serveStream({ request, env, req, run: (send) => runStream(req, env, send, { request, signedIn: !!gate.userId, waitUntil: (p) => waitUntil(p), typed }), waitUntil });
+  const response = fixtureReplayRequested(request) ? await withModelFixture(true, run) : await run();
+  return stamp(response, gate.headers);
 };
