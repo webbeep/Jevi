@@ -301,7 +301,7 @@ test('a signed zo_sess cookie is one session lookup and uses the signed-in cap',
   env.GATE_SIGNED_PER_DAY = '1';
   const token = 'sess-token-no-dots';
   db.prepare(`INSERT INTO user (id, name, email, isAnonymous, createdAt, updatedAt) VALUES ('user-9', 'Nine', 'n@e.x', 0, '2026-10-01', '2026-10-01')`).run();
-  db.prepare(`INSERT INTO session (id, token, userId, expiresAt, createdAt, updatedAt) VALUES ('s1', ?, 'user-9', '2026-12-01T00:00:00.000Z', '2026-10-01', '2026-10-01')`).run(token);
+  db.prepare(`INSERT INTO session (id, token, userId, expiresAt, createdAt, updatedAt) VALUES ('s1', ?, 'user-9', '2027-12-01T00:00:00.000Z', '2026-10-01', '2026-10-01')`).run(token);
   const cookieHeader = `${await cookie()}; zo_sess=${await signSessionToken(token, SECRET)}`;
   const headers = { cookie: cookieHeader };
   const when = new Date();
@@ -660,4 +660,19 @@ test('t449: default signed-in cap is 30/day per account and never counts against
     assert.equal(over.body.reason, 'signed');
     assert.equal(over.body.limit, 30);
   }
+});
+
+test('a blank follow-up does not count and still runs at the daily cap', async () => {
+  const { db, env } = mem();
+  env.AUTH_ENABLED = 'true';
+  env.GATE_ANON_PER_DAY = '5';
+  const headers = { cookie: await cookie(), 'CF-Connecting-IP': IP };
+  const day = new Date('2026-10-07T00:00:00Z');
+  for (let i = 0; i < 5; i++) assert.equal((await applyGate(new Request('http://127.0.0.1/api/stream', { headers }), env, day, nobody, `q${i}`)).ok, true);
+  const blocked = await applyGate(new Request('http://127.0.0.1/api/stream', { headers }), env, day, nobody, 'q5');
+  assert.equal(blocked.ok, false);
+  const chip = await applyGate(new Request('http://127.0.0.1/api/stream', { headers }), env, day, nobody, 'What is the Pixel 10 battery life?', false);
+  assert.equal(chip.ok, true);
+  const row = db.prepare(`SELECT count FROM usage WHERE subject_key LIKE 'd:%'`).get() as { count: number };
+  assert.equal(row.count, 6);
 });

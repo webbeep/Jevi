@@ -1,3 +1,4 @@
+import { isBlankChipFollowup } from '../../shared/blankChip';
 import { boundAsk } from '../../shared/queryBound';
 import { applyGate } from '../../server/auth/gate';
 import { recordAsk } from '../../server/auth/history';
@@ -76,7 +77,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUnti
     if (!gate.ok) return json(gate.body, 401);
     return stamp(errorJson(err, 400), gate.headers);
   }
-  const gate = await applyGate(request, env, new Date(), undefined, asked(raw));
+  const gate = await applyGate(request, env, new Date(), undefined, asked(raw), !isBlankChipFollowup(raw));
   if (!gate.ok) return json(gate.body, 401);
   const body = clean(raw);
   if (!body) return stamp(errorJson('Invalid request', 400), gate.headers);

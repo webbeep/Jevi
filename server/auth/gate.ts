@@ -222,6 +222,7 @@ function deny(count: number, limit: number, signedIn: boolean, reason: GateReaso
  * A missing window table or a D1 error counts the ask; if that write also fails,
  * the ask is allowed and nothing is thrown. No D1 binding: allow, no headers.
  * Test token: allow without counting. AUTH_ENABLED off: count and set headers, never 401.
+ * `count: false` is the one follow-up for a blank still on a card: it does not bump usage and it is not blocked by the daily cap.
  */
 export async function applyGate(
   request: Request,
@@ -229,6 +230,7 @@ export async function applyGate(
   now = new Date(),
   lookup: (request: Request, env: Env, now: Date) => Promise<ZoUser | null> = currentUser,
   question?: string,
+  count = true,
 ): Promise<GateDecision> {
   if (testBypass(request, env)) return { ok: true };
   const db = d1(env);
@@ -262,7 +264,11 @@ export async function applyGate(
     const slots = slotsOf(tracked);
 
     let counts = new Map<string, number>();
-    if (slots) {
+    if (slots && !count) {
+      for (const key of [deviceKey, userKey, ipKey]) {
+        if (key) counts.set(key, await readUsage(db, day, key));
+      }
+    } else if (slots) {
       try {
         if (identity) {
           const text = question !== undefined ? question : await questionFrom(request);
@@ -282,7 +288,7 @@ export async function applyGate(
     const used = userKey ? userCount : deviceCount;
     const headers = facingKey ? usageHeaders(used, facingLimit) : undefined;
 
-    if (!authEnabled(env)) return { ok: true, headers, ...(userKey ? { userId: user!.id } : {}) };
+    if (!count || !authEnabled(env)) return { ok: true, headers, ...(userKey ? { userId: user!.id } : {}) };
 
     if (!userKey && deviceKey && deviceCount > limits.anon) return deny(deviceCount, limits.anon, false, 'device');
     if (userKey && userCount > limits.signed) return deny(userCount, limits.signed, true, 'signed');

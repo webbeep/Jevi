@@ -16,6 +16,7 @@ import { ArrowUp, CornerDownRight, CornerLeftUp, History, Plus, RotateCw, Search
 import type { AnswerCard, CardNode } from '../shared/card';
 import { packHistorySources, type HistorySource } from '../shared/historyCard';
 import { topicOf, usefulFollowups, type AskRef } from '../shared/askAbout';
+import { blankChip } from '../shared/blankChip';
 import { visibleSpelling } from '../shared/followupLabel';
 import { boundAsk } from '../shared/queryBound';
 import type { SearchResponse } from '../shared/types';
@@ -261,7 +262,9 @@ export default function App() {
   };
   const root = turns[0];
   const last = [...turns].reverse().find((t) => t.result);
-  const related = last?.result ? usefulFollowups(last.result.followups, last.result.card.title, last.question) : [];
+  const blank = last?.result?.engine === 'composed' ? blankChip(last.result.card) : undefined;
+  const related = (last?.result ? usefulFollowups(last.result.followups, last.result.card.title, last.question) : [])
+    .filter((item) => !blank || item.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() !== blank.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim());
   const busy = turns.some((t) => t.filling);
   const title = root?.result?.card.title ?? root?.question ?? '';
   const library = useMemo(() => buildLibrary(turns), [turns]);
@@ -697,10 +700,19 @@ export default function App() {
                 )}
                 {turns.map((t, i) => <TurnView key={t.id} turn={t} first={i === 0} search={session.searchOf(t)?.search} actions={session} onSources={openSources} threadBusy={threadBusy} pendingItem={queued?.item} onQueue={setQueued} onResend={(text) => startSearch(text, true)} />)}
 
-                {related.length > 0 && !busy && (
+                {(blank || related.length > 0) && !busy && (
                   <section className="-mt-2 px-4 animate-in fade-in sm:-mt-4 sm:px-6">
-                    <h3 className="zo-label mb-0.5">Related</h3>
+                    {related.length > 0 && <h3 className="zo-label mb-0.5">Related</h3>}
                     <ul className="divide-y">
+                      {blank && last && (
+                        <li>
+                          <button type="button" onClick={() => session.followup(blank, last.id, 'ask')} className="group flex w-full items-center gap-3 py-3 text-left text-[14px] leading-snug text-foreground/80 transition-colors hover:text-foreground">
+                            <CornerDownRight className="size-4 shrink-0 text-muted-foreground" />
+                            <span className="flex-1">{blank}</span>
+                            <Plus className="size-4 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
+                          </button>
+                        </li>
+                      )}
                       {related.map((f) => (
                         <li key={f}>
                           <button onClick={() => last && session.followup(f, last.id, 'ask')} className="group flex w-full items-center gap-3 py-3 text-left text-[14px] leading-snug text-foreground/80 transition-colors hover:text-foreground">
