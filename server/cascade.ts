@@ -69,8 +69,6 @@ const SECOND_OPINION_MIN = 3;
 const NOISY_ROWS = 8;
 /** With a good literal search, rewrites still join if the intent read lands this soon after the cascade starts. */
 const EXTRAS_WAIT_MS = 1200;
-/** With a good literal search, a rewrite's results are used only if they arrive this soon after the literal ones. */
-const EXTRA_RESULTS_WAIT_MS = 800;
 /** A thin literal search still waits for its rewrites, but not for a stuck engine call. */
 const THIN_EXTRAS_WAIT_MS = 1800;
 /** A noisy first list gets one quick second look. A slow one is dropped; the source check can still search again. */
@@ -579,6 +577,23 @@ export async function cascadeWeb(q: Query, env: Env, ledger: CallLedger, waitUnt
       return r;
     };
     const early = q.later && KEYED.has(step.name) ? settled(step.run(q.q)).then(landed) : undefined;
+    // Queries already known (each compared product, a ticker's news) start with the literal search.
+    // They used to start only after that search returned, and then hold the card for another wait.
+    let parallel: { text: string; task: Promise<Settled>; at: number }[] | undefined;
+    const flying = new Set<string>();
+    const launch = async (text: string, fresh: Freshness | undefined) => {
+      const key = text.toLowerCase();
+      if (!text || flying.has(key) || !KEYED.has(step.name)) return;
+      if (searchCalls(ledger) >= callCap(ledger)) return;
+      if (!(await takeSlot(env, step.name, bucket, undefined, share(step.name)))) return;
+      flying.add(key);
+      ledger.search[step.name] += 1;
+      parallel ??= [];
+      parallel.push({ text, task: settled(step.run(text, fresh ?? q.freshness, false)), at: Date.now() });
+    };
+    if (early) {
+      for (const text of plannedExtras(q)) await launch(text, q.freshness);
+    }
     const ready = early ? await extrasFor(early) : KEYED.has(step.name) ? await extrasReady : NO_EXTRAS;
     extras = ready.extras;
     mark(ledger, 'rewrites');
@@ -586,15 +601,8 @@ export async function cascadeWeb(q: Query, env: Env, ledger: CallLedger, waitUnt
     if (KEYED.has(step.name) && extras.length < 2) startWiki();
     // SPD1 (t457): every route runs its rewrites alongside the literal search, each counted and capped like it.
     // Quick asks used to wait for the literal call before starting their one rewrite (~1.5 s serial).
-    let parallel: { text: string; task: Promise<Settled>; at: number }[] | undefined;
-    if (KEYED.has(step.name) && extras.length) {
-      parallel = [];
-      for (const text of extras) {
-        if (searchCalls(ledger) >= callCap(ledger)) break;
-        if (!(await takeSlot(env, step.name, bucket, undefined, share(step.name)))) break;
-        ledger.search[step.name] += 1;
-        parallel.push({ text, task: settled(step.run(text, ready.fresh, false)), at: Date.now() });
-      }
+    if (KEYED.has(step.name)) {
+      for (const text of extras) await launch(text, ready.fresh);
     }
     try {
       const lit: Settled = early ? await early : parallel?.length ? landed(await settled(step.run(q.q))) : landed({ ok: true, value: await step.run(q.q) });
@@ -646,8 +654,9 @@ export async function cascadeWeb(q: Query, env: Env, ledger: CallLedger, waitUnt
         return failure.dead;
       };
       if (parallel) {
-        // A good literal search waits briefly for rewrites. A thin one waits longer, still not for a stuck call.
-        const cutMs = literalGood({ ok: true, value: out }) ? (q.extrasCutMs ?? EXTRA_RESULTS_WAIT_MS) : THIN_EXTRAS_WAIT_MS;
+        // Rewrites that started with the literal search are kept if they have already landed. A good literal
+        // search does not then wait out another round. A thin one still waits, and an explicit cut still holds.
+        const cutMs = literalGood({ ok: true, value: out }) ? (q.extrasCutMs ?? 0) : THIN_EXTRAS_WAIT_MS;
         const cut = !q.waitExtras && parallel.length ? sleep(cutMs).then(() => 'late' as const) : undefined;
         for (const p of parallel) {
           const done = cut ? await Promise.race([p.task, cut]) : await p.task;
