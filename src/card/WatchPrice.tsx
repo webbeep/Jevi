@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Bell } from 'lucide-react';
 import type { AnswerCard } from '../../shared/card';
 import { formatWatchPrice, watchTarget } from '../../shared/priceWatch';
+import { track } from '../auth/events';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { useAuth } from '../auth/store';
@@ -120,6 +121,7 @@ export function WatchPrice({ card, query }: { card: AnswerCard; query: string })
       setWatching(true);
       setChannel(next);
       setOpen(false);
+      track('watch_price', { path: '/' });
     } catch {
       setError("Couldn't watch.");
     } finally {

@@ -37,10 +37,21 @@ function returnDay(props: string | null): 1 | 7 | 14 | 28 | undefined {
   return undefined;
 }
 
+/** Anonymous totals. The rows are names and counts, never a question. */
+export function usageCounts(rows: readonly { name: string; n: number | string }[]): { share: number; save: number; watch: number } {
+  const n = (name: string) => {
+    const row = rows.find((item) => item.name === name);
+    const count = Number(row?.n);
+    return Number.isFinite(count) ? count : 0;
+  };
+  return { share: n('share_click'), save: n('save_click'), watch: n('watch_price') };
+}
+
 /**
  * Weekly cohorts of first finished answers, and how many of those devices came back
  * on day 1, 7, 14, and 28. A week that has not had time for a window is left blank.
  */
+
 export function weeklyCohorts(events: readonly RetentionEvent[], now = new Date()): CohortWeek[] {
   const first = new Map<string, number>();
   for (const event of events) {

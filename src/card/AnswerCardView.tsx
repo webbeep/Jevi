@@ -27,6 +27,7 @@ import { Icon } from './Icon';
 import { hasVideo, Nodes } from './render';
 import { CardTitle } from './primitives';
 import { WatchPrice } from './WatchPrice';
+import { track } from '../auth/events';
 
 export function AnswerCardView({ card, keys, ask = '', version, filling, streaming, status, pattern, alternatives, onPattern, simple, onSimple, onRegenerate, onRetry, toolbar, provisional = false, trail, gapTrail, sharePath }: {
   card: AnswerCard;
@@ -86,6 +87,7 @@ export function AnswerCardView({ card, keys, ask = '', version, filling, streami
     if (typeof navigator.share === 'function') {
       try {
         await navigator.share({ title: 'zo', url });
+        track('share_click', { path: '/' });
         return;
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') return;
@@ -93,6 +95,7 @@ export function AnswerCardView({ card, keys, ask = '', version, filling, streami
     }
     try {
       await navigator.clipboard.writeText(url);
+      track('share_click', { path: '/' });
       setToast('Link copied');
     } catch {
       setToast("Couldn't copy link");

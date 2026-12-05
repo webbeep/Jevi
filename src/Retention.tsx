@@ -1,5 +1,11 @@
 import { useEffect, useState } from 'react';
 
+interface UsageCounts {
+  share: number;
+  save: number;
+  watch: number;
+}
+
 interface CohortWeek {
   week: string;
   size: number;
@@ -25,6 +31,7 @@ function pct(count: number | null, size: number): string {
 /** Weekly cohorts of first finished answers. Opened by the owner; everyone else sees a closed page. */
 export function RetentionView() {
   const [weeks, setWeeks] = useState<CohortWeek[] | null>(null);
+  const [usage, setUsage] = useState<UsageCounts | null>(null);
   const [closed, setClosed] = useState(false);
 
   useEffect(() => {
@@ -34,8 +41,9 @@ export function RetentionView() {
         setClosed(true);
         return;
       }
-      const data = (await res.json()) as { weeks?: CohortWeek[] };
+      const data = (await res.json()) as { weeks?: CohortWeek[]; usage?: UsageCounts };
       setWeeks(Array.isArray(data.weeks) ? data.weeks : []);
+      setUsage(data.usage ?? { share: 0, save: 0, watch: 0 });
     };
     void load().catch(() => setClosed(true));
   }, []);
@@ -44,6 +52,11 @@ export function RetentionView() {
     <main className="mx-auto w-full max-w-[720px] px-4 pb-16 pt-8">
       <h1 className="text-[22px] font-medium tracking-tight">Retention</h1>
       <p className="mt-2 text-[14px] text-muted-foreground">First finished answer, by week. How many of those devices came back.</p>
+      {usage ? (
+        <p className="mt-4 text-[14px]" data-testid="usage-counts">
+          Share {usage.share} · Save {usage.save} · Watch price {usage.watch}
+        </p>
+      ) : null}
       {closed ? <p className="mt-8 text-[14px]">Sign in to view this.</p> : null}
       {weeks && !weeks.length ? <p className="mt-8 text-[14px] text-muted-foreground">No finished answers yet.</p> : null}
       {weeks && weeks.length ? (

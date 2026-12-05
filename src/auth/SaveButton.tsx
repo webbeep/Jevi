@@ -20,7 +20,7 @@ export function SaveButton({ query, title, card }: { query: string; title: strin
   const toggle = async () => {
     if (busy) return;
     if (!auth.signedIn) {
-      track('save_click');
+      track('save_click', { path: '/' });
       rememberPendingSave({ query, title, card });
       startSignIn('save');
       return;
@@ -35,7 +35,7 @@ export function SaveButton({ query, title, card }: { query: string; title: strin
         else setFailed(COPY.saveFail);
         return;
       }
-      track('save_click');
+      track('save_click', { path: '/' });
       const res = await fetch('/api/saves', {
         method: 'POST',
         credentials: 'same-origin',

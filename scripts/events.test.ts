@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { EVENT_MAX_BYTES, EVENT_NAMES, recordEvent } from '../server/auth/events.ts';
+import { usageCounts } from '../server/auth/retention.ts';
 import type { Env } from '../server/util.ts';
 import { d1Prepare } from './d1mem.ts';
 
@@ -44,6 +45,21 @@ test('new allowlist names are stored and unknown names are dropped', async () =>
   assert.equal(unknown.status, 204);
   const names = db.prepare('SELECT name FROM events ORDER BY name').all() as { name: string }[];
   assert.deepEqual(names.map((row) => row.name), ['save_click', 'signin_error', 'sync_toggle', 'try_free_clicked']);
+});
+
+test('share, save, and watch counts drop the question', async () => {
+  const { db, env } = mem();
+  const res = await recordEvent(post(JSON.stringify({
+    name: 'share_click',
+    props: { path: '/a/slack-pro-price', query: 'Slack Pro price', sid: 'device' },
+  })), env);
+  assert.equal(res.status, 204);
+  const row = db.prepare('SELECT name, props_json FROM events').get() as { name: string; props_json: string };
+  assert.equal(row.name, 'share_click');
+  assert.equal(row.props_json.includes('Slack'), false);
+  assert.equal(row.props_json.includes('slack-pro'), false);
+  assert.equal(row.props_json.includes('device'), true);
+  assert.deepEqual(usageCounts([{ name: 'share_click', n: '2' }, { name: 'save_click', n: 4 }, { name: 'watch_price', n: 1 }]), { share: 2, save: 4, watch: 1 });
 });
 
 test('a body over 1024 bytes is dropped and pii stays out', async () => {

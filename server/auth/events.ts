@@ -26,6 +26,8 @@ export const EVENT_NAMES = [
   'affiliate_clicked',
   'save_click',
   'unsave_click',
+  'share_click',
+  'watch_price',
   'signout',
   'sync_toggle',
   'signin_error',
@@ -41,6 +43,8 @@ function byteLength(value: string): number {
 }
 
 const PII = /^(email|e-mail|ip|token|credential|password|secret|cookie|authorization|avatar|phone|google_sub|sub)$/i;
+const USAGE = new Set(['share_click', 'save_click', 'watch_price']);
+const QUESTION = /^(query|question|q|ask|label|quote|title|path|card|answer)$/i;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function cleanProps(value: unknown): unknown {
@@ -85,7 +89,13 @@ export async function recordEvent(request: Request, env: Env): Promise<Response>
     const id = secret && raw ? await verifyDevice(raw, secret) : null;
     subject = id ? `d:${id}` : null;
   }
-  const props = body.props ? JSON.stringify(cleanProps(body.props)) : null;
+  const cleaned = body.props ? cleanProps(body.props) as Record<string, unknown> : null;
+  if (cleaned && USAGE.has(name)) {
+    for (const key of Object.keys(cleaned)) {
+      if (QUESTION.test(key)) delete cleaned[key];
+    }
+  }
+  const props = cleaned ? JSON.stringify(cleaned) : null;
   await db
     .prepare(`INSERT INTO events (id, name, props_json, created_at, subject_key) VALUES (?1, ?2, ?3, ?4, ?5)`)
     .bind(crypto.randomUUID(), name, props, new Date().toISOString(), subject)
