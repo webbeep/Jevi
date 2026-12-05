@@ -961,10 +961,13 @@ async function design(send: Send, env: Env, req: DesignArgs, started: number, sc
     const sides = [...new Set(gaps.map((gap) => gap.side).filter((side): side is string => !!side))];
     const versus = compareSides(question).length >= 2 && sides.length > 0;
     const life = gaps.some((gap) => isLifeLabel(gap.label));
-    const queries = versus || life
+    // The question asks for battery life and the side tiles are still empty: search the maker even though no life row was drawn.
+    const askedLife = /\bbattery[\s-]+life\b|\bvideo playback\b|\bendurance\b/i.test(question);
+    const seekLife = life || askedLife;
+    const queries = versus || seekLife
       ? sides.slice(0, 2).map((side) => {
           const own = gaps.filter((gap) => gap.side === side);
-          return life ? (makerPlaybackQuery(side) ?? gapSearchQuery(side, own)) : gapSearchQuery(side, own);
+          return seekLife ? (makerPlaybackQuery(side) ?? gapSearchQuery(side, own)) : gapSearchQuery(side, own);
         })
       : [gapSearchQuery(question, gaps)];
     try {
@@ -974,7 +977,7 @@ async function design(send: Send, env: Env, req: DesignArgs, started: number, sc
       ])));
       const rows = searched.flatMap((found) => found?.response.results ?? []);
       console.log(JSON.stringify({ zo: 'cell-search', queries, rows: rows.length, gaps: gaps.map((gap) => `${gap.side ?? ''}: ${gap.label}`) }));
-      if (!rows.length) return;
+      if (!rows.length && !seekLife) return;
       const have = new Set([...designReq.search.results, ...addedRows].map((row) => row.url));
       const add = rows.filter((row, at) => row.url && !have.has(row.url) && rows.findIndex((other) => other.url === row.url) === at).slice(0, versus ? 6 : 4);
       const base = designReq.search.results.length + addedRows.length;
@@ -984,7 +987,7 @@ async function design(send: Send, env: Env, req: DesignArgs, started: number, sc
         send('search', { ...designReq.search, results: [...designReq.search.results, ...addedRows] });
         send('peek', add.slice(0, 4).map(({ title, url, domain, date }) => ({ title, url, domain, date })));
       }
-      if (life) {
+      if (seekLife) {
         const pool = [...designReq.search.results, ...addedRows];
         await Promise.all(sides.slice(0, 2).map(async (side) => {
           const host = probeHost(makerPlaybackQuery(side) ?? '');
@@ -1010,7 +1013,7 @@ async function design(send: Send, env: Env, req: DesignArgs, started: number, sc
         let next = original;
         const pool = [...designReq.search.results, ...addedRows];
         for (const gap of pieces) {
-          const host = isLifeLabel(gap.label) ? probeHost(makerPlaybackQuery(gap.side ?? '') ?? '') : '';
+          const host = isLifeLabel(gap.label) || (askedLife && gap.whole) ? probeHost(makerPlaybackQuery(gap.side ?? '') ?? '') : '';
           if (host) {
             const cited = makerPlaybackCite(gap.side ?? '', host, pool);
             if (cited) next = settleGap(next, gap, cited);
