@@ -2064,12 +2064,15 @@ function rowsAbout(side: string, form: string, rows: readonly SearchResult[]): S
   });
 }
 
+/** Side price and photo lookups. Past this, the card uses the rows already in hand. */
+const NAMED_SIDE_WAIT_MS = 800;
+
 /** Each named product, including ones already on the card. A missing price is another search of that product. */
 async function searchNamedSides(query: string, results: SearchResponse, env: Env, scope: AskScope, send: Send): Promise<SearchResponse> {
   const sides = compareSides(query).slice(0, 4);
   if (sides.length < 2) return results;
   const corpus = results.results.map((row) => `${row.title} ${row.snippet ?? ''}`).join('\n');
-  const found = await Promise.all(sides.map(async (side) => {
+  const gathered = Promise.all(sides.map(async (side) => {
     const forms = nameForms(side, `${corpus}\n${side}`);
     let rows: SearchResult[] = [];
     let images: ImageResult[] = [];
@@ -2117,6 +2120,20 @@ async function searchNamedSides(query: string, results: SearchResponse, env: Env
     if (photo) images = [photo, ...images.filter((image) => image.thumb !== photo.thumb)];
     return { results: rows, images };
   }));
+  let failed: unknown;
+  const settled = gathered.catch((err: unknown) => {
+    failed = err;
+    return undefined;
+  });
+  const found = await Promise.race([
+    settled,
+    new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), NAMED_SIDE_WAIT_MS)),
+  ]);
+  if (failed) throw failed;
+  if (!found) {
+    console.log(JSON.stringify({ zo: 'compare-sides', late: true, sides }));
+    return results;
+  }
   const add = found.flatMap((item) => item.results).filter((row) => row.url && !results.results.some((have) => have.url === row.url)).slice(0, 12);
   const seen = new Set(results.images.map((image) => image.thumb));
   const images = found.flatMap((item) => item.images).filter((image) => image.thumb && !seen.has(image.thumb) && seen.add(image.thumb));
