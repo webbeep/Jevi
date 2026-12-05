@@ -61,13 +61,36 @@ export const STALE_TARGETS: readonly StaleTarget[] = [
 
 export type UrlSearch = (target: StaleTarget) => Promise<string[]>;
 
+/** Pages checked in one /stale/scan request. Three stays under the 50-subrequest cap. */
+export const SCAN_BATCH = 3;
+
+/** Third-party URLs gathered per product before the client scans them in batches. */
+export const CANDIDATE_CAP = 20;
+
 export function staleQueries(target: StaleTarget): string[] {
   const symbol = target.currency === 'EUR' ? '€' : '$';
   const old = Number.isInteger(target.oldPrice) ? String(target.oldPrice) : target.oldPrice.toFixed(2);
+  const name = target.product;
+  const plan = target.plan;
   return [
-    `${target.product} ${target.plan} ${symbol}${old}`,
-    `${target.product} ${symbol}${old} pricing`,
+    `${name} ${plan} ${symbol}${old}`,
+    `${name} ${symbol}${old} pricing`,
+    `${name} ${symbol}${old} review`,
+    `${name} alternative ${symbol}${old}`,
+    `${name} ${plan} pricing site:g2.com`,
+    `${name} pricing site:capterra.com`,
+    `${name} ${symbol}${old} site:reddit.com`,
+    `${name} ${plan} comparison ${symbol}${old}`,
   ];
+}
+
+export function targetAt(index: number): StaleTarget | undefined {
+  if (!Number.isInteger(index) || index < 0 || index >= STALE_TARGETS.length) return undefined;
+  return STALE_TARGETS[index];
+}
+
+export function gatherCandidates(groups: readonly (readonly string[])[], target: StaleTarget, cap = CANDIDATE_CAP): string[] {
+  return candidateUrls(groups.flat(), target).slice(0, cap);
 }
 
 function hostOf(url: string): string {
@@ -89,6 +112,8 @@ export function candidateUrls(urls: readonly string[], target: StaleTarget): str
     const host = hostOf(url);
     if (!host) continue;
     if (host === 'pricetrack.dev' || host.endsWith('.pricetrack.dev')) continue;
+    if (host === 'zo.fyi' || host.endsWith('.zo.fyi')) continue;
+    if (host === 'google.com' || host.endsWith('.google.com')) continue;
     if (owned(host, target)) continue;
     if (host === 'duckduckgo.com' || host.endsWith('.duckduckgo.com')) continue;
     if (kept.includes(url)) continue;
@@ -111,11 +136,36 @@ export function vendorMoved(text: string, target: StaleTarget): boolean {
   return moneyPresent(text, target.newPrice) && !moneyPresent(text, target.oldPrice);
 }
 
+function planLabels(plan: string): string[] {
+  const words = plan.split(/[^A-Za-z0-9.]+/).filter((word) => word.length >= 5);
+  return words.length ? words : [plan];
+}
+
+function escapeRe(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/** The plan name sits next to this price, and the price is not a savings claim. */
+function priceBesideLabel(text: string, label: string, amount: number): boolean {
+  const body = Number.isInteger(amount) ? String(amount) : amount.toFixed(2);
+  const dotted = body.replace('.', '\\.');
+  const money = `(?:\\$|€|\\bUSD\\b|\\bEUR\\b)\\s?${dotted}(?!\\d)`;
+  const bare = Number.isInteger(amount) ? '' : `|(?<![\\d.])${dotted}(?!\\d)`;
+  const radius = label.length >= 5 ? 140 : 80;
+  const re = new RegExp(`(?<![a-z0-9])${escapeRe(label)}(?![a-z0-9])(?:[\\s\\S]{0,${radius}}?)(?:${money}${bare})`, 'i');
+  const match = re.exec(text);
+  if (!match) return false;
+  const before = text.slice(Math.max(0, match.index), match.index + match[0].length);
+  const priceAt = before.search(new RegExp(`(?:\\$|€|\\bUSD\\b|\\bEUR\\b)\\s?${dotted}|(?<![\\d.])${dotted}`, 'i'));
+  const lead = before.slice(Math.max(0, priceAt - 40), priceAt);
+  return !/sav(?:e|ing|ings)|discount|cheaper/i.test(lead);
+}
+
 export function isStalePage(text: string, target: StaleTarget): boolean {
   if (!text.toLowerCase().includes(target.product.toLowerCase())) return false;
   if (!moneyPresent(text, target.oldPrice)) return false;
   if (moneyPresent(text, target.newPrice)) return false;
-  return true;
+  return planLabels(target.plan).some((label) => priceBesideLabel(text, label, target.oldPrice));
 }
 
 function decodeUrls(html: string): string[] {
@@ -130,6 +180,31 @@ function decodeUrls(html: string): string[] {
     }
   }
   return urls;
+}
+
+export async function vendorStatus(target: StaleTarget): Promise<boolean> {
+  try {
+    return vendorMoved(await readPage(target.vendorUrl), target);
+  } catch {
+    return false;
+  }
+}
+
+export interface ScanRow {
+  url: string;
+  stale: boolean;
+}
+
+/** Fetch at most one batch. The caller sends the next three URLs. */
+export async function inspectPages(target: StaleTarget, urls: readonly string[]): Promise<ScanRow[]> {
+  const batch = candidateUrls(urls, target).slice(0, SCAN_BATCH);
+  return Promise.all(batch.map(async (url) => {
+    try {
+      return { url, stale: isStalePage(await readPage(url), target) };
+    } catch {
+      return { url, stale: false };
+    }
+  }));
 }
 
 async function readPage(url: string): Promise<string> {

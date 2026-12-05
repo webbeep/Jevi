@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { applyVendorHint, confirmedHintLines, moneyPresent, parseHintMarkdown, type PriceHint } from '../server/priceHint.ts';
-import { candidateUrls, isStalePage, vendorMoved, type StaleTarget } from '../server/staleFinder.ts';
+import { candidateUrls, gatherCandidates, isStalePage, staleQueries, vendorMoved, type StaleTarget } from '../server/staleFinder.ts';
 
 const NOTION = `
 ## Current plans
@@ -64,11 +64,25 @@ test('a third-party page is stale only when the old price remains and the new pr
   assert.equal(isStalePage('Figma Professional moved from $15 to $16', FIGMA), false);
   assert.equal(isStalePage('Figma Professional is $16 per editor', FIGMA), false);
   assert.equal(isStalePage('Something else is $15', FIGMA), false);
+  assert.equal(isStalePage('Clockify compared with Rize. Rize is $12.99 a month.', { ...FIGMA, product: 'Clockify', plan: 'CAKE.com Bundle', oldPrice: 12.99, newPrice: 15.99 }), false);
+  assert.equal(isStalePage('Hyperping $29/mo. Estimated Savings $288 / year', { ...FIGMA, product: 'Hyperping', plan: 'Essentials', oldPrice: 288, newPrice: 290 }), false);
+  assert.equal(isStalePage('Clockify Enterprise ($11.99/seat/month) for larger teams', { ...FIGMA, product: 'Clockify', plan: 'Enterprise', oldPrice: 11.99, newPrice: 14.99 }), true);
 });
 
 test('a vendor page that still shows the old price has not moved', () => {
   assert.equal(vendorMoved('Clockify bundle US$15.99 a month', { ...FIGMA, product: 'Clockify', oldPrice: 12.99, newPrice: 15.99 }), true);
   assert.equal(vendorMoved('Clockify bundle US$12.99 or US$15.99', { ...FIGMA, product: 'Clockify', oldPrice: 12.99, newPrice: 15.99 }), false);
+});
+
+test('discovery keeps review sites and stops at 20', () => {
+  const queries = staleQueries(FIGMA);
+  assert.ok(queries.some((query) => query.includes('site:g2.com')));
+  assert.ok(queries.some((query) => query.includes('site:capterra.com')));
+  assert.ok(queries.some((query) => query.includes('site:reddit.com')));
+  const many = Array.from({ length: 25 }, (_, index) => `https://example.com/p/${index}`);
+  const kept = gatherCandidates([many, ['https://www.figma.com/pricing/', 'https://pricetrack.dev/products/figma']], FIGMA);
+  assert.equal(kept.length, 20);
+  assert.equal(kept[0], 'https://example.com/p/0');
 });
 
 test('the vendor site and PriceTrack are not candidates', () => {
