@@ -420,6 +420,13 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (initial.get('from') === 'vs') {
+      try {
+        sessionStorage.setItem('zo_from_vs', '1');
+      } catch {
+        /* private mode */
+      }
+    }
     try {
       purgeDegradedSnapshots(localStorage);
     } catch {

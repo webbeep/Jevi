@@ -12,6 +12,7 @@ import { d1, sessionSecret } from './auth/env';
 import { fetchSeries } from './liveQuote';
 import type { Env } from './util';
 import { json } from './util';
+import { readingFor, rememberReading } from './watchRead';
 import { generateVapid, importVapid, sendWebPush, type PushResult, type PushSubscription, type Vapid } from './webPush';
 
 const MAX_WATCHES = 30;
@@ -127,9 +128,13 @@ export async function watchStatus(request: Request, env: Env): Promise<Response>
   if (!db || !key) return json({ watching: false, publicKey, email });
   try {
     const row = await db.prepare(
-      `SELECT channel FROM price_watches WHERE device_key = ?1 AND subject_key = ?2`,
-    ).bind(device, key).first<{ channel: string }>();
+      `SELECT channel, origin, label FROM price_watches WHERE device_key = ?1 AND subject_key = ?2`,
+    ).bind(device, key).first<{ channel: string; origin: string; label: string }>();
     if (!row) return json({ watching: false, publicKey, email });
+    if (row.channel === 'local') {
+      const latest = await readingFor(env, row.origin, row.label);
+      return json({ watching: true, channel: row.channel, vendor: row.origin, latest, publicKey, email });
+    }
     return json({ watching: true, channel: row.channel, publicKey, email });
   } catch {
     return json({ watching: false, publicKey, email });
@@ -144,15 +149,18 @@ export async function createWatch(request: Request, env: Env): Promise<Response>
   const body = await readBody(request);
   if (!body) return json({ error: "Couldn't watch." }, 400);
   const target = targetFrom(body);
-  const channel = body.channel === 'email' || body.channel === 'push' ? body.channel : undefined;
+  const local = body.channel === 'local';
+  const channel = local ? 'local' : body.channel === 'email' || body.channel === 'push' ? body.channel : undefined;
   if (!target || !channel) return json({ error: "Couldn't watch." }, 400);
+  const vendor = local ? vendorPage(body.vendor) : undefined;
+  if (local && !vendor) return json({ error: "Couldn't watch." }, 400);
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
   const push = readPush(body.push);
-  if (channel === 'email' && !mailer(env)) return json({ error: "Couldn't watch." }, 400);
-  if (channel === 'email' && !EMAIL.test(email)) return json({ error: "Couldn't watch." }, 400);
-  if (channel === 'push' && !push) return json({ error: "Couldn't watch." }, 400);
-  const query = typeof body.query === 'string' ? body.query.trim().slice(0, 300) : '';
-  const origin = new URL(request.url).origin;
+  if (!local && channel === 'email' && !mailer(env)) return json({ error: "Couldn't watch." }, 400);
+  if (!local && channel === 'email' && !EMAIL.test(email)) return json({ error: "Couldn't watch." }, 400);
+  if (!local && channel === 'push' && !push) return json({ error: "Couldn't watch." }, 400);
+  const query = local ? '' : typeof body.query === 'string' ? body.query.trim().slice(0, 300) : '';
+  const origin = vendor ?? new URL(request.url).origin;
   try {
     const have = await db.prepare(
       `SELECT COUNT(*) AS n FROM price_watches WHERE device_key = ?1`,
@@ -184,6 +192,7 @@ export async function createWatch(request: Request, env: Env): Promise<Response>
       channel === 'push' ? JSON.stringify(push) : null,
       now,
     ).run();
+    if (local && vendor) await rememberReading(env, vendor, target.label);
     return json({ watching: true, channel, key: target.key });
   } catch (err) {
     console.error('watch', err instanceof Error ? err.name : 'error');
@@ -203,6 +212,18 @@ export async function deleteWatch(request: Request, env: Env): Promise<Response>
     return json({ watching: false, key: target.key });
   } catch {
     return json({ error: "Couldn't watch." }, 503);
+  }
+}
+
+function vendorPage(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  try {
+    const url = new URL(value.trim());
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return undefined;
+    if (url.username || url.password) return undefined;
+    return url.toString();
+  } catch {
+    return undefined;
   }
 }
 

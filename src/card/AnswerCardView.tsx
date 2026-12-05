@@ -61,6 +61,7 @@ export function AnswerCardView({ card, keys, ask = '', version, filling, streami
 }) {
   const { results, onSources } = useCard();
   const [toast, setToast] = useState<string | null>(null);
+  const [watchLine, setWatchLine] = useState<string | null>(null);
   useEffect(() => {
     if (!toast) return;
     const timer = setTimeout(() => setToast(null), 1600);
@@ -123,7 +124,7 @@ export function AnswerCardView({ card, keys, ask = '', version, filling, streami
               <Share2 className="size-4" />
             </a>
           )}
-          {!filling && <WatchPrice card={card} query={ask} />}
+          {!filling && <WatchPrice card={card} query={ask} vendor={cited.find((item) => item.url.startsWith('http'))?.url} onNote={setWatchLine} />}
           {toolbar}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -163,6 +164,10 @@ export function AnswerCardView({ card, keys, ask = '', version, filling, streami
           </div>
         </div>
       </div>
+
+      {watchLine && (
+        <p data-testid="watch-note" className="px-4 pb-1 text-xs text-muted-foreground sm:px-6">{watchLine}</p>
+      )}
 
       {status && (
         <div className="mx-4 mt-2 flex items-center gap-2 text-[13px] text-muted-foreground animate-in fade-in sm:mx-6">

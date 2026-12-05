@@ -17,6 +17,10 @@ database_name = "zo2-db"
 database_id = "844612c9-4b38-469f-b14a-93d841e1dfa9"
 migrations_dir = "migrations"
 
+# Daily reread of vendor pages a device is watching. Not on the search path.
+[triggers]
+crons = ["15 13 * * *"]
+
 # Engine skip flags (payment/quota/unavailable), short TTL, shared across isolates.
 [[kv_namespaces]]
 binding = "ENGINE_SKIP"

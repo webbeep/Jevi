@@ -1,3 +1,4 @@
+import { referralProps } from '../../shared/vsProof';
 import { getAuth } from './store';
 import { ssGet, ssSet } from './storage';
 import { readFirstTouch } from './utm';
@@ -87,7 +88,13 @@ function localSet(key: string, value: string) {
 export function noteAnswerDone() {
   if (localGet(ANSWER_AT)) return;
   localSet(ANSWER_AT, new Date().toISOString());
-  track('answer_done', {}, true);
+  let from: string | null = null;
+  try {
+    from = sessionStorage.getItem('zo_from_vs') === '1' ? 'vs' : null;
+  } catch {
+    from = null;
+  }
+  track('answer_done', referralProps(from), true);
 }
 
 /** A later question in the same thread. */

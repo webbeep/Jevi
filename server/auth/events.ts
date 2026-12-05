@@ -28,6 +28,7 @@ export const EVENT_NAMES = [
   'unsave_click',
   'share_click',
   'watch_price',
+  'vs_open',
   'signout',
   'sync_toggle',
   'signin_error',
@@ -44,7 +45,7 @@ function byteLength(value: string): number {
 
 const PII = /^(email|e-mail|ip|token|credential|password|secret|cookie|authorization|avatar|phone|google_sub|sub)$/i;
 const USAGE = new Set(['share_click', 'save_click', 'watch_price']);
-const RETENTION = new Set(['answer_done', 'return_visit']);
+const RETENTION = new Set(['answer_done', 'return_visit', 'vs_open']);
 const QUESTION = /^(query|question|q|ask|label|quote|title|path|card|answer)$/i;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 

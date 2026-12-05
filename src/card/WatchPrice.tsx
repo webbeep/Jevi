@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Bell } from 'lucide-react';
 import type { AnswerCard } from '../../shared/card';
+import { dropWatch, hostOf, readWatches, upsertWatch, WATCH_STORE, watchKey, watchNote, type DeviceWatch } from '../../shared/deviceWatch';
 import { formatWatchPrice, watchTarget } from '../../shared/priceWatch';
 import { track } from '../auth/events';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -22,8 +23,28 @@ function decodeKey(value: string): Uint8Array {
   return out;
 }
 
-/** One control on a price card or a stock card. Sets an email or browser alert. Does not ask a question. */
-export function WatchPrice({ card, query }: { card: AnswerCard; query: string }) {
+function today(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function savedWatch(url: string, plan: string): DeviceWatch | undefined {
+  try {
+    return readWatches(localStorage.getItem(WATCH_STORE)).find((row) => watchKey(row.url, row.plan) === watchKey(url, plan));
+  } catch {
+    return undefined;
+  }
+}
+
+function writeStore(next: string) {
+  try {
+    localStorage.setItem(WATCH_STORE, next);
+  } catch {
+    /* private mode */
+  }
+}
+
+/** One control on a price card or a stock card. Signed out, one tap saves the vendor page. Does not ask a question. */
+export function WatchPrice({ card, query, vendor, onNote }: { card: AnswerCard; query: string; vendor?: string; onNote?: (line: string | null) => void }) {
   const target = watchTarget(card);
   const auth = useAuth();
   const [open, setOpen] = useState(false);
@@ -34,7 +55,15 @@ export function WatchPrice({ card, query }: { card: AnswerCard; query: string })
   const [emailOk, setEmailOk] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [note, setNote] = useState<string | null>(null);
   const pushOk = canPush();
+  const page = vendor && hostOf(vendor) ? vendor : undefined;
+  const noteRef = useRef(onNote);
+  noteRef.current = onNote;
+
+  useEffect(() => {
+    noteRef.current?.(note);
+  }, [note]);
 
   useEffect(() => {
     if (!auth.signedIn || !auth.user?.email) return;
@@ -47,7 +76,7 @@ export function WatchPrice({ card, query }: { card: AnswerCard; query: string })
     const ac = new AbortController();
     void fetch(`/api/watch?key=${encodeURIComponent(target.key)}`, { credentials: 'same-origin', signal: ac.signal })
       .then((res) => res.ok ? res.json() : null)
-      .then((data: { watching?: boolean; channel?: Channel; publicKey?: string; email?: boolean } | null) => {
+      .then((data: { watching?: boolean; channel?: Channel | 'local'; publicKey?: string; email?: boolean; latest?: { price: number; at: string } | null } | null) => {
         if (!data) return;
         setEmailOk(data.email === true);
         if (data.email !== true) setChannel('push');
@@ -56,14 +85,70 @@ export function WatchPrice({ card, query }: { card: AnswerCard; query: string })
           setWatching(true);
           if (data.channel === 'email' || data.channel === 'push') setChannel(data.channel);
         }
+        if (page && target) {
+          const saved = savedWatch(page, target.label);
+          if (saved) setNote(watchNote(saved, data.latest));
+        }
       })
       .catch(() => undefined);
     return () => ac.abort();
-  }, [target?.key]);
+  }, [target?.key, page, target?.label]);
+
+  useEffect(() => {
+    if (!page || !target) return;
+    const saved = savedWatch(page, target.label);
+    if (saved) {
+      setWatching(true);
+      setNote(watchNote(saved, null));
+    }
+  }, [page, target?.label]);
 
   if (!target) return null;
   const price = formatWatchPrice(target.price, target.currency);
   const shown = target;
+
+  const localTap = async () => {
+    if (!page || !target || busy) return;
+    setBusy(true);
+    const plan = target.label;
+    try {
+      const raw = localStorage.getItem(WATCH_STORE);
+      if (savedWatch(page, plan)) {
+        writeStore(dropWatch(raw, page, plan));
+        setWatching(false);
+        setNote(null);
+        await fetch('/api/watch', {
+          method: 'DELETE',
+          credentials: 'same-origin',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ label: plan, price: target.price, currency: target.currency, quote: target.quote }),
+        });
+        return;
+      }
+      const saved: DeviceWatch = { url: page, host: hostOf(page) ?? '', plan, price: target.price, currency: target.currency, on: today() };
+      writeStore(upsertWatch(raw, saved));
+      setWatching(true);
+      setNote(watchNote(saved, null));
+      track('watch_price', { path: '/' });
+      await fetch('/api/watch', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          channel: 'local',
+          vendor: page,
+          label: plan,
+          price: target.price,
+          currency: target.currency,
+          quote: target.quote,
+        }),
+      });
+    } catch {
+      /* the device copy still stands when the network does not */
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const save = async () => {
     if (busy) return;
@@ -160,7 +245,14 @@ export function WatchPrice({ card, query }: { card: AnswerCard; query: string })
         data-testid="watch-price"
         aria-pressed={watching}
         aria-label={watching ? `Watching ${shown.label}` : `Watch ${shown.label}, ${price}`}
-        onClick={() => { setError(''); setOpen(true); }}
+        onClick={() => {
+          if (!auth.signedIn && page) {
+            void localTap();
+            return;
+          }
+          setError('');
+          setOpen(true);
+        }}
         className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
       >
         <Bell className="size-4" />

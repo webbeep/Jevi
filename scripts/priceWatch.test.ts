@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import type { AnswerCard, CardNode } from '../shared/card.ts';
 import { sameWatchPrice, watchTarget } from '../shared/priceWatch.ts';
 import { signDevice } from '../server/auth/device.ts';
-import { checkDueQuotes, createWatch, deleteWatch, notePrice } from '../server/priceWatch.ts';
+import { checkDueQuotes, createWatch, deleteWatch, notePrice, watchStatus } from '../server/priceWatch.ts';
 import { b64urlToBytes, type PushSubscription } from '../server/webPush.ts';
 import type { Env } from '../server/util.ts';
 import { d1Prepare } from './d1mem.ts';
@@ -166,6 +166,34 @@ test('email is refused when no mailer is bound', async () => {
     email: 'person@example.com',
   }), env);
   assert.equal(res.status, 400);
+});
+
+test('a signed-out watch stores the vendor page and not the question', async () => {
+  const { db, env } = mem();
+  const res = await createWatch(await post({
+    label: 'Pro',
+    price: 7.99,
+    currency: 'USD',
+    query: 'What is the Pro price?',
+    channel: 'local',
+    vendor: 'https://vendor.example/pricing',
+  }), env);
+  assert.equal(res.status, 200);
+  const row = db.prepare(`SELECT query, origin, channel FROM price_watches`).get() as { query: string; origin: string; channel: string };
+  assert.equal(row.query, '');
+  assert.equal(row.origin, 'https://vendor.example/pricing');
+  assert.equal(row.channel, 'local');
+  const reading = db.prepare(`SELECT vendor_url, plan, latest_price FROM price_readings`).get() as { vendor_url: string; plan: string; latest_price: number | null };
+  assert.equal(reading.vendor_url, 'https://vendor.example/pricing');
+  assert.equal(reading.plan, 'Pro');
+  assert.equal(reading.latest_price, null);
+  const status = await watchStatus(new Request('https://preview.example/api/watch?key=p:pro:USD', {
+    headers: { cookie: await cookie() },
+  }), env);
+  const body = await status.json() as { watching: boolean; vendor?: string; latest?: unknown };
+  assert.equal(body.watching, true);
+  assert.equal(body.vendor, 'https://vendor.example/pricing');
+  assert.equal(body.latest, null);
 });
 
 test('creating a watch does not count against the daily ask cap', async () => {
