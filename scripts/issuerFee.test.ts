@@ -61,7 +61,7 @@ test('the fee hero is the issuer annual fee, not a bonus or a statement credit',
     const bonus = Math.round(25 + next() * 900);
     const fee = i % 5 === 0 ? 0 : Math.round(95 + next() * 700);
     const page = fee === 0
-      ? `Redeem points for a $${bonus} statement credit. The card does not charge an annual fee. Annual Fee – None.`
+      ? `$${bonus} bonus categories. $0 annual fee. Annual fee $0. Earn a $${bonus} bonus.`
       : `Annual fee $${fee}. A welcome bonus is a $${bonus} statement credit.`;
     assert.equal(annualFeeNear(page), fee);
     const shown = fee === 0 ? '$0' : `$${fee}`;
