@@ -113,10 +113,13 @@ export function withoutShells(node: CardNode, asked = ''): CardNode | undefined 
   }
 }
 
-/** A citation to a source the card does not have ("[30]" on a card with 12) is removed, wherever it sits. */
+/** A citation to a source the card does not have ("[30]" on a card with 12) is removed from text, not from number arrays. */
 export function withinSources(node: CardNode, count: number): CardNode {
   const json = JSON.stringify(node);
-  const fixed = json.replace(/\s*\[(\d+)\]/g, (cite, n: string) => (Number(n) >= 1 && Number(n) <= count ? cite : ''));
+  const fixed = json.replace(/"((?:[^"\\]|\\.)*)"/g, (full, inner: string) => {
+    const next = inner.replace(/\s*\[(\d+)\]/g, (cite, n: string) => (Number(n) >= 1 && Number(n) <= count ? cite : ''));
+    return next === inner ? full : `"${next}"`;
+  });
   return fixed === json ? node : (JSON.parse(fixed) as CardNode);
 }
 

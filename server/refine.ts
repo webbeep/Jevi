@@ -207,6 +207,13 @@ function walk(node: CardNode, terms: readonly string[], kind: Kind | undefined, 
   }
 }
 
+/** Source numbers the card actually uses, in range, so a finished card is not left as cited by nothing. */
+export function citationRefs(nodes: readonly CardNode[], count: number): number[] {
+  const refs = new Set<number>();
+  for (const node of nodes) collectSources(node, refs);
+  return [...refs].filter((n) => n >= 1 && n <= count).sort((a, b) => a - b).slice(0, 12);
+}
+
 function collectSources(node: CardNode, into: Set<number>): void {
   const walk = (value: unknown, key?: string): void => {
     if (key === 'source' && typeof value === 'number' && value >= 1) into.add(value);

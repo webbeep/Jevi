@@ -2,6 +2,7 @@ import { peekSnapshot, snapshotQuery } from './bridge';
 import { parseAuthReturn, type AuthReturnStatus } from './logic';
 import { peekPending } from './pending';
 import { ssGet } from './storage';
+import { noteReturnVisit } from './events';
 import { captureFirstTouch } from './utm';
 
 export interface AuthQuery {
@@ -22,6 +23,7 @@ function remember(next: AuthQuery) {
 export function bootCapture() {
   if (query) return;
   captureFirstTouch();
+  noteReturnVisit();
   const trigger = ssGet('zo_signin_trigger');
 
   if (location.pathname === '/error') {

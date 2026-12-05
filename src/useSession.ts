@@ -15,6 +15,7 @@ import { objectContext } from '../shared/objects';
 import type { NoSourcesNotice, SearchResponse, SearchResult } from '../shared/types';
 import { api } from './api';
 import { withBrowserFallback } from './fallback';
+import { noteAnswerDone, noteFollowup } from './auth/events';
 import { reportNeedSignin } from './auth/gatebus';
 import { NeedSigninError, StreamError, type StreamBody, type PeekRow, type StreamEvent, shouldAutoRetry, stream } from './sse';
 
@@ -375,8 +376,11 @@ export function useSession() {
             const result = { ...t.result, followups: e.data };
             return { result, variants: { ...t.variants, [variantKey(t.pattern, t.simple)]: result } };
           });
-        case 'done':
+        case 'done': {
           finished = true;
+          const finishedTurn = get(route);
+          const hasCard = Boolean(finishedTurn?.live?.nodes.some(Boolean) || (finishedTurn?.result?.card.body.length ?? 0) > 0);
+          if (hasCard) noteAnswerDone();
           return update(route, (t) => {
             if (!t.live?.nodes.some(Boolean)) {
               // An ambiguous name ends with only "Which one?" options and no card body.
@@ -404,6 +408,7 @@ export function useSession() {
             };
             return { result, slots: settled.slots, variants: { ...t.variants, [variantKey(t.pattern, t.simple)]: result }, live: undefined, filling: false, status: undefined, thinking: false, error: undefined, retryable: undefined, offline: undefined, reconnects: undefined };
           });
+        }
         case 'error':
           throw new StreamError(e.data.message, 'server', e.data.retryable ?? true);
         default: {
@@ -587,6 +592,7 @@ export function useSession() {
     const from = fromId ? get(fromId) : [...ref.current].reverse().find((t) => t.result || t.search);
     const ctx = searchOf(from) ?? [...ref.current].reverse().find((t) => t.search);
     if (!ctx?.search) return;
+    noteFollowup();
     const base = intent === 'adjust' && from?.result ? { id: from.id, title: from.result.card.title, card: from.result.card } : undefined;
     const id = add({ kind: 'search', question: q, searchId: ctx.id, filling: true, origin: intent, base, pattern: base ? from?.pattern : undefined, ref: askRef });
     scrollToTurn(id);

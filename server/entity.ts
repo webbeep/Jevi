@@ -105,7 +105,7 @@ const DESCRIPTOR_WORDS = new Set([
 const SPECIFIC_ROLES: [RegExp, string][] = [
   [/\b(?:footballer|soccer player)\b/i, 'Footballer'],
   [/\bcricketer\b/i, 'Cricketer'],
-  [/\bbasketball player\b/i, 'Basketball Player'],
+  [/\b(?:basketball player|national basketball association|\bnba\b)\b/i, 'Basketball Player'],
   [/\bbaseball player\b/i, 'Baseball Player'],
   [/\bboxer\b/i, 'Boxer'],
   [/\bwrestler\b/i, 'Wrestler'],
@@ -1096,6 +1096,37 @@ const LOC_RES = [
   new RegExp(`\\bin\\s+(?:the\\s+)?${CAP_PHRASE.replace('{0,2}', '{0,1}')}`),
 ];
 
+/** The word after a location capture is the rest of an organization, not a city ("…Basketball Association"). */
+const ORG_NEXT = /^(?:association|league|conference|union|federation|organization|organisation|university|college|team|club|inc|corp|corporation|company|llc|group|foundation|society|institute|committee)$/i;
+/** A sport, league, or company fragment is not somewhere a person is based. */
+const NOT_PLACE = /\b(?:association|league|conference|union|federation|organization|organisation|university|college|basketball|football|baseball|hockey|soccer|tennis|golf|nfl|nba|mlb|nhl|ncaa|inc|corp|corporation|company|llc|foundation|society|institute|committee)\b/i;
+
+/** "Harbor City" and "Northamptonshire" are places. "National Basketball" is not. */
+export function isPlaceName(value: string): boolean {
+  const v = value.trim().replace(/[.,;:]+$/g, '');
+  if (!v || NOT_PLACE.test(v)) return false;
+  const words = v.split(/\s+/);
+  if (words.length > 3) return false;
+  return words.every((word) => /^[A-Z][\w.'’-]*$/.test(word));
+}
+
+/** "Based in National Basketball" describes a league, not a home. A real place stays. */
+export function dropFalsePlace(subtitle: string): string {
+  return subtitle
+    .replace(/\bBased in\s+([^·|•\n]+)/gi, (full, place: string) => (isPlaceName(place.trim()) ? full : ''))
+    .replace(/\s*[·|•]+\s*$/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
+function takeLocation(seg: string, match: RegExpExecArray): string {
+  const v = cleanCapture(match[match.length - 1] ?? '');
+  if (!v || !isPlaceName(v)) return '';
+  const next = seg.slice((match.index ?? 0) + match[0].length).trim().split(/\s+/)[0]?.replace(/[^A-Za-z].*$/, '') ?? '';
+  if (ORG_NEXT.test(next)) return '';
+  return v;
+}
+
 function hostOf(u: string): string {
   try {
     return norm(new URL(u).hostname).replace(/^www\./, '');
@@ -1191,7 +1222,7 @@ function extractSignals(row: EntityRow, name: string): RowSignals {
     for (const re of LOC_RES) {
       const m = re.exec(seg);
       if (m) {
-        const v = cleanCapture(m[m.length - 1] ?? '');
+        const v = takeLocation(seg, m);
         if (v && !locs.some((l) => low(l) === low(v))) locs.push(v);
       }
     }
@@ -1446,7 +1477,7 @@ function describe(top: { role?: string; org?: string; location?: string; label?:
     else if (org) {
       raw = `Linked to ${org}`;
       if (raw.length > 40) raw = org;
-    } else if (loc) {
+    } else if (loc && isPlaceName(loc)) {
       raw = `Based in ${loc}`;
       if (raw.length > 40) raw = loc;
     }
@@ -1465,7 +1496,7 @@ function describe(top: { role?: string; org?: string; location?: string; label?:
   const out = kept.join(' ');
   const short = out.length > 40 ? `${out.slice(0, 39).trim()}…` : out;
   // A site name in the descriptor describes the source, not the person.
-  return hasSiteWord(short) ? '' : short;
+  return hasSiteWord(short) ? '' : dropFalsePlace(short);
 }
 
 /** EN4 part 8: descriptor words that name no person at all, so they always get a second look. */
@@ -1489,10 +1520,10 @@ function specificLabel(
   name: string,
 ): { role?: string; descriptor: string } {
   const descriptor = describe(top, rows, name);
-  if (!GENERIC_LABELS.has(low(descriptor))) return { role: top.role, descriptor };
+  if (descriptor && !GENERIC_LABELS.has(low(descriptor))) return { role: top.role, descriptor };
   const specific = specificRole(rows);
   if (!specific) return { role: top.role, descriptor };
-  return { role: specific, descriptor: describe({ ...top, role: specific }, rows, name) };
+  return { role: specific, descriptor: describe({ ...top, role: specific, location: undefined }, rows, name) || specific };
 }
 
 /**

@@ -53,7 +53,8 @@ export function buildLibrary(turns: Turn[]): LibraryEntry[] {
   const byUrl = new Map<string, LibraryEntry & { rank: number; order: number }>();
   let order = 0;
   for (const t of turns) {
-    if (t.searchId !== t.id || !t.search) continue;
+    // A follow-up keeps searchId on the parent turn and still carries the rows its card cites.
+    if (!t.search) continue;
     t.search.results.forEach((result, rank) => {
       const prev = byUrl.get(result.url);
       if (prev) {
@@ -65,7 +66,8 @@ export function buildLibrary(turns: Turn[]): LibraryEntry[] {
   const searches = new Map(turns.map((t) => [t.id, t]));
   for (const t of turns) {
     const card = cardOf(t);
-    const results = searches.get(t.searchId)?.search?.results;
+    const own = t.search?.results;
+    const results = own?.length ? own : searches.get(t.searchId)?.search?.results;
     if (!card || !results) continue;
     for (const n of citedRefs(card)) {
       const entry = results[n - 1] && byUrl.get(results[n - 1].url);

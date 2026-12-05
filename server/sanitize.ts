@@ -1,4 +1,5 @@
 import { actionQuery } from '../shared/askAbout';
+import { dropFalsePlace } from './entity';
 import { readDiagram } from '../shared/diagram';
 import { withoutRepeatedLead, type AnswerCard, type CardNode, type Tone } from '../shared/card';
 import { inferSeats, priceAsOf, sameSource, type BillingBasis, type Price, type PricePeriod, type PriceUnit } from '../shared/pricing';
@@ -248,7 +249,8 @@ function sanitizeNode(raw: unknown, imageCount: number, depth: number, ctx?: { s
     case 'profile': {
       const name = str(n.name, 100);
       const facts = arr(n.facts).map((f) => ({ label: str((f as Raw)?.label, 40) ?? '', value: str((f as Raw)?.value, 120) ?? '' })).filter((f) => f.label && f.value);
-      return name ? { type, name, subtitle: str(n.subtitle, 120), imageRef: ref(n.imageRef), imageQuery: str(n.imageQuery, 80), facts } : undefined;
+      const subtitle = str(n.subtitle, 120);
+      return name ? { type, name, subtitle: subtitle ? dropFalsePlace(subtitle) || undefined : undefined, imageRef: ref(n.imageRef), imageQuery: str(n.imageQuery, 80), facts } : undefined;
     }
     case 'actions': {
       const items = arr(n.items)
@@ -356,7 +358,7 @@ function sanitizePricing(n: Raw, ctx?: { sources?: PriceSource[]; query?: string
   const plans = arr(n.plans).flatMap((raw) => {
     if (!raw || typeof raw !== 'object') return [];
     const plan = raw as Raw;
-    const name = str(plan.name, 80);
+    const name = str(plan.name, 80)?.replace(/\s+(?:monthly|annual|yearly|per month|per year|a month|a year)$/i, '').trim();
     if (!name) return [];
     const listed = arr(plan.prices);
     if (plan.monthly) listed.push({ ...(plan.monthly as Raw), billing: (plan.monthly as Raw).billing ?? 'monthly' });
@@ -382,7 +384,10 @@ export function sanitizeCard(raw: unknown, imageCount: number, fallbackTitle: st
   const c = (raw && typeof raw === 'object' ? raw : {}) as Raw;
   return {
     title: withoutRepeatedLead(str(c.title, 120) ?? fallbackTitle),
-    subtitle: str(c.subtitle, 160),
+    subtitle: (() => {
+      const subtitle = str(c.subtitle, 160);
+      return subtitle ? dropFalsePlace(subtitle) || undefined : undefined;
+    })(),
     icon: icon(c.icon),
     accent: tone(c.accent),
     body: sanitizeNodes(c.body, imageCount),

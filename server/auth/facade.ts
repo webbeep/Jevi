@@ -2,7 +2,7 @@ import type { Env } from '../util.ts';
 import { json } from '../util.ts';
 import { createAuth } from './better.ts';
 import { authEnabled, d1, sessionSecret } from './env.ts';
-import { readFacingUsage } from './gate.ts';
+import { isOwner, readFacingUsage } from './gate.ts';
 import { bridgeCallbackUrls, isPublicHost, OAUTH_HOST, oauthBridgeStart } from './oauthBridge.ts';
 import { currentUser, deleteSession } from './session.ts';
 
@@ -86,6 +86,7 @@ export async function me(request: Request, env: Env): Promise<Response> {
     remaining: usage.remaining,
     signedIn: usage.signedIn,
     day: usage.day,
+    owner: isOwner(user, env),
   });
 }
 

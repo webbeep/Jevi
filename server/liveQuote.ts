@@ -47,7 +47,7 @@ interface YahooChart {
         previousClose?: number;
       };
       timestamp?: number[];
-      indicators?: { quote?: { close?: (number | null)[] }[] };
+      indicators?: { quote?: { close?: (number | null)[]; high?: (number | null)[]; low?: (number | null)[] }[] };
     }[];
   };
 }
@@ -58,9 +58,41 @@ interface YahooSearch {
 
 const finite = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
 
+/**
+ * The 52-week high and low are the last year of daily bars, checked against the live price.
+ * The chart meta field stays stale after the old low ages out of the window, so it is not used.
+ */
+export function freshYearRange(
+  bars: { high?: number | null; low?: number | null; close?: number | null }[],
+  price: number,
+): { yearHigh?: number; yearLow?: number } {
+  const highs: number[] = [];
+  const lows: number[] = [];
+  for (const bar of bars) {
+    const high = finite(bar.high) && bar.high > 0 ? bar.high : undefined;
+    const low = finite(bar.low) && bar.low > 0 ? bar.low : undefined;
+    if (high !== undefined) highs.push(high);
+    if (low !== undefined) lows.push(low);
+    if ((high === undefined || low === undefined) && finite(bar.close) && bar.close > 0) {
+      highs.push(bar.close);
+      lows.push(bar.close);
+    }
+  }
+  if (finite(price) && price > 0) {
+    highs.push(price);
+    lows.push(price);
+  }
+  if (highs.length < 2 || lows.length < 2) return {};
+  return { yearHigh: Math.max(...highs), yearLow: Math.min(...lows) };
+}
+
 async function yahoo(symbol: string, kind: QuoteKind, fallbackName: string): Promise<LiveQuote | undefined> {
-  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=1mo&interval=1d`;
-  const res = (await fetchJson<YahooChart>(url, { headers: UA }, QUOTE_MS)).chart?.result?.[0];
+  const chartUrl = (range: string) => `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=${range}&interval=1d`;
+  const [month, year] = await Promise.all([
+    fetchJson<YahooChart>(chartUrl('1mo'), { headers: UA }, QUOTE_MS),
+    fetchJson<YahooChart>(chartUrl('1y'), { headers: UA }, QUOTE_MS).catch(() => undefined),
+  ]);
+  const res = month.chart?.result?.[0];
   const meta = res?.meta;
   if (!meta || !finite(meta.regularMarketPrice) || meta.regularMarketPrice <= 0) return undefined;
   const raw = res.indicators?.quote?.[0]?.close ?? [];
@@ -71,6 +103,9 @@ async function yahoo(symbol: string, kind: QuoteKind, fallbackName: string): Pro
   const changePct = finite(meta.regularMarketChangePercent)
     ? meta.regularMarketChangePercent
     : prev ? ((meta.regularMarketPrice - prev) / prev) * 100 : undefined;
+  const yearQuote = year?.chart?.result?.[0]?.indicators?.quote?.[0];
+  const bars = (yearQuote?.high ?? yearQuote?.close ?? []).map((high, i) => ({ high, low: yearQuote?.low?.[i], close: yearQuote?.close?.[i] }));
+  const span = freshYearRange(bars, meta.regularMarketPrice);
   return {
     symbol: meta.symbol || symbol,
     name: kind === 'stock' ? meta.longName || meta.shortName || fallbackName : fallbackName,
@@ -80,9 +115,9 @@ async function yahoo(symbol: string, kind: QuoteKind, fallbackName: string): Pro
     changePct,
     dayHigh: meta.regularMarketDayHigh,
     dayLow: meta.regularMarketDayLow,
-    yearHigh: meta.fiftyTwoWeekHigh,
-    yearLow: meta.fiftyTwoWeekLow,
-    closes,
+    yearHigh: span.yearHigh,
+    yearLow: span.yearLow,
+    closes: closes.slice(-22),
     at: finite(meta.regularMarketTime) ? new Date(meta.regularMarketTime * 1000) : new Date(),
     source: 'yahoo',
   };

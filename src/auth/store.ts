@@ -23,6 +23,7 @@ export interface AuthState {
   googleClientId?: string;
   optinAsked: boolean;
   emailOptIn: boolean;
+  owner: boolean;
 }
 
 const empty: AuthState = {
@@ -36,6 +37,7 @@ const empty: AuthState = {
   day: '',
   optinAsked: false,
   emailOptIn: false,
+  owner: false,
 };
 
 let state: AuthState = empty;
@@ -135,6 +137,7 @@ export function parseMe(data: Record<string, unknown>): AuthState {
     googleClientId: typeof data.google_client_id === 'string' ? data.google_client_id : undefined,
     optinAsked,
     emailOptIn: data.email_optin === true || (user != null && (data.user as Record<string, unknown>).email_optin === true),
+    owner: data.owner === true,
   };
 }
 

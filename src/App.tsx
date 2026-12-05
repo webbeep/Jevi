@@ -32,6 +32,7 @@ import { FaviconStack, SourcesRail, SourcesSheet } from './Sources';
 import { liveBody, liveNode, liveSlots } from '../shared/liveBody';
 import { type SessionActions, type Turn, scrollToTurn, useSession } from './useSession';
 import { readChoices } from '../shared/choices';
+import { RetentionView } from './Retention';
 import { loadSnapshot, normalizeAnswerQuery, purgeDegradedSnapshots, saveSnapshot } from '../shared/answerKey';
 import { answerSlug } from '../shared/publicPage';
 import { cacheTtlS } from '../shared/cacheTtl';
@@ -574,6 +575,17 @@ export default function App() {
     setHistRev((n) => n + 1);
     typeahead.close();
   };
+
+  if (initial.get('retention') === '1') {
+    return (
+      <div className="relative min-h-dvh">
+        <header className="flex h-14 items-center justify-end gap-1 px-3 sm:px-5">
+          <AuthHeader theme={choice} onTheme={choose} />
+        </header>
+        <RetentionView />
+      </div>
+    );
+  }
 
   return (
     <>
@@ -1126,7 +1138,8 @@ const TurnView = memo(function TurnView({ turn, first, search, actions, onSource
   const degraded = turn.kind === 'search' ? turnDegraded(turn) ?? undefined : undefined;
   const choices = turn.result ? readChoices(turn.result, turn.result.card) : undefined;
   // Only options came back (no card body): show the question and the list, not an empty card.
-  const choicesOnly = Boolean(choices && !turn.filling && turn.result && !turn.result.card.body.length);
+  const visibleBody = turn.result?.card.body.filter((node) => node.type !== 'citations') ?? [];
+  const choicesOnly = Boolean(choices && !turn.filling && turn.result && visibleBody.length === 0);
 
   return (
     <section id={`turn-${turn.id}`} data-turn={turn.id} data-degraded={degraded} data-seed={(turn.live?.nodes ?? []).filter((node): node is CardNode => !!node).map((node) => node.type).join(',') || '0'} className="scroll-mt-20 space-y-3 animate-in fade-in duration-500">

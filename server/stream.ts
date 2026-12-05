@@ -34,6 +34,7 @@ import {
   pickTopicQuery,
   priorEntity,
   publicChoices,
+  dropFalsePlace,
   resolveEntity,
   mixedIdentities,
   samePersonChoices,
@@ -83,7 +84,7 @@ import { isBlankLayout } from '../shared/liveBody';
 import { unblendObjects } from './objectFacts';
 import { withFinishedSentences } from './polish';
 import { queryWithPlace, readerPlace, settleReadings } from './readings';
-import { isKeepOnly, keptBody } from './refine';
+import { citationRefs, isKeepOnly, keptBody } from './refine';
 import { finishQuality, hasOfficialHit, hostTier, isSocialHost, isVideoHost, officialFits, officialProbe, preferSources, sinkFormatWords, topicAuthorityAsk } from './sourceQuality';
 import { isOwnSite, orcidSite, pickOwnSite, probeOwnSite, RESEARCH_ASK, withOwnSite } from './ownSite';
 import { quoteAsk } from '../shared/quoteAsk';
@@ -649,8 +650,8 @@ async function design(send: Send, env: Env, req: DesignArgs, started: number, sc
   send = (event, data) => {
     const head = data as { subtitle?: unknown } | undefined;
     if (event !== 'head' || typeof head?.subtitle !== 'string') return sendRaw(event, data);
-    const subtitle = withRoleDates(head.subtitle, factCorpus);
-    sendRaw(event, subtitle === head.subtitle ? data : { ...head, subtitle });
+    const subtitle = dropFalsePlace(withRoleDates(head.subtitle, factCorpus));
+    sendRaw(event, subtitle === head.subtitle ? data : { ...head, subtitle: subtitle || undefined });
   };
   // A ratio's two lengths sit next to their names in the snippets. Page text often
   // separates them, so a ratio trusts the snippets first.
@@ -1190,6 +1191,20 @@ async function design(send: Send, env: Env, req: DesignArgs, started: number, sc
     const choices = [...shown.values()].find((node) => node.type === 'choices');
     if (choices) keepChoices(choicesFor, choices, scope.waitUntil);
   }
+  const settleCitations = () => {
+    const count = designReq.search.results.length + addedSources;
+    const refs = citationRefs([...shown.values()], count);
+    if (!refs.length) return;
+    const existing = [...shown.entries()].find(([, node]) => node.type === 'citations');
+    if (existing && existing[1].type === 'citations') {
+      const have = existing[1].refs.filter((n) => n >= 1 && n <= count);
+      const merged = [...new Set([...have, ...refs])].sort((a, b) => a - b).slice(0, 12);
+      if (merged.join() !== have.join()) publish(existing[0], { type: 'citations', refs: merged });
+      return;
+    }
+    publish(Math.max(-1, ...shown.keys()) + 1, { type: 'citations', refs });
+  };
+  settleCitations();
   send('done', { ...summary, pagesRead: pages.length, ms: Date.now() - started, ...(designReq.search.results.some(isLiveScoreRow) ? { live: true } : {}) });
   if (pendingReview && !arrived.ready) {
     const review = await pendingReview;
@@ -1231,6 +1246,7 @@ async function design(send: Send, env: Env, req: DesignArgs, started: number, sc
       console.log(JSON.stringify({ zo: 'precision-review', failed: String(err).slice(0, 120) }));
     }
   }
+  settleCitations();
 }
 
 /** The finished card, read once against the goal: wrong nodes are corrected in place. */
@@ -1752,10 +1768,15 @@ async function searchAndDesign(send: Send, env: Env, query: string, freshness: F
     send('done', { engine: 'extractive', removed: 0, pagesRead: 0, ms: Date.now() - started });
     return;
   }
+  const citeChoices = (choices: { seeds?: number[] }[]) => {
+    const refs = [...new Set(choices.flatMap((choice) => choice.seeds ?? []))].filter((i) => Number.isInteger(i) && i >= 0 && i < results.results.length).map((i) => i + 1).slice(0, 8);
+    if (refs.length) send('node', { index: 0, node: { type: 'citations', refs } });
+  };
   if (!steer && decision.kind === 'choices') {
     noteSpelling(send, query, results.results);
     scope.ledger.entity = { kind: 'choices', choices: decision.choices.length };
     send('search', results);
+    citeChoices(decision.choices);
     send('done', { engine: 'extractive', removed: 0, pagesRead: 0, ms: Date.now() - started, choices: publicChoices(decision.choices) });
     return;
   }
@@ -1775,6 +1796,7 @@ async function searchAndDesign(send: Send, env: Env, query: string, freshness: F
     scope.ledger.entity = { kind: 'choices', choices: distinct.length };
     send('search', results);
     // Choices ride on the done event (FE readChoices() in shared/choices.ts); never cached.
+    citeChoices(distinct);
     send('done', { engine: 'extractive', removed: 0, pagesRead: 0, ms: Date.now() - started, choices: publicChoices(distinct) });
     return;
   }
@@ -1785,6 +1807,7 @@ async function searchAndDesign(send: Send, env: Env, query: string, freshness: F
     console.log(JSON.stringify({ zo: 'entity', kind: 'choices', choices: senses.length, by: 'senses' }));
     scope.ledger.entity = { kind: 'choices', choices: senses.length };
     send('search', results);
+    citeChoices(senses);
     send('done', { engine: 'extractive', removed: 0, pagesRead: 0, ms: Date.now() - started, choices: publicChoices(senses) });
     return;
   }

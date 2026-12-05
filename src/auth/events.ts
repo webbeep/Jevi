@@ -54,6 +54,51 @@ export function track(name: string, extra: Record<string, unknown> = {}, force =
   }
 }
 
+const ANSWER_AT = 'zo_answer_at';
+const RETURNED = 'zo_returned';
+
+function localGet(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function localSet(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    /* ignore */
+  }
+}
+
+/** The first finished card on this device. No question text is stored. */
+export function noteAnswerDone() {
+  if (localGet(ANSWER_AT)) return;
+  localSet(ANSWER_AT, new Date().toISOString());
+  track('answer_done', {}, true);
+}
+
+/** A later question in the same thread. */
+export function noteFollowup() {
+  track('followup_sent', {}, true);
+}
+
+/** A return on day 1, 7, 14, or 28 after the first finished card. Once per window. */
+export function noteReturnVisit(now = new Date()) {
+  const first = localGet(ANSWER_AT);
+  if (!first) return;
+  const start = new Date(first);
+  if (Number.isNaN(start.getTime())) return;
+  const days = Math.floor((Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate())) / 86400000);
+  if (days !== 1 && days !== 7 && days !== 14 && days !== 28) return;
+  const flag = `${RETURNED}:${days}`;
+  if (localGet(flag)) return;
+  localSet(flag, '1');
+  track('return_visit', { day: days }, true);
+}
+
 /** First accepted ask in this tab, then a session counter for One Tap. */
 export function noteAskAccepted(from: AskFrom) {
   const n = Number(ssGet(ASKS) || '0') + 1;

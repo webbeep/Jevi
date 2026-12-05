@@ -218,12 +218,24 @@ export function targetFor(label: string, value?: string, imageQuery?: string, ct
 /** A rating or award tile ("Michelin: 2 stars", "IMDb: 8.1") is a fact about the card's subject, not a picture of the rater. */
 const RATER = /^(?:michelin(?: guide| stars?)?|zagat|yelp|tripadvisor|google (?:rating|reviews?)|imdb|rotten tomatoes|metacritic|letterboxd|goodreads|james beard(?: awards?)?|forbes travel guide|aaa diamonds?)$/i;
 
+const BILLING_TOKEN = /^(?:monthly|annual|yearly|month|year)$/;
+
+/** The picture query has to name the same thing the label shows. "Amazon" is not "Education monthly". */
+function sharesSubject(label: string, query: string): boolean {
+  const words = (s: string) => nameTokens(s).filter((t) => !BILLING_TOKEN.test(t));
+  const a = words(label);
+  const b = words(query);
+  if (!a.length || !b.length) return false;
+  return a.some((t) => b.includes(t));
+}
+
 function slotTarget(label: string, value?: string, imageQuery?: string, ctx?: GateContext): PicTarget {
   const l = label.trim().replace(/[:：]$/, '');
   if (ATTR.test(l) || factTileLabel(l) || isEventOrCategory(l) || RATER.test(l)) return NONE;
   if (ORG.test(l)) return value && value.trim() ? withHint({ kind: 'org', entity: value.trim() }, ctx) : NONE;
   if (properName(l, ctx?.corpus)) return withHint({ kind: 'named', entity: l }, ctx);
-  if (imageQuery && properName(imageQuery, ctx?.corpus)) return withHint({ kind: 'named', entity: imageQuery }, ctx);
+  // A label that names something does not borrow a picture of a different thing.
+  if (imageQuery && properName(imageQuery, ctx?.corpus) && sharesSubject(l, imageQuery)) return withHint({ kind: 'named', entity: imageQuery }, ctx);
   return NONE;
 }
 
@@ -238,10 +250,22 @@ function namesOf(target: PicTarget): string[][] {
   return [base, ...extra.filter((t) => t.length >= Math.max(1, floor))].filter((t) => t.length > 0);
 }
 
+/** A Wikipedia article photo is that article, not a product that merely shares a retailer. */
+function wikiAgrees(entity: string, img: { title?: string; url?: string; thumb?: string; source?: string }): boolean {
+  const blob = `${img.source ?? ''} ${img.url ?? ''} ${img.thumb ?? ''}`;
+  if (!/wikipedia\.org|wikimedia\.org/i.test(blob)) return true;
+  const title = img.title ?? '';
+  const need = nameTokens(entity);
+  if (!need.length || !title) return false;
+  const words = new Set(tokens(title));
+  return need.every((t) => words.has(t));
+}
+
 /** The gate. */
 export function accepts(target: PicTarget, img: Pick<ImageResult, 'title' | 'url' | 'thumb'> & { source?: string }): boolean {
   if (target.kind === 'none' || !target.entity || !/^https:\/\//i.test(img.thumb)) return false;
   if (target.kind === 'named' && !namedPictureOk(target.entity, img)) return false;
+  if (target.kind === 'named' && !wikiAgrees(target.entity, img)) return false;
   if (target.kind === 'org') {
     const main = mainToken(target.entity);
     if (!main) return false;

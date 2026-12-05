@@ -20,6 +20,8 @@ export const EVENT_NAMES = [
   'search_submitted',
   'card_interacted',
   'followup_sent',
+  'answer_done',
+  'return_visit',
   'source_opened',
   'affiliate_clicked',
   'save_click',

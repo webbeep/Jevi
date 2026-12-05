@@ -23,6 +23,35 @@ function retailerOf(label: string): (typeof RETAILERS)[number] | undefined {
   return RETAILERS.find(([name]) => name.test(label));
 }
 
+const BILLING_TAIL = /\s+(?:monthly|annual|yearly|per month|per year|a month|a year)$/i;
+const GENERIC_PLAN = /^(?:education|student|music|video|games|game|kids|family|basic|standard|premium|individual)$/i;
+
+/** The page's own name, when it is a product and not the encyclopedia article for the store. */
+function productTitle(source: ClaimSource | undefined): string | undefined {
+  if (!source || /wikipedia\.org$/i.test(source.domain ?? '')) return undefined;
+  const raw = (source.stated ?? '').split('\n')[0]?.trim() ?? '';
+  if (!raw) return undefined;
+  const head = raw.replace(/^amazon\.com:\s*/i, '').split(/\s+[|\-–—]\s+/)[0]?.trim() ?? '';
+  if (!head || head.length < 3 || head.length > 48) return undefined;
+  if (/^(amazon|wikipedia|amazon\.com)$/i.test(head)) return undefined;
+  return head;
+}
+
+/**
+ * "Education monthly" is a category glued to a billing period. It stays only when the cited page
+ * says that exact phrase. Otherwise the label is the product the page names.
+ */
+function honestPriceLabel(label: string, value: string | undefined, source: ClaimSource | undefined): string {
+  if (!value || !/[$€£]\s?\d/.test(value) || !BILLING_TAIL.test(label)) return label;
+  const text = `${source?.stated ?? ''} ${source?.text ?? ''}`.toLowerCase();
+  if (text.includes(label.trim().toLowerCase())) return label;
+  const head = label.replace(BILLING_TAIL, '').trim();
+  const titled = productTitle(source);
+  if (titled && (!head || !text.includes(head.toLowerCase()) || GENERIC_PLAN.test(head))) return titled;
+  if (head && text.includes(head.toLowerCase())) return head;
+  return titled || label;
+}
+
 /**
  * The page states this store's price: it is the store's own page and shows the amount, or its text names the store
  * within a short span of the amount ("Apple AirPods Pro 3 at Amazon — $199"). A spec page cited for "Amazon $199"
@@ -61,8 +90,11 @@ export function keepStorePrices(node: CardNode, sources: readonly ClaimSource[])
     case 'tile': {
       // "Resale $94.76 · Used, eBay listing": the store can be named under the label too.
       const check = supported(`${node.label} ${node.sub ?? ''}`, `${node.value ?? ''} ${node.sub ?? ''}`, node.source);
-      if (check.ok) return check.n && check.n !== node.source ? { ...node, source: check.n } : node;
-      return undefined;
+      if (!check.ok) return undefined;
+      const source = sources.find((item) => item.n === (check.n ?? node.source));
+      const label = honestPriceLabel(node.label, node.value, source);
+      if (label === node.label && !(check.n && check.n !== node.source)) return node;
+      return { ...node, label, ...(check.n && check.n !== node.source ? { source: check.n } : {}) };
     }
     case 'list': {
       const items = node.items.filter((item) => supported(item.text, `${item.meta ?? ''} ${item.text}`, item.source).ok);

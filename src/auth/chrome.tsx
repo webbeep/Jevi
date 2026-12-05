@@ -121,6 +121,7 @@ export function AuthHeader({ theme, onTheme }: { theme: ThemeChoice; onTheme: (n
         <DropdownMenuSeparator />
         <DropdownMenuItem className="min-h-11" onSelect={() => requestProfile()}>{COPY.profile}</DropdownMenuItem>
         <DropdownMenuItem className="min-h-11" onSelect={() => requestSaves()}>{COPY.savedAnswers}</DropdownMenuItem>
+        {auth.owner ? <DropdownMenuItem className="min-h-11" onSelect={() => { location.href = '/?retention=1'; }}>Retention</DropdownMenuItem> : null}
         <DropdownMenuItem
           className="min-h-11 whitespace-normal"
           role="menuitemcheckbox"
