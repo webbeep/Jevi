@@ -899,12 +899,12 @@ async function design(send: Send, env: Env, req: DesignArgs, started: number, sc
     } : undefined,
   });
   mark(scope.ledger, 'designed');
-  // Apply a review that already finished. One that is still running corrects the card after it is
-  // published. Holding done for that call added about a second to every card and the edit was not ready.
+  // The review ran while pictures were resolving. Apply it before done when it already
+  // landed; otherwise publish the card and correct it in place when the review arrives.
   const arrived = pendingReview
     ? await Promise.race([
         pendingReview.then((review) => ({ ready: true as const, review })),
-        Promise.resolve({ ready: false as const, review: undefined }),
+        new Promise<{ ready: false; review: undefined }>((resolve) => setTimeout(() => resolve({ ready: false, review: undefined }), 1200)),
       ])
     : { ready: true as const, review: undefined };
   // A review fix may cite a row a later search added (the fee a gap search found); it is grounded against those too.
