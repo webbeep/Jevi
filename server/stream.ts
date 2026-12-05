@@ -1,7 +1,6 @@
 import { DEEP_PAGES, routeOf } from './router';
 import { serperImages } from './cascade';
 import { playerStatRow } from './playerLine';
-import { PIPELINE } from '../shared/answerKey';
 import { publicEvent } from './publicPayload';
 import {
   askTopic,
@@ -60,11 +59,9 @@ import { keepShownComponent } from '../shared/keepShown';
 import { keepPictures, reviewCard, reviewComponents, type Review } from './review';
 import { permitted } from './images';
 import { hasLlm } from './llm';
-import { readable } from './blockPage';
 import { BROWSER_UA, collectPages, directPageText, ogImageOf, pageText } from './pages';
-import { groundVendorPrices, leadVendorRows } from './vendorPrice';
 import { applyFetched, fetchCitePages, fillFromSearch, pagesFromContent, renumberPages, shiftBrief, snippetSupports, thinPlan, type FetchedPage } from './thinSource';
-import { MADE_PATTERNS, compareSideQueries, compareSides, heuristicPattern, skeletonCard, softwarePriceAsk, vendorPricingQueries } from './patterns';
+import { MADE_PATTERNS, compareSideQueries, compareSides, heuristicPattern, skeletonCard } from './patterns';
 import { planLayout } from './plan';
 import type { AskScope, CallLedger } from './budget';
 import { SEARCH_CALL_CAP, extraSearchRoom, logAsk, mark, moreQueries, newLedger, queriesForAsk, searchCalls } from './budget';
@@ -537,10 +534,7 @@ async function design(send: Send, env: Env, req: DesignArgs, started: number, sc
     ? fetchCitePages(env, scope, thin.kind, thin.fetches, undefined, asked).catch(() => [])
     : Promise.resolve([]);
   // Page reads overlap the source check. A rescue throws those pages away and reads the new rows.
-  // Nothing readable means there is no page to wait on.
-  const priceAsk = softwarePriceAsk(req.query);
-  const canRead = req.search.results.slice(0, 8).some((row) => row.url && readable(row.url));
-  const reading = canRead ? collectPages(req.search.results, env, { ...budget, skip }, late, scope, req.query) : Promise.resolve([]);
+  const reading = collectPages(req.search.results, env, { ...budget, skip }, late, scope, req.query);
   const briefWait = skipReads && briefing
     ? Promise.race([briefing, new Promise<SourceBrief | undefined>((resolve) => setTimeout(() => resolve(undefined), 400))])
     : briefing;
@@ -554,14 +548,8 @@ async function design(send: Send, env: Env, req: DesignArgs, started: number, sc
   let reread = false;
   const implied = factAnswer(req.query, req.search.results.map((row) => `${row.title} ${row.snippet ?? ''}`).join('\n'));
   // A replacing rescue is for the wrong subject. It must not drop the hop page that states the missing fact.
-  // A price ask already searched each vendor's pricing page. Waiting here read 0 pages and held the card.
-  // Any other rescue still has about two seconds, then the card is designed from the snippets in hand.
-  const stageHold = <T>(work: Promise<T>): Promise<T | undefined> => Promise.race([
-    work,
-    new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), 2000)),
-  ]);
-  if (!priceAsk && req.allowRescue && brief && !chat && !implied && !req.hopUrls?.length && !hasMemberWork(req.query, req.search.results) && sourcesMiss(brief)) {
-    const again = await stageHold(rescueSources(send, env, req, brief, scope));
+  if (req.allowRescue && brief && !chat && !implied && !req.hopUrls?.length && !hasMemberWork(req.query, req.search.results) && sourcesMiss(brief)) {
+    const again = await rescueSources(send, env, req, brief, scope);
     if (again) {
       req = { ...req, search: again.search };
       brief = again.brief;
@@ -572,23 +560,21 @@ async function design(send: Send, env: Env, req: DesignArgs, started: number, sc
   }
   // A partial set still names a missing fact (the birth year, the later season). Add those rows.
   // Do not throw away the pages that already answer the other half of the question.
-  if (!priceAsk && req.allowRescue && brief && !chat && !rescued) {
+  if (req.allowRescue && brief && !chat && !rescued) {
     const alt = gapQuery(req.query, brief);
     if (alt) {
       const room = SEARCH_CALL_CAP + (scope.ledger.bonus ?? 0) - searchCalls(scope.ledger);
       if (room < 1) scope.ledger.bonus = (scope.ledger.bonus ?? 0) + (1 - room);
-      const again = await stageHold(searchWithLate({ q: alt, freshness: req.search.freshness === 'any' ? guessFreshness(req.query) : req.search.freshness, count: 8, lite: true }, env, scope));
-      if (again) {
-        const gated = applyRelevance(alt, { ...again.response, query: alt }, scope.ledger);
-        const add = gated.results.filter((row) => !req.search.results.some((have) => have.url === row.url)).slice(0, 4);
-        if (add.length) {
-          req = { ...req, search: { ...req.search, results: [...req.search.results, ...add] } };
-          send('peek', add.slice(0, PEEK_ROWS).map(({ title, url, domain, date }) => ({ title, url, domain, date })));
-          send('search', req.search);
-          reread = true;
-          void reading.catch(() => undefined);
-          console.log(JSON.stringify({ zo: 'gap', alt, added: add.length }));
-        }
+      const again = await searchWithLate({ q: alt, freshness: req.search.freshness === 'any' ? guessFreshness(req.query) : req.search.freshness, count: 8, lite: true }, env, scope);
+      const gated = applyRelevance(alt, { ...again.response, query: alt }, scope.ledger);
+      const add = gated.results.filter((row) => !req.search.results.some((have) => have.url === row.url)).slice(0, 4);
+      if (add.length) {
+        req = { ...req, search: { ...req.search, results: [...req.search.results, ...add] } };
+        send('peek', add.slice(0, PEEK_ROWS).map(({ title, url, domain, date }) => ({ title, url, domain, date })));
+        send('search', req.search);
+        reread = true;
+        void reading.catch(() => undefined);
+        console.log(JSON.stringify({ zo: 'gap', alt, added: add.length }));
       }
     }
   }
@@ -1096,13 +1082,6 @@ async function design(send: Send, env: Env, req: DesignArgs, started: number, sc
       publishAll(appendAskedFact(designReq.followup.question, designReq.query, shown, designReq.search));
     }
     publishAll(dropShownDenials(shown));
-    if (softwarePriceAsk(designReq.query)) {
-      const withPages = designReq.search.results.map((row, index) => {
-        const page = designReq.pages.find((item) => item.n === index + 1);
-        return page?.text && !row.content ? { ...row, content: page.text.slice(0, 4000) } : row;
-      });
-      publishAll(groundVendorPrices(designReq.query, withPages, shown));
-    }
     const extra = scoreCard ? undefined : missingSideNode(question, [...shown.values()], designReq.search);
     if (extra) publish(Math.max(-1, ...shown.keys()) + 1, extra);
   };
@@ -1381,9 +1360,7 @@ async function searchAndDesign(send: Send, env: Env, query: string, freshness: F
   if (unglued !== query.trim()) query = unglued;
   const extra = fanout.map((item) => item.trim()).filter((item) => item && item.toLowerCase() !== query.toLowerCase());
   const sideList = compareSideQueries(query);
-  // A single product or a "cheapest X" ask still gets its own pricing lookup. A comparison already has one per side.
-  const searchSides = sideList.length ? sideList : vendorPricingQueries(query);
-  const shown = [...searchSides, ...extra].filter((item, index, all) => all.findIndex((q) => q.toLowerCase() === item.toLowerCase()) === index);
+  const shown = [...sideList, ...extra].filter((item, index, all) => all.findIndex((q) => q.toLowerCase() === item.toLowerCase()) === index);
   // The search the card is about, shown before its sources arrive. A comparison lists each product.
   send('intent', { intent: query, queries: shown.length ? shown : [query] });
   const located = queryWithPlace(query, scope.place);
@@ -1473,7 +1450,7 @@ async function searchAndDesign(send: Send, env: Env, query: string, freshness: F
   const scoreRow = liveScoreRow(query);
   // Searches that need no model ("$rdw" → "RDW stock news today") lead the rewrites.
   const instant = [...tickerQueries(query), ...formalNameQueries(query), ...workplaceQueries(query)];
-  const sides = searchSides;
+  const sides = sideList;
   if (!rewritten) {
     // SPD2 (t457): every ask searches its literal words at once; the understood rewrites join the same
     // engine when the intent read lands (~1 s), instead of the whole search waiting for it. A time-sensitive
@@ -1997,9 +1974,7 @@ async function searchAndDesign(send: Send, env: Env, query: string, freshness: F
   }
   // Each side's "price" and "specs" searches are for products. "Roth IRA vs traditional IRA: contribution limit, tax
   // treatment, income limits" asks about rules, and those searches added six seconds and found nothing to use.
-  // A software price compare already searched "<vendor> pricing". The extra price, specs, and
-  // photo-page reads here held the card and then read nothing the price needed.
-  if (!gameAsk && compareSides(query).length >= 2 && !rulesCompare(query) && !softwarePriceAsk(query)) results = await searchNamedSides(query, results, env, scope, send);
+  if (!gameAsk && compareSides(query).length >= 2 && !rulesCompare(query)) results = await searchNamedSides(query, results, env, scope, send);
   results = { ...results, results: leadMemberRows(query, leadPreprints(query, results.results), hopUrls) };
   const chargeAsk = /\b(?:tax|taxes|fee|fees|fine|fines|toll|tolls|duty|duties|surcharge|levy|levies)\b/i.test(query);
   const official = chargeAsk
@@ -2027,7 +2002,6 @@ async function searchAndDesign(send: Send, env: Env, query: string, freshness: F
     results = { ...results, results: [...scoreRows, ...results.results.filter((row) => !isLiveScoreRow(row) && !staleGameRow(row))] };
     designContext = [designContext, 'Scores: the LIVE ESPN scoreboard source is the only current score, clock and game status. Never show a score, quarter or clock from any other source; those are from earlier or from other games.'].filter(Boolean).join('\n');
   }
-  if (softwarePriceAsk(query)) results = { ...results, results: leadVendorRows(query, results.results) };
   send('search', results);
   const boost = imageBoost(pattern, results, env, scope, boostQuery, portraitAgain);
   const crypto = cryptographyHint(query, results.results);
@@ -2855,7 +2829,7 @@ export async function runStream(raw: StreamRequest, env: Env, rawSend: Send, opt
   ledger.stages = { at: started, ms: {} };
   const send: Send = (event, data) => {
     if (TIMED_EVENTS.has(event)) mark(ledger, event);
-    if (event === 'done' && data && typeof data === 'object') data = { ...data, t: ledger.stages?.ms, v: PIPELINE };
+    if (event === 'done' && data && typeof data === 'object') data = { ...data, t: ledger.stages?.ms };
     const out = publicEvent(event, data);
     if (out.via) ledger.via = out.via;
     rawSend(event, out.data);

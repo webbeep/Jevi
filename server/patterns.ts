@@ -65,18 +65,11 @@ function sidesIn(asked: string): string[] {
   return [compared[1]!, compared[2]!].map(sideName).filter((p) => p.length >= 2);
 }
 
-/** "for a 5-person team" is who the price is for, not part of the product name. */
-const FOR_TEAM = /\s+for\s+(?:a\s+|an\s+)?(?:small\s+|tiny\s+|\d+[-\s]?person\s+)?(?:team|startup|company|business|people|users?)\b.*$/i;
-/** "Coda pricing for a 5-person team" names Coda. The price words are the question. */
-const PRICE_TAIL = /\s+(?:pric(?:e|es|ing)|costs?|fees?)\b.*$/i;
-
 /** "the iPhone 17" is the iPhone 17, and "a traditional IRA for 2026" is a traditional IRA: the year scopes the whole question. */
 function sideName(side: string): string {
   const named = side.trim().replace(/^(?:the|a|an)\s+/i, '').replace(/\s+(?:for|in)\s+(?:(?:19|20)\d\d|the U\.?S\.?|the United States)$/i, '').trim();
-  // "Coda pricing for a 5-person team" is Coda. Both vendors of a price compare stay names.
-  const priced = named.replace(FOR_TEAM, '').replace(PRICE_TAIL, '').trim();
   // "Fitbit Edge vs Mi Band 10 specs" compares the Mi Band 10's specs: "specs" is what to compare, not part of its name.
-  const bare = (priced || named).replace(ASPECT_TAIL, '').trim();
+  const bare = named.replace(ASPECT_TAIL, '').trim();
   return bare.length >= 2 ? bare : named;
 }
 
@@ -88,45 +81,9 @@ const ASPECT_TAIL = /(?:\s+(?:full|tech(?:nical)?|spec(?:s|ification)?s?|sheet|p
  * and a two-sided question also searches the first product alone.
  * A league named on another side ("NBA") is added when this side doesn't say it.
  */
-const SOFTWARE_PRICE = /\b(?:pric(?:e|es|ing)|costs?|cheapest|how much)\b/i;
-const MARKET_PRICE = /\b(?:stock|shares?|nasdaq|nyse|bitcoin|crypto|ticker)\b/i;
-
-/** A software price, cost, or compare. A stock quote and "price vs value" are not that. A versus question scoped to a team is a price compare even when it never says "price". */
-export function softwarePriceAsk(query: string): boolean {
-  const teamCompare = /\b(?:vs\.?|versus)\b/i.test(query) && /\bfor\s+(?:a\s+|an\s+)?(?:small\s+|tiny\s+|\d+[-\s]?person\s+)?(?:team|startup)\b/i.test(query);
-  if ((!SOFTWARE_PRICE.test(query) && !teamCompare) || MARKET_PRICE.test(query)) return false;
-  const sides = compareSides(query);
-  if (sides.length >= 2 && sides.every((side) => /^(?:pric(?:e|es|ing)|costs?|value|specs?)$/i.test(side))) return false;
-  return true;
-}
-
-/** "Slack Pro price per user per month" is Slack Pro. The rate words are not the name. */
-export function pricingSubject(text: string): string {
-  let name = text.trim().replace(/^(?:what(?:'s| is)(?: the)?|how much (?:is|does|do)|show(?: me)?)\s+/i, '');
-  name = name.replace(/^(?:the|a|an)\s+/i, '');
-  name = name.replace(FOR_TEAM, '').replace(PRICE_TAIL, '').replace(/\s+per\s+(?:user|seat|editor|month|license)\b.*$/i, '').trim();
-  return name;
-}
-
-/**
- * One pricing lookup per named vendor, or one for the category when the ask is "cheapest X".
- * A comparison already searches each side from `compareSideQueries`.
- */
-export function vendorPricingQueries(query: string): string[] {
-  if (!softwarePriceAsk(query) || compareSides(query).length >= 2) return [];
-  if (/^(?:cheapest|best|top|affordable)\b/i.test(query.trim())) {
-    const category = query.match(/\b(?:cheapest|best|top|affordable)\s+(.+?)\s+for\b/i)?.[1]?.replace(/\b(?:pric(?:e|es|ing)|costs?)\b/gi, '').trim();
-    return category && category.length >= 2 ? [`${category} pricing`] : [];
-  }
-  const subject = pricingSubject(query);
-  return subject.length >= 2 ? [`${subject} pricing`] : [];
-}
-
 export function compareSideQueries(query: string): string[] {
   const sides = compareSides(query);
   if (sides.length < 2) return [];
-  // Each vendor gets its own pricing lookup. A bare name searches the other product's roundup.
-  if (softwarePriceAsk(query)) return [...sides.slice(1, 3), sides[0]!].map((side) => `${side} pricing`);
   const league = query.match(/\b(?:NBA|NFL|MLB|NHL|WNBA)\b/i)?.[0]?.toUpperCase();
   const named = (side: string, addLeague: boolean) =>
     addLeague && league && !new RegExp(`\\b${league}\\b`, 'i').test(side) ? `${league} ${side}` : side;
