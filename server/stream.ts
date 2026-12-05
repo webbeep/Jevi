@@ -96,6 +96,7 @@ import { variantChoices, variantConflict } from './productModel';
 import { recallClips, wantsVideo, withProductClips, withVideos } from './videoSearch';
 import { guessFreshness, preferFresh, staleComplaint, stricter } from './freshness';
 import { isQuoteRow, liveQuote, quoteRow, tickerNode } from './liveQuote';
+import { noteSeenCard } from './priceWatch';
 import { nwsForecastRow } from './weatherService';
 import { isGameScoreRow, isLiveScoreRow, liveScoreRow, staleGameRow } from './liveScore';
 import { brandPriceProbe, makerPlaybackQuery, makerSpecsUrl, probeHost } from './brandPrice';
@@ -1318,6 +1319,11 @@ async function design(send: Send, env: Env, req: DesignArgs, started: number, sc
     }
   }
   settleCitations();
+  // A later change in this price notifies watches. The card itself is already published.
+  if (!chat) {
+    const body = [...shown.entries()].sort((a, b) => a[0] - b[0]).map(([, node]) => node);
+    scope.waitUntil?.(noteSeenCard(env, { title: head?.title ?? '', body }).catch(() => undefined));
+  }
 }
 
 /** The finished card, read once against the goal: wrong nodes are corrected in place. */

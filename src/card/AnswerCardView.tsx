@@ -26,6 +26,7 @@ import { useCard } from './context';
 import { Icon } from './Icon';
 import { hasVideo, Nodes } from './render';
 import { CardTitle } from './primitives';
+import { WatchPrice } from './WatchPrice';
 
 export function AnswerCardView({ card, keys, ask = '', version, filling, streaming, status, pattern, alternatives, onPattern, simple, onSimple, onRegenerate, onRetry, toolbar, provisional = false, trail, gapTrail, sharePath }: {
   card: AnswerCard;
@@ -116,6 +117,7 @@ export function AnswerCardView({ card, keys, ask = '', version, filling, streami
           )}
         </div>
         <div className="flex shrink-0 items-center">
+          {!filling && <WatchPrice card={card} query={ask} />}
           {toolbar}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

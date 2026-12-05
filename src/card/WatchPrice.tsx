@@ -1,0 +1,212 @@
+import { useEffect, useState } from 'react';
+import { Bell } from 'lucide-react';
+import type { AnswerCard } from '../../shared/card';
+import { formatWatchPrice, watchTarget } from '../../shared/priceWatch';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { useAuth } from '../auth/store';
+
+type Channel = 'email' | 'push';
+
+const canPush = () => typeof Notification !== 'undefined'
+  && 'serviceWorker' in navigator
+  && 'PushManager' in window
+  && window.isSecureContext;
+
+function decodeKey(value: string): Uint8Array {
+  const pad = value.length % 4 === 0 ? '' : '='.repeat(4 - (value.length % 4));
+  const bin = atob(value.replace(/-/g, '+').replace(/_/g, '/') + pad);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+/** One control on a price card or a stock card. Sets an email or browser alert. Does not ask a question. */
+export function WatchPrice({ card, query }: { card: AnswerCard; query: string }) {
+  const target = watchTarget(card);
+  const auth = useAuth();
+  const [open, setOpen] = useState(false);
+  const [channel, setChannel] = useState<Channel>(canPush() ? 'push' : 'email');
+  const [email, setEmail] = useState('');
+  const [watching, setWatching] = useState(false);
+  const [publicKey, setPublicKey] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const pushOk = canPush();
+
+  useEffect(() => {
+    if (!auth.signedIn || !auth.user?.email) return;
+    const next = auth.user.email;
+    setEmail((current) => current || next);
+  }, [auth.signedIn, auth.user?.email]);
+
+  useEffect(() => {
+    if (!target) return;
+    const ac = new AbortController();
+    void fetch(`/api/watch?key=${encodeURIComponent(target.key)}`, { credentials: 'same-origin', signal: ac.signal })
+      .then((res) => res.ok ? res.json() : null)
+      .then((data: { watching?: boolean; channel?: Channel; publicKey?: string } | null) => {
+        if (!data) return;
+        if (data.publicKey) setPublicKey(data.publicKey);
+        if (data.watching) {
+          setWatching(true);
+          if (data.channel === 'email' || data.channel === 'push') setChannel(data.channel);
+        }
+      })
+      .catch(() => undefined);
+    return () => ac.abort();
+  }, [target?.key]);
+
+  if (!target) return null;
+  const price = formatWatchPrice(target.price, target.currency);
+  const shown = target;
+
+  const save = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      let push: { endpoint?: string; keys?: { p256dh?: string; auth?: string } } | undefined;
+      let next = channel;
+      if (!pushOk) next = 'email';
+      if (next === 'push') {
+        const perm = await Notification.requestPermission();
+        if (perm !== 'granted') {
+          setError('Notifications are blocked.');
+          return;
+        }
+        const key = publicKey || await fetch('/api/watch', { credentials: 'same-origin' }).then((res) => res.json()).then((data: { publicKey?: string }) => data.publicKey ?? '');
+        if (!key) {
+          setError("Couldn't watch.");
+          return;
+        }
+        setPublicKey(key);
+        await navigator.serviceWorker.register('/sw.js');
+        const ready = await navigator.serviceWorker.ready;
+        const sub = await ready.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: decodeKey(key) as BufferSource });
+        push = sub.toJSON();
+      }
+      const res = await fetch('/api/watch', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          label: shown.label,
+          price: shown.price,
+          currency: shown.currency,
+          quote: shown.quote,
+          query,
+          channel: next,
+          email: next === 'email' ? email.trim() : undefined,
+          push,
+        }),
+      });
+      if (!res.ok) {
+        setError("Couldn't watch.");
+        return;
+      }
+      setWatching(true);
+      setChannel(next);
+      setOpen(false);
+    } catch {
+      setError("Couldn't watch.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const stop = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const res = await fetch('/api/watch', {
+        method: 'DELETE',
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ label: shown.label, price: shown.price, currency: shown.currency, quote: shown.quote }),
+      });
+      if (!res.ok) {
+        setError("Couldn't watch.");
+        return;
+      }
+      setWatching(false);
+      setOpen(false);
+    } catch {
+      setError("Couldn't watch.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        data-testid="watch-price"
+        aria-pressed={watching}
+        aria-label={watching ? `Watching ${shown.label}` : `Watch ${shown.label}, ${price}`}
+        onClick={() => { setError(''); setOpen(true); }}
+        className="inline-flex h-11 shrink-0 items-center gap-1 rounded-lg px-2 text-[13px] font-medium text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      >
+        <Bell className="size-3.5" />
+        {watching ? 'Watching' : 'Watch'}
+      </button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogTitle className="pr-6 text-balance">{shown.label}</DialogTitle>
+          <DialogDescription className="text-3xl font-semibold tabular-nums tracking-tight text-foreground">{price}</DialogDescription>
+          {pushOk && (
+            <div className="grid grid-cols-2 gap-2" role="group" aria-label="How to notify">
+              {(['email', 'push'] as const).map((item) => (
+                <button
+                  key={item}
+                  type="button"
+                  aria-pressed={channel === item}
+                  onClick={() => setChannel(item)}
+                  className={`h-11 rounded-lg border text-sm font-medium ${channel === item ? 'border-foreground bg-foreground text-background' : 'text-muted-foreground'}`}
+                >
+                  {item === 'email' ? 'Email' : 'Browser'}
+                </button>
+              ))}
+            </div>
+          )}
+          {channel === 'email' || !pushOk ? (
+            <form
+              className="flex flex-col gap-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void save();
+              }}
+            >
+              <Input
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                required
+                placeholder="Email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                className="h-11"
+                aria-label="Email"
+              />
+              <button type="submit" disabled={busy} className="h-11 rounded-lg bg-foreground text-sm font-medium text-background disabled:opacity-50">
+                {watching ? 'Update' : 'Watch'}
+              </button>
+            </form>
+          ) : (
+            <button type="button" disabled={busy} onClick={() => void save()} className="h-11 rounded-lg bg-foreground text-sm font-medium text-background disabled:opacity-50">
+              {watching ? 'Update' : 'Watch'}
+            </button>
+          )}
+          {watching && (
+            <button type="button" disabled={busy} onClick={() => void stop()} className="h-11 text-sm text-muted-foreground hover:text-foreground">
+              Stop
+            </button>
+          )}
+          {error && <p className="text-xs text-muted-foreground" role="alert">{error}</p>}
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
