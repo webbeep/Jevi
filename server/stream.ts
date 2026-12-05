@@ -52,6 +52,7 @@ import { BRIEF_ROWS, briefSources, remapBrief, type SourceBrief } from './brief'
 import { agreeOfficialRate, claimSources, groundMembers, oneNamedCharge, presentNamedCharges, salesTax, shoppingAsk } from './claims';
 import { answerTitle, fillPaperCard, keepAnswerBody, restoreKeptPapers, wantsNamedQuote } from './cardAgree';
 import { dropDisputedBio, type BioSource } from './bioFacts';
+import { PIPELINE } from '../shared/answerKey';
 import { withoutGluedPerson } from './peopleSplit';
 import { abstainComputed, alignFactProse, askedFigureLines, cardFacts, factAnswer, figureHop, figureItem, hasMemberWork, hopQueries, leadMemberRows, placeFactLead, unsupportedYear, withPageText, withRoleDates } from './hops';
 import { gapQuery, onTopicCount, rescueQuery, sourcesMiss } from './rescue';
@@ -2849,7 +2850,7 @@ export async function runStream(raw: StreamRequest, env: Env, rawSend: Send, opt
   ledger.stages = { at: started, ms: {} };
   const send: Send = (event, data) => {
     if (TIMED_EVENTS.has(event)) mark(ledger, event);
-    if (event === 'done' && data && typeof data === 'object') data = { ...data, t: ledger.stages?.ms };
+    if (event === 'done' && data && typeof data === 'object') data = { ...data, t: ledger.stages?.ms, v: PIPELINE };
     const out = publicEvent(event, data);
     if (out.via) ledger.via = out.via;
     rawSend(event, out.data);

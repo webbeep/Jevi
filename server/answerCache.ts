@@ -122,8 +122,16 @@ export async function serveStream(o: {
       if (o.request.headers.get('x-zo-retry') === '1') return;
       // Forced QA faults never write a cache.
       if (testForce(o.request, o.env)) return;
-      const last = frames.at(-1);
-      if (!sawDone || sawError || !sawNode || extractive || !last?.startsWith('event: done\n')) return;
+      let doneAt = -1;
+      for (let i = frames.length - 1; i >= 0; i -= 1) {
+        if (frames[i]?.startsWith('event: done\n')) {
+          doneAt = i;
+          break;
+        }
+      }
+      if (!sawDone || sawError || !sawNode || extractive || doneAt < 0) return;
+      // A correction can follow done. Store the answer through done, or the entry is never saved.
+      frames.splice(doneAt + 1);
       const jobs: Promise<unknown>[] = [
         savePublicAnswer(o.env, query, frames).catch(() => undefined),
       ];

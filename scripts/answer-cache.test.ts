@@ -85,12 +85,12 @@ test('normalizeAnswerQuery collapses case, space, quotes and trailing punctuatio
 
 test('answerCacheUrl includes freshness and a context hash only when context is set', () => {
   const plain = answerCacheUrl({ query: '  Kindle  vs Kobo? ', freshness: 'week' });
-  assert.equal(plain, 'https://answer-cache.zo.internal/v1-e130?q=kindle%20vs%20kobo&f=week');
+  assert.equal(plain, 'https://answer-cache.zo.internal/v1-e133?q=kindle%20vs%20kobo&f=week');
   assert.equal(plain.includes('&c='), false);
   const empty = answerCacheUrl({ query: 'Kindle vs Kobo', freshness: 'any', context: '' });
   assert.equal(empty.includes('&c='), false);
   const withContext = answerCacheUrl({ query: 'Kindle vs Kobo', freshness: 'day', context: 'topic' });
-  assert.equal(withContext, `https://answer-cache.zo.internal/v1-e130?q=kindle%20vs%20kobo&f=day&c=${fnv1a('topic')}`);
+  assert.equal(withContext, `https://answer-cache.zo.internal/v1-e133?q=kindle%20vs%20kobo&f=day&c=${fnv1a('topic')}`);
   assert.equal(fnv1a('topic'), fnv1a('topic'));
   assert.notEqual(fnv1a('topic'), fnv1a('other'));
   assert.match(fnv1a('topic'), /^[0-9a-f]{8}$/);
@@ -141,6 +141,29 @@ test('cache bypass requires both the no-cache header and a valid test token', ()
   assert.equal(cacheBypass(headers({ 'x-zo-no-cache': '1', 'x-zo-test-token': 'nope' }), { ZO_TEST_TOKEN: 'secret' }), false);
   assert.equal(cacheBypass(headers({ 'x-zo-test-token': 'secret' }), { ZO_TEST_TOKEN: 'secret' }), false);
   assert.equal(cacheBypass(headers({ 'x-zo-no-cache': '1', 'x-zo-test-token': 'secret' }), { ZO_TEST_TOKEN: 'secret' }), true);
+});
+
+test('a frame after done is not what gets stored', async () => {
+  const mem = memoryCache();
+  const run = async (send: Send) => {
+    send('node', { index: 0, node: { type: 'text', text: 'hi' } });
+    send('done', { engine: 'composed', removed: 0, pagesRead: 1, ms: 4 });
+    send('node', { index: 1, node: { type: 'text', text: 'late' } });
+  };
+  const first = await serveStream({
+    request: new Request('https://zo.page/api/stream', { method: 'POST' }),
+    env: {},
+    req: search('Notion pricing'),
+    run,
+    waitUntil: mem.waitUntil,
+    cache: mem.cache,
+  });
+  const body = await finish(first, mem.pending);
+  assert.equal(mem.entries.size, 1);
+  const stored = [...mem.entries.values()][0] ?? '';
+  assert.match(stored, /event: done/);
+  assert.equal(stored.includes('late'), false);
+  assert.equal(body.includes('late'), true);
 });
 
 test('serveStream stores a miss and replays a normalized hit without calling run', async () => {
