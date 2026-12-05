@@ -87,7 +87,30 @@ export function WatchPrice({ card, query, vendor, onNote }: { card: AnswerCard; 
         }
         if (page && target) {
           const saved = savedWatch(page, target.label);
-          if (saved) setNote(watchNote(saved, data.latest));
+          if (saved) {
+            setNote(watchNote(saved, data.latest));
+            const fresh = data.latest?.at && Date.now() - Date.parse(data.latest.at) < 20 * 60 * 60 * 1000;
+            if (saved.on < today() && !fresh) {
+              void fetch('/api/watch', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({
+                  channel: 'local',
+                  refresh: true,
+                  vendor: page,
+                  label: target.label,
+                  price: target.price,
+                  currency: target.currency,
+                }),
+              })
+                .then((res) => res.ok ? res.json() : null)
+                .then((next: { latest?: { price: number; at: string } | null } | null) => {
+                  if (next?.latest) setNote(watchNote(saved, next.latest));
+                })
+                .catch(() => undefined);
+            }
+          }
         }
       })
       .catch(() => undefined);

@@ -12,7 +12,7 @@ import { d1, sessionSecret } from './auth/env';
 import { fetchSeries } from './liveQuote';
 import type { Env } from './util';
 import { json } from './util';
-import { readingFor, rememberReading } from './watchRead';
+import { readingFor, rememberReading, rereadIfDue } from './watchRead';
 import { generateVapid, importVapid, sendWebPush, type PushResult, type PushSubscription, type Vapid } from './webPush';
 
 const MAX_WATCHES = 30;
@@ -154,6 +154,10 @@ export async function createWatch(request: Request, env: Env): Promise<Response>
   if (!target || !channel) return json({ error: "Couldn't watch." }, 400);
   const vendor = local ? vendorPage(body.vendor) : undefined;
   if (local && !vendor) return json({ error: "Couldn't watch." }, 400);
+  if (local && vendor && body.refresh === true) {
+    const latest = await rereadIfDue(env, vendor, target.label).catch(() => null);
+    return json({ watching: true, channel: 'local', latest });
+  }
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
   const push = readPush(body.push);
   if (!local && channel === 'email' && !mailer(env)) return json({ error: "Couldn't watch." }, 400);

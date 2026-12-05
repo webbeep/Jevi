@@ -66,6 +66,24 @@ async function readVendor(url: string, plan: string): Promise<number | undefined
   }
 }
 
+const DAY_MS = 20 * 60 * 60 * 1000;
+
+/** Reread one vendor page when the last reading is missing or a day old. */
+export async function rereadIfDue(env: Env, url: string, plan: string): Promise<{ price: number; at: string } | null> {
+  const db = d1(env);
+  if (!db || !(await ready(env))) return null;
+  const current = await readingFor(env, url, plan);
+  if (current && Date.now() - Date.parse(current.at) < DAY_MS) return current;
+  const price = await readVendor(url, plan);
+  if (price == null) return current;
+  const at = new Date().toISOString();
+  await db.prepare(
+    `INSERT INTO price_readings (vendor_url, plan, latest_price, latest_at) VALUES (?1, ?2, ?3, ?4)
+     ON CONFLICT(vendor_url, plan) DO UPDATE SET latest_price = excluded.latest_price, latest_at = excluded.latest_at`,
+  ).bind(url, plan, price, at).run();
+  return { price, at };
+}
+
 /** Reread up to twenty vendor pages. Called by the daily schedule, not by a search. */
 export async function rereadWatches(env: Env): Promise<number> {
   const db = d1(env);
