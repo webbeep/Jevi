@@ -13,7 +13,7 @@ import { PictureResolver, type RowImagePlan } from './pictures';
 import { Polisher } from './polish';
 import { keyLines, type PageText } from './pages';
 import { comparisonNodes, comparisonTitle } from './compareAnswer';
-import { compareSides, patternById, patternSkeleton } from './patterns';
+import { compareSides, patternById, patternSkeleton, softwarePriceAsk } from './patterns';
 import { asksLocalConditions } from './readings';
 import { sanitizeCard, sanitizeNodes, type PriceSource } from './sanitize';
 import { clip, type Env } from './util';
@@ -280,6 +280,9 @@ const SYSTEM_REGION = `${DESIGNER}
 /** Today's date always; for "today"/"latest" asks, what current means and that every number stays on the subject. */
 /** A product's price is what its maker charges now. A resale listing is not. */
 function productPriceRule(asked: string): string {
+  if (softwarePriceAsk(asked)) {
+    return '- Each software price comes from that product\'s own pricing page, not a comparison site. Name the plan. On a comparison, use the same kind of paid plan on both sides (a team plan with a team plan, not a free plan beside a paid one). A price with no page from that vendor is Unverified and is not why one costs less. The amount is the published per-user or flat figure, never a team total.';
+  }
   if (!brandPriceProbe(asked) && !/\bhow much (?:does|do|is|are) (?:a|an|the)\b/i.test(asked)) return '';
   return "- A product's price is its maker's current list price (MSRP): from the maker's own page, or a dated report of a price change (say when it changed and from what). A resale, used, refurbished or auction listing, a bid, or a trade-in offer is never the price; at most one line labeled resale.";
 }
