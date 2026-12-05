@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { askedModel, feeAside, feeProbe, retailPriceRow } from '../server/brandPrice.ts';
+import { askedModel, retailPriceRow } from '../server/brandPrice.ts';
 
 test('a new phone price is that model, not a renewed listing or the next one', () => {
   assert.equal(askedModel('What is the Google Pixel 9 128GB unlocked starting price in the US?'), 'pixel 9');
@@ -12,15 +12,4 @@ test('a new phone price is that model, not a renewed listing or the next one', (
   assert.equal(retailPriceRow('iPhone 16 128GB price', { title: 'iPhone 16 Pro', url: 'https://www.apple.com/iphone-16-pro/' }), false);
   assert.equal(retailPriceRow('Galaxy S25 128GB price', { title: 'Galaxy S25', url: 'https://www.samsung.com/us/smartphones/galaxy-s25/buy/' }), true);
   assert.equal(retailPriceRow('Slack Pro price', { title: 'Slack pricing', url: 'https://slack.com/pricing' }), true);
-});
-
-test('an annual fee is read from the bank, not a hearing or an encyclopedia', () => {
-  assert.match(feeProbe('What is the Chase Sapphire Preferred annual fee in US dollars?') ?? '', /site:chase\.com/);
-  assert.match(feeProbe('What is the Capital One Venture X annual fee in US dollars?') ?? '', /site:capitalone\.com/);
-  assert.equal(feeProbe('What is the Slack Pro price per user per month?'), undefined);
-  assert.equal(feeAside('en.wikipedia.org'), true);
-  assert.equal(feeAside('files.consumerfinance.gov'), true);
-  assert.equal(feeAside('www.reuters.com'), true);
-  assert.equal(feeAside('creditcards.chase.com'), false);
-  assert.equal(feeAside('www.americanexpress.com'), false);
 });

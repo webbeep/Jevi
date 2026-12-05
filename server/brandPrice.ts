@@ -3,34 +3,6 @@
  * resale listing. A price ask that names a brand with its own store also searches that site.
  */
 
-const ISSUERS: [RegExp, string][] = [
-  [/\bchase\b/i, 'chase.com'],
-  [/\b(?:american express|amex)\b/i, 'americanexpress.com'],
-  [/\bcapital one\b/i, 'capitalone.com'],
-  [/\bciti\b/i, 'citi.com'],
-];
-
-const NOT_ISSUER = ['wikipedia.org', 'govinfo.gov', 'consumerfinance.gov', 'reuters.com', 'sec.gov'];
-
-/** An annual-fee question names the bank, so the search reads that bank. */
-export function feeProbe(query: string): string | undefined {
-  if (!/\bannual fee\b/i.test(query)) return undefined;
-  const hit = ISSUERS.find(([re]) => re.test(query));
-  if (!hit) return undefined;
-  return `${query} site:${hit[1]}`;
-}
-
-export function issuerHost(query: string): string | undefined {
-  if (!/\bannual fee\b/i.test(query)) return undefined;
-  return ISSUERS.find(([re]) => re.test(query))?.[1];
-}
-
-/** A hearing, an encyclopedia, or a news story is not the fee. */
-export function feeAside(domain: string): boolean {
-  const host = domain.replace(/^www\./, '').toLowerCase();
-  return NOT_ISSUER.some((name) => host === name || host.endsWith(`.${name}`));
-}
-
 const BRANDS: [RegExp, string][] = [
   [/\bnintendo\b/i, 'nintendo.com'],
   [/\b(?:apple|iphone|ipad|macbook|airpods|apple watch|vision pro)\b/i, 'apple.com'],

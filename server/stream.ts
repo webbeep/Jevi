@@ -100,7 +100,7 @@ import { isQuoteRow, liveQuote, quoteRow, tickerNode } from './liveQuote';
 import { noteSeenCard } from './priceWatch';
 import { nwsForecastRow } from './weatherService';
 import { isGameScoreRow, isLiveScoreRow, liveScoreRow, staleGameRow } from './liveScore';
-import { brandPriceProbe, feeAside, feeProbe, issuerHost, makerPlaybackQuery, makerSpecsUrl, probeHost, retailPriceRow } from './brandPrice';
+import { brandPriceProbe, makerPlaybackQuery, makerSpecsUrl, probeHost, retailPriceRow } from './brandPrice';
 import { cleanSideName } from '../shared/objects';
 import { cardCitesName, citedNames, nameSeekingQuery, namedListNode, wantsNamedList } from './namedList';
 import { addedComparison, challengedWith, fallbackQuery, followSearchPlan, judgeSources, judgeTurn, sideNamed } from './turnJudge';
@@ -381,24 +381,6 @@ async function foldBrandPrice(query: string, results: SearchResponse, early: (Ea
   if (!add.length && held.length === 0) return results;
   console.log(JSON.stringify({ zo: 'brand-price', host: early.host, added: add.length, held: held.length }));
   return { ...results, results: [...add, ...lead, ...held] };
-}
-
-/** The bank's own page leads an annual fee. A hearing or an encyclopedia does not, once that page is in hand. */
-async function foldIssuerFee(results: SearchResponse, early: (EarlyOfficial & { host: string }) | undefined): Promise<SearchResponse> {
-  if (!early) return results;
-  const found = early.ready() ?? await Promise.race([early.promise, new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), 700))]);
-  const onIssuer = (domain: string) => {
-    const host = domain.replace(/^www\./, '');
-    return host === early.host || host.endsWith(`.${early.host}`);
-  };
-  const own = (found?.response.results ?? []).filter((row) => onIssuer(row.domain));
-  const add = own.slice(0, 3).filter((row) => !results.results.some((have) => normalizeUrl(have.url) === normalizeUrl(row.url)));
-  const rest = results.results.filter((row) => !add.some((item) => normalizeUrl(item.url) === normalizeUrl(row.url)));
-  const haveIssuer = add.length > 0 || rest.some((row) => onIssuer(row.domain));
-  const kept = haveIssuer ? rest.filter((row) => !feeAside(row.domain)) : rest;
-  if (!add.length && kept.length === rest.length) return results;
-  console.log(JSON.stringify({ zo: 'issuer-fee', host: early.host, added: add.length, dropped: rest.length - kept.length }));
-  return { ...results, results: [...add, ...kept] };
 }
 
 /** Merges the authority search, waiting up to `ms` for it: the page that answers ("USPSTF: do not start aspirin") is often a beat behind. */
@@ -1416,9 +1398,6 @@ async function searchAndDesign(send: Send, env: Env, query: string, freshness: F
   // A product price ask also reads the maker's own store page ("Nintendo Switch 2 price site:nintendo.com").
   const brandProbe = paper ? undefined : brandPriceProbe(query);
   const brandEarly = brandProbe ? Object.assign(startProbe(brandProbe, env, scope)!, { host: probeHost(brandProbe) }) : undefined;
-  const feeQuery = paper ? undefined : feeProbe(query);
-  const feeHost = issuerHost(query);
-  const feeEarly = feeQuery && feeHost ? Object.assign(startProbe(feeQuery, env, scope)!, { host: feeHost }) : undefined;
   // A person named with what they do ("Jessica Hamrick DeepMind", a tapped Which-one? choice) is often too
   // little-known for the engines to surface their own website, so guess it from the name while the search runs.
   const siteLookup = !steer && isPersonAsk(query) && contextTerms(query).length ? lookupOwnSite(query) : undefined;
@@ -1545,7 +1524,6 @@ async function searchAndDesign(send: Send, env: Env, query: string, freshness: F
   results = { ...results, results: dropClinicPages(query, dropStrayDois(query, results.results)) };
   results = foldReadyOfficial(query, results, officialEarly);
   results = await foldBrandPrice(query, results, brandEarly);
-  results = await foldIssuerFee(results, feeEarly);
   const clips = await ifReady(videos, [] as Awaited<typeof videos>);
   const onModel = clips.filter((clip) => !variantConflict(query, clip));
   if (onModel.length) results = { ...results, results: wantsVideo(query) ? withVideos(onModel, results.results) : withProductClips(onModel, results.results) };
