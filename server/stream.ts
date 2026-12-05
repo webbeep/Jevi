@@ -62,6 +62,7 @@ import { permitted } from './images';
 import { hasLlm } from './llm';
 import { BROWSER_UA, collectPages, directPageText, ogImageOf, pageText } from './pages';
 import { softwarePriceAsk } from './vendorCatalog';
+import { citeAskedNode } from './askedTerm';
 import { attachIssuerSources, citeFeeNode } from './issuerFee';
 import { attachVendorSources, citeVendorNode, vendorPlanPatches } from './vendorPrice';
 import { applyFetched, fetchCitePages, fillFromSearch, pagesFromContent, renumberPages, shiftBrief, snippetSupports, thinPlan, type FetchedPage } from './thinSource';
@@ -726,7 +727,8 @@ async function design(send: Send, env: Env, req: DesignArgs, started: number, sc
     const quoted = dated ? withVerbatimQuotes(dated, quotes()) : undefined;
     const tidy = withoutShells(quoted ?? { type: 'stack', children: [] }, `${designReq.query} ${designReq.followup?.question ?? ''}`);
     const drafted = (tidy && withoutRepeatedFacts(tidy, factsElsewhere(shown, index))) ?? { type: 'stack', children: [] };
-    const node = citeFeeNode(designReq.query, designReq.search.results, citeVendorNode(designReq.query, designReq.search.results, drafted));
+    const priced = citeVendorNode(designReq.query, designReq.search.results, drafted);
+    const node = citeAskedNode(designReq.query, designReq.search.results, citeFeeNode(designReq.query, designReq.search.results, priced));
     // Which check emptied a component that arrived with content: the one place to look when a region goes blank.
     if (isBlankLayout(node) && !isBlankLayout(raw)) {
       const stage = !quoted0 ? (fx ? 'fx' : 'quote') : !agreed ? 'forecast' : !quoted ? 'quotes' : !tidy ? 'shells' : 'repeated';

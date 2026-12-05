@@ -1,0 +1,232 @@
+import type { CardNode } from '../shared/card';
+import type { SearchResult } from '../shared/types';
+import { BROWSER_UA } from './pages';
+
+/**
+ * The lead price is the term the question asked for: monthly or annual, the named plan, the ad tier.
+ * A second rate for that same plan, and a second plan wearing the same dollar, are not shown.
+ */
+
+const PLANS = ['Business Standard', 'Business Plus', 'Business Starter', 'Professional', 'Enterprise', 'Individual', 'Unlimited', 'Standard', 'Premium', 'Starter', 'Team', 'Plus', 'Pro', 'Free'];
+
+export interface AskedTerm {
+  period?: 'month' | 'year';
+  plan?: string;
+  ads?: 'with' | 'without';
+}
+
+export interface Rate {
+  plan?: string;
+  period?: 'month' | 'year';
+  ads?: 'with' | 'without';
+  amount: number;
+}
+
+export function askedTerm(query: string): AskedTerm {
+  const period = /\b(?:per year|annually|yearly|billed annually)\b/i.test(query)
+    ? 'year'
+    : /\b(?:per month|a month|monthly|billed monthly|each month)\b/i.test(query)
+      ? 'month'
+      : undefined;
+  const ads = /\bwith ads\b/i.test(query) ? 'with' : /\b(?:no ads|ad-free|without ads)\b/i.test(query) ? 'without' : undefined;
+  const plan = PLANS.find((name) => new RegExp(`\\b${name}\\b`, 'i').test(query));
+  return { period, plan, ads };
+}
+
+/** A software or subscription price, not a card's annual fee. */
+export function askedPrice(query: string): boolean {
+  if (/\bannual fee\b/i.test(query)) return false;
+  const term = askedTerm(query);
+  if (term.ads) return true;
+  if (!/\b(?:price|prices|pricing|cost|costs|per month|per year)\b/i.test(query)) return false;
+  return !!(term.plan || term.period);
+}
+
+export function moneyText(amount: number): string {
+  const rounded = Math.round(amount * 100) / 100;
+  return Number.isInteger(rounded) ? `$${rounded}` : `$${rounded.toFixed(2)}`;
+}
+
+/** Annual cents spread over twelve months, the way a pricing page shows a yearly plan. */
+export function perMonth(cents: number): number {
+  return Math.round(cents / 12) / 100;
+}
+
+function notionLines(raw: string): string {
+  const lines: string[] = [];
+  const re = /"(plus|business|enterprise)"\s*:\s*\{\s*"USD"\s*:\s*\{\s*"month"\s*:\s*\{[\s\S]{0,280}?"unit_amount"\s*:\s*(\d+)[\s\S]{0,280}?"year"\s*:\s*\{[\s\S]{0,280}?"unit_amount"\s*:\s*(\d+)/gi;
+  for (const match of raw.matchAll(re)) {
+    const plan = match[1]![0]!.toUpperCase() + match[1]!.slice(1);
+    const month = Number(match[2]) / 100;
+    const year = perMonth(Number(match[3]));
+    lines.push(`${plan} billed monthly ${moneyText(month)} per seat / month`);
+    lines.push(`${plan} billed annually ${moneyText(year)} per seat / month`);
+  }
+  return lines.join('\n');
+}
+
+function figmaLines(raw: string): string {
+  if (!/annual selected/i.test(raw)) return '';
+  const plain = raw.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  const amount = plain.match(/Professional[\s\S]{0,240}?\$(\d+(?:\.\d{2})?)\s*\/\s*mo/i)?.[1];
+  return amount ? `Professional billed annually $${amount} per full seat / month` : '';
+}
+
+function disneyLines(raw: string): string {
+  const plain = raw.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  // The bundle prices sit in the same paragraph. The standalone plan says "for the price of" right after the tier.
+  const withAds = plain.match(/Disney\+\s*\(With Ads\)\s+for the price of \$(\d+(?:\.\d{2})?)/i)?.[1];
+  const noAds = plain.match(/Disney\+\s*\(No Ads\*?\)\s+for the price of \$(\d+(?:\.\d{2})?)/i)?.[1];
+  const lines = [];
+  if (withAds) lines.push(`Disney+ (With Ads) billed monthly $${withAds}`);
+  if (noAds) lines.push(`Disney+ (No Ads) billed monthly $${noAds}`);
+  return lines.join('\n');
+}
+
+async function zoomLines(): Promise<string> {
+  const res = await fetch('https://zoom.us/pricing/planPrice.json', {
+    headers: { 'User-Agent': BROWSER_UA, Accept: 'application/json' },
+    signal: AbortSignal.timeout(4000),
+  });
+  if (!res.ok) return '';
+  const data = (await res.json()) as { result?: { USD?: Record<string, number> } };
+  const usd = data.result?.USD;
+  const month = usd?.zo_pro_monthly;
+  const year = usd?.zo_pro_yearly;
+  const lines = [];
+  if (typeof month === 'number') lines.push(`Pro billed monthly ${moneyText(month / 100)} per user / month`);
+  if (typeof year === 'number') lines.push(`Pro billed annually ${moneyText(perMonth(year))} per user / month`);
+  return lines.join('\n');
+}
+
+/** Lines a pricing page states for the plan and the billing period, ahead of the rest of the excerpt. */
+export async function statedRateLines(vendorId: string, raw: string): Promise<string> {
+  if (vendorId === 'zoom') {
+    try {
+      return await zoomLines();
+    } catch {
+      return '';
+    }
+  }
+  if (vendorId === 'notion') return notionLines(raw);
+  if (vendorId === 'figma') return figmaLines(raw);
+  if (vendorId === 'disney') return disneyLines(raw);
+  return '';
+}
+
+export function ratesIn(text: string): Rate[] {
+  const out: Rate[] = [];
+  for (const match of text.matchAll(/^(.+?) billed (monthly|annually) \$(\d+(?:\.\d{2})?)/gm)) {
+    const label = match[1]!.trim();
+    const ads = /\(with ads\)/i.test(label) ? 'with' : /\(no ads\)|ad-free/i.test(label) ? 'without' : undefined;
+    const plan = PLANS.find((name) => new RegExp(`\\b${name}\\b`, 'i').test(label));
+    out.push({
+      plan,
+      ads,
+      period: match[2] === 'monthly' ? 'month' : 'year',
+      amount: Number(match[3]),
+    });
+  }
+  for (const match of text.matchAll(/\b(Team|Plus|Pro|Professional|Standard|Premium|Enterprise|Free)\b[^.\n]{0,70}\$\s?(\d+(?:\.\d{2})?)[^.\n]{0,40}per (?:user|seat|member|editor) \/ month/gi)) {
+    out.push({ plan: match[1], period: 'month', amount: Number(match[2]) });
+  }
+  return out;
+}
+
+/** The dollar for the asked plan, period, and ad tier. An annual rate is not the monthly price. */
+export function pickRate(term: AskedTerm, rates: readonly Rate[]): number | undefined {
+  const annual = new Set(rates.filter((rate) => rate.period === 'year').map((rate) => rate.amount));
+  let list = [...rates];
+  if (term.plan) {
+    const named = list.filter((rate) => rate.plan && rate.plan.toLowerCase() === term.plan!.toLowerCase());
+    if (named.length) list = named;
+  }
+  if (term.ads) {
+    const tier = list.filter((rate) => rate.ads === term.ads);
+    if (tier.length) list = tier;
+  }
+  if (term.period === 'month') {
+    const monthly = list.filter((rate) => rate.period !== 'year' && !annual.has(rate.amount));
+    return monthly[0]?.amount;
+  }
+  if (term.period === 'year') return list.find((rate) => rate.period === 'year')?.amount ?? list[0]?.amount;
+  return list[0]?.amount;
+}
+
+function dollars(text: string): number[] {
+  return [...text.matchAll(/\$\s?(\d{1,3}(?:,\d{3})?(?:\.\d{2})?)/g)]
+    .map((match) => Number(match[1]!.replace(/,/g, '')))
+    .filter((amount) => Number.isFinite(amount));
+}
+
+function sameMoney(amount: number, value: number): boolean {
+  return Math.round(amount * 100) === Math.round(value * 100);
+}
+
+function keepTile(node: Extract<CardNode, { type: 'tile' }>, term: AskedTerm, amount: number): boolean {
+  const value = dollars(`${node.value ?? ''}`)[0];
+  if (value === undefined || value === 0) return true;
+  if (!sameMoney(value, amount)) return false;
+  const named = PLANS.find((name) => new RegExp(`\\b${name}\\b`, 'i').test(node.label));
+  if (term.plan && named && named.toLowerCase() !== term.plan.toLowerCase()) return false;
+  if (term.period === 'month' && /\bannual/i.test(node.label)) return false;
+  if (term.period === 'year' && /\bmonth/i.test(node.label) && !/\bannual/i.test(node.label)) return false;
+  if (term.plan && !named && !new RegExp(`\\b${term.plan}\\b`, 'i').test(`${node.label} ${node.sub ?? ''}`)) {
+    if (term.period === 'month' && /\bmonth/i.test(node.label)) return true;
+    if (term.period === 'year' && /\b(?:annual|year)/i.test(node.label)) return true;
+    return false;
+  }
+  return true;
+}
+
+function scrub(text: string, amount: number, lead: boolean): string {
+  const sentences = text.split(/(?<=[.!?])\s+/).filter((sentence) => dollars(sentence).every((value) => sameMoney(value, amount)));
+  let next = sentences.join(' ').trim();
+  if (!next) next = `${moneyText(amount)}.`;
+  if (lead && !next.startsWith(moneyText(amount))) next = `${moneyText(amount)}. ${next}`;
+  return next;
+}
+
+function walk(node: CardNode, term: AskedTerm, amount: number, lead: { text: boolean }): CardNode {
+  if (node.type === 'hero') {
+    const spoken = dollars(node.value)[0];
+    if (spoken !== undefined && sameMoney(spoken, amount)) return node;
+    return { ...node, value: moneyText(amount) };
+  }
+  if (node.type === 'text') {
+    const first = !lead.text;
+    lead.text = true;
+    return { ...node, text: scrub(node.text, amount, first) };
+  }
+  if (node.type === 'pricing' && term.plan) {
+    const plans = node.plans.filter((plan) => plan.name.toLowerCase() === term.plan!.toLowerCase());
+    const chosen = (plans.length ? plans : node.plans.filter((plan) => plan.name.toLowerCase().includes(term.plan!.toLowerCase()))).map((plan) => ({
+      ...plan,
+      prices: plan.prices.map((price) => ({ ...price, amount })),
+    }));
+    return chosen.length ? { ...node, plans: chosen } : node;
+  }
+  if (node.type === 'stack' || node.type === 'grid' || node.type === 'section' || node.type === 'scroller') {
+    const mapped = node.children.map((child) => walk(child, term, amount, lead));
+    const tiles = mapped.filter((child) => child.type === 'tile');
+    if (tiles.length < 2) return { ...node, children: mapped };
+    const prices = tiles.filter((tile) => keepTile(tile, term, amount)).slice(0, 1);
+    const rest = mapped.filter((child) => child.type !== 'tile');
+    const children = [...rest, ...prices];
+    return { ...node, children: children.length ? children : mapped };
+  }
+  if (node.type === 'tabs') {
+    return { ...node, tabs: node.tabs.map((tab) => ({ ...tab, children: tab.children.map((child) => walk(child, term, amount, lead)) })) };
+  }
+  return node;
+}
+
+/** The hero matches the asked term, and a repeated rate for another plan is dropped. */
+export function citeAskedNode(query: string, results: readonly SearchResult[], node: CardNode): CardNode {
+  if (!askedPrice(query)) return node;
+  const term = askedTerm(query);
+  const rates = results.flatMap((row) => ratesIn(`${row.snippet ?? ''}\n${row.content ?? ''}`));
+  const amount = pickRate(term, rates);
+  if (amount === undefined) return node;
+  return walk(node, term, amount, { text: false });
+}

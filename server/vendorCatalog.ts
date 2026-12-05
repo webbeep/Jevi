@@ -40,6 +40,11 @@ export const VENDOR_PAGES: readonly VendorPage[] = [
   page('workspace', ['Google Workspace'], 'https://workspace.google.com/pricing', ['workspace.google.com']),
   page('meet', ['Google Meet'], 'https://workspace.google.com/pricing', ['workspace.google.com']),
   page('zoom', ['Zoom'], 'https://zoom.us/pricing', ['zoom.us', 'zoom.com'], '/pricing'),
+  page('disney', ['Disney+', 'Disney Plus'], 'https://www.disneyplus.com/', ['disneyplus.com']),
+  page('hulu', ['Hulu'], 'https://www.hulu.com/', ['hulu.com', 'help.hulu.com']),
+  page('netflix', ['Netflix'], 'https://help.netflix.com/en/node/24926', ['netflix.com', 'help.netflix.com']),
+  page('spotify', ['Spotify'], 'https://www.spotify.com/us/premium/', ['spotify.com']),
+  page('youtube', ['YouTube Premium', 'YouTube'], 'https://www.youtube.com/premium', ['youtube.com'], '/premium'),
   page('figma', ['Figma'], 'https://www.figma.com/pricing/', ['figma.com'], '/pricing'),
   page('microsoft365', ['Microsoft 365'], 'https://www.microsoft.com/en-us/microsoft-365/business/microsoft-365-plans-and-pricing', ['microsoft.com'], 'microsoft-365'),
   page('teams', ['Microsoft Teams'], 'https://www.microsoft.com/en-us/microsoft-teams/compare-microsoft-teams-options', ['microsoft.com'], 'microsoft-teams'),
@@ -87,7 +92,10 @@ export function vendorsNamed(text: string): VendorPage[] {
   const spans: { start: number; end: number; vendor: VendorPage }[] = [];
   for (const { name, vendor } of NAMES) {
     const flags = name.length <= 5 ? 'g' : 'gi';
-    const re = new RegExp(`\\b${escapeRegExp(name)}\\b`, flags);
+    const body = escapeRegExp(name);
+    const start = /\w/.test(name[0] ?? '') ? '\\b' : '';
+    const end = /\w/.test(name[name.length - 1] ?? '') ? '\\b' : '(?!\\w)';
+    const re = new RegExp(`${start}${body}${end}`, flags);
     for (const match of text.matchAll(re)) {
       const start = match.index ?? 0;
       const end = start + match[0].length;

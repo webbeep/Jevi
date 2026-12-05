@@ -1,6 +1,7 @@
 import type { CardNode } from '../shared/card';
 import type { SearchResponse, SearchResult } from '../shared/types';
 import type { AskScope } from './budget';
+import { statedRateLines } from './askedTerm';
 import { BROWSER_UA, pageText } from './pages';
 import {
   isVendorUrl,
@@ -135,9 +136,11 @@ async function readHtml(url: string): Promise<string> {
 }
 
 async function readVendor(vendor: VendorPage, env: Env, scope: AskScope): Promise<SearchResult | undefined> {
+  let raw = '';
   let excerpt = '';
   try {
-    excerpt = pricingExcerpt(await readHtml(vendor.url));
+    raw = await readHtml(vendor.url);
+    excerpt = pricingExcerpt(raw);
   } catch {
     excerpt = '';
   }
@@ -158,6 +161,8 @@ async function readVendor(vendor: VendorPage, env: Env, scope: AskScope): Promis
       excerpt = excerpt;
     }
   }
+  const stated = await statedRateLines(vendor.id, raw);
+  if (stated) excerpt = `${stated}\n${excerpt}`.trim();
   if (!excerpt.trim()) return undefined;
   return {
     title: `${vendor.names[0]} pricing`,
