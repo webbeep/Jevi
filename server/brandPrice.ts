@@ -42,6 +42,38 @@ export function probeHost(probe: string): string {
   return probe.match(/site:(\S+)/)?.[1] ?? '';
 }
 
+const RESALE = /\b(?:re[- ]?newed|refurbished|pre[- ]?owned|open[- ]?box|swappa|ebay|backmarket|gazelle)\b/i
+const MODEL = /\b((?:pixel|iphone|galaxy\s+s)\s*\d{1,2}(?:\s*(?:pro\s*max|pro|plus|ultra|mini|fe|a))?)\b/i
+
+/** The phone the question names, so a nearby model is not its price. */
+export function askedModel(query: string): string | undefined {
+  const match = query.match(MODEL)?.[1]?.replace(/\s+/g, ' ').toLowerCase()
+  return match
+}
+
+function hasModel(text: string, model: string): boolean {
+  const compact = text.replace(/[-_]+/g, ' ').replace(/\s+/g, ' ')
+  return compact.includes(model) || compact.includes(model.replace(/\s/g, ''))
+}
+
+/**
+ * A new-phone price is the asked model, not a renewed listing or the next model over.
+ * Questions that are not about a phone keep every row.
+ */
+export function retailPriceRow(query: string, row: { title?: string; url?: string; snippet?: string }): boolean {
+  const blob = `${row.title ?? ''} ${row.url ?? ''} ${row.snippet ?? ''}`
+  if (!RESALE.test(query) && RESALE.test(blob)) return false
+  const model = askedModel(query)
+  if (!model) return true
+  const text = blob.toLowerCase().replace(/[-_]+/g, ' ').replace(/\s+/g, ' ')
+  if (!hasModel(text, model)) return false
+  const at = text.indexOf(model)
+  const after = text.slice(at + model.length, at + model.length + 16)
+  const suffix = after.match(/^\s*(a|pro max|pro|plus|ultra|mini|fe)\b/)?.[1]
+  if (suffix && !model.endsWith(suffix)) return false
+  return true
+}
+
 /** The maker's own page for a product's video-playback rating. Undefined when the product has no known maker site. */
 export function makerPlaybackQuery(side: string): string | undefined {
   const name = side.replace(/\s+/g, ' ').trim();

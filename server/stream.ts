@@ -100,7 +100,7 @@ import { isQuoteRow, liveQuote, quoteRow, tickerNode } from './liveQuote';
 import { noteSeenCard } from './priceWatch';
 import { nwsForecastRow } from './weatherService';
 import { isGameScoreRow, isLiveScoreRow, liveScoreRow, staleGameRow } from './liveScore';
-import { brandPriceProbe, makerPlaybackQuery, makerSpecsUrl, probeHost } from './brandPrice';
+import { brandPriceProbe, makerPlaybackQuery, makerSpecsUrl, probeHost, retailPriceRow } from './brandPrice';
 import { cleanSideName } from '../shared/objects';
 import { cardCitesName, citedNames, nameSeekingQuery, namedListNode, wantsNamedList } from './namedList';
 import { addedComparison, challengedWith, fallbackQuery, followSearchPlan, judgeSources, judgeTurn, sideNamed } from './turnJudge';
@@ -370,15 +370,17 @@ async function attachOfficial(query: string, results: SearchResponse, env: Env, 
  * The maker's own pages for a product price ask lead the sources. The probe ran beside the main
  * search; it gets a short grace, since a resale listing is what the card leads with without it.
  */
-async function foldBrandPrice(results: SearchResponse, early: (EarlyOfficial & { host: string }) | undefined): Promise<SearchResponse> {
+async function foldBrandPrice(query: string, results: SearchResponse, early: (EarlyOfficial & { host: string }) | undefined): Promise<SearchResponse> {
   if (!early) return results;
   const found = early.ready() ?? await Promise.race([early.promise, new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), 700))]);
-  const own = (found?.response.results ?? []).filter((row) => row.domain.replace(/^www\./, '').endsWith(early.host.replace(/^store\./, '')));
-  if (!own.length) return results;
+  const own = (found?.response.results ?? []).filter((row) => row.domain.replace(/^www\./, '').endsWith(early.host.replace(/^store\./, '')) && retailPriceRow(query, row));
   const add = own.slice(0, 3).filter((row) => !results.results.some((have) => normalizeUrl(have.url) === normalizeUrl(row.url)));
   const rest = results.results.filter((row) => !add.some((item) => normalizeUrl(item.url) === normalizeUrl(row.url)));
-  console.log(JSON.stringify({ zo: 'brand-price', host: early.host, added: add.length }));
-  return { ...results, results: [...add, ...rest] };
+  const lead = rest.filter((row) => retailPriceRow(query, row));
+  const held = rest.filter((row) => !retailPriceRow(query, row));
+  if (!add.length && held.length === 0) return results;
+  console.log(JSON.stringify({ zo: 'brand-price', host: early.host, added: add.length, held: held.length }));
+  return { ...results, results: [...add, ...lead, ...held] };
 }
 
 /** Merges the authority search, waiting up to `ms` for it: the page that answers ("USPSTF: do not start aspirin") is often a beat behind. */
@@ -1521,7 +1523,7 @@ async function searchAndDesign(send: Send, env: Env, query: string, freshness: F
   results = { ...results, results: leadPreprints(query, results.results) };
   results = { ...results, results: dropClinicPages(query, dropStrayDois(query, results.results)) };
   results = foldReadyOfficial(query, results, officialEarly);
-  results = await foldBrandPrice(results, brandEarly);
+  results = await foldBrandPrice(query, results, brandEarly);
   const clips = await ifReady(videos, [] as Awaited<typeof videos>);
   const onModel = clips.filter((clip) => !variantConflict(query, clip));
   if (onModel.length) results = { ...results, results: wantsVideo(query) ? withVideos(onModel, results.results) : withProductClips(onModel, results.results) };
