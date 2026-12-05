@@ -1010,7 +1010,7 @@ async function design(send: Send, env: Env, req: DesignArgs, started: number, sc
             if (!url || url === page?.url) return;
             const text = await read(url);
             const hours = text ? playbackHours(text) : undefined;
-            if (text && hours) specs.push({ title: `${side} - Technical Specifications`, url, domain: host, snippet: hours, content: text });
+            if (text && hours) specs.push({ title: `${side} - Technical Specifications`, url, domain: host, snippet: hours, content: text, engines: ['web'] });
           } catch {
             // The page did not load. The cell stays as it is.
           }
