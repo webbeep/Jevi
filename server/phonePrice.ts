@@ -11,6 +11,11 @@ import { BROWSER_UA } from './pages';
  * A case, a refurbished listing, and a third-party seller are not that price.
  */
 
+/** Maker pages the phone cards already read. Prices are not stored here. */
+export function makerNewsPages(): { maker: string; model: string; url: string }[] {
+  return PHONES.map((phone) => ({ maker: phone.maker, model: phone.model, url: phone.newsUrl ?? phone.url }));
+}
+
 interface PhonePage {
   model: string;
   url: string;

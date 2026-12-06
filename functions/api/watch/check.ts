@@ -1,4 +1,5 @@
 import { watchCronAuthorized, rereadWatches } from '../../../server/watchRead';
+import { refreshPricePages } from '../../../server/pricePages';
 import type { Env } from '../../../server/util';
 import { json } from '../../../server/util';
 
@@ -8,5 +9,6 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     return new Response(null, { status: 401, headers: { 'cache-control': 'no-store' } });
   }
   const updated = await rereadWatches(env);
-  return json({ updated }, 200, { 'cache-control': 'no-store' });
+  const prices = await refreshPricePages(env).catch(() => 0);
+  return json({ updated, prices }, 200, { 'cache-control': 'no-store' });
 };
