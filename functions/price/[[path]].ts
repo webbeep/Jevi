@@ -1,6 +1,7 @@
 import { heroLine, priceJsonLd, priceMarkdown, pricePhrase, checkedLabel } from '../../shared/pricePage';
 import { plainVendorUrl, vendorClickScript, vendorHost } from '../../shared/vendorLink';
 import { isGonePrice, listPricePages, loadPricePage } from '../../server/pricePages';
+import { vendorsNamed } from '../../server/vendorCatalog';
 import type { Env } from '../../server/util';
 
 function escapeHtml(value: string): string {
@@ -12,6 +13,12 @@ function escapeHtml(value: string): string {
 }
 
 /** A quiet vendor link under the price. It is not part of the answer sentence. */
+function cancelLink(product: string): string {
+  const id = vendorsNamed(product)[0]?.id;
+  if (!id) return '';
+  return `<a href="/cancel/${escapeHtml(id)}">How to cancel</a> · `;
+}
+
 function vendorGo(slug: string, vendorUrl: string): string {
   const href = plainVendorUrl(vendorUrl);
   const host = vendorHost(vendorUrl);
@@ -64,7 +71,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env, params })
 <main>
   <p>${line}</p>
   ${vendorGo(page.slug, page.vendorUrl)}
-  <p class="foot"><a href="/data">Price data</a></p>
+  <p class="foot">${cancelLink(page.product)}<a href="/data">Price data</a></p>
 </main>
 </body>
 </html>`;

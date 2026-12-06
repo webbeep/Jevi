@@ -84,6 +84,7 @@ import { calculationAnswer, isCalculationAsk, leadTaxedTotal, rateOnAmount, spli
 import { acceptProductPhoto, appendAskedFact, comparisonRepair, comparisonTitle, dropShownDenials, keepComparedProducts, mentionsSide, missingSideNode, nameForms, placeSidePhotos, playbackHours, restoreSideTiles, stickerPrice } from './compareAnswer';
 import { cardGaps, citeForGap, gapSearchQuery, isLifeLabel, makerPageToRead, makerPlaybackCite, settleGap, type PieceGap } from './gapFill';
 import { howSources, shapeHowTo } from './howTo';
+import { isOfficialHow, officialHowCard, pickOfficialResult } from './officialSteps';
 import { keepChoices, keptChoices } from './stableChoices';
 import { factsElsewhere, quoteCorpus, withinSources, withoutRepeatedFacts, withoutShells, withVerbatimQuotes } from '../shared/shells';
 import { fxQuote, feedPcts, liveQuoteFacts, quoteRanges, withinFx, withinQuote } from '../shared/fxCard';
@@ -869,6 +870,11 @@ async function design(send: Send, env: Env, req: DesignArgs, started: number, sc
     sendRaw('node', { index: 0, node: opening });
     sendRaw('node', { index: 1, node: line });
   }
+  const officialQuestion = questionOf();
+  const officialRows = designReq.search.results.slice();
+  const officialTask = isOfficialHow(officialQuestion)
+    ? officialHowCard(officialQuestion, officialRows).catch(() => undefined)
+    : Promise.resolve(undefined);
   const summary = await designer(designReq, env, {
     thinking: () => send('thinking', {}),
     layout: (regions) => send('layout', regions),
@@ -1312,15 +1318,34 @@ async function design(send: Send, env: Env, req: DesignArgs, started: number, sc
     const choices = [...shown.values()].find((node) => node.type === 'choices');
     if (choices) keepChoices(choicesFor, choices, scope.waitUntil);
   }
-  const settleHowTo = () => {
+  let officialBody: CardNode[] | undefined;
+  const settleHowTo = async () => {
     const question = questionOf();
     const indexes = [...shown.keys()].sort((a, b) => a - b);
     const rows = [...designReq.search.results, ...addedRows];
+    const publishBody = (next: readonly CardNode[]) => {
+      indexes.forEach((index, i) => publish(index, next[i] ?? EMPTY_STACK));
+      let at = Math.max(-1, ...shown.keys());
+      for (let i = indexes.length; i < next.length; i++) publish(++at, next[i]!);
+    };
+    if (isOfficialHow(question)) {
+      if (officialBody === undefined) {
+        const picked = pickOfficialResult(question, rows);
+        const early = question === officialQuestion ? pickOfficialResult(question, officialRows) : undefined;
+        const same = !!picked && !!early && rows[picked - 1]?.url === officialRows[early - 1]?.url;
+        try {
+          officialBody = (same ? await officialTask : await officialHowCard(question, rows)) ?? [];
+        } catch {
+          officialBody = [];
+        }
+      }
+      // A step that is not on the official page is not shown.
+      publishBody(officialBody);
+      return;
+    }
     const next = shapeHowTo(question, indexes.map((index) => shown.get(index)), howSources(rows, designReq.pages));
     if (!next) return;
-    indexes.forEach((index, i) => publish(index, next[i] ?? EMPTY_STACK));
-    let at = Math.max(-1, ...shown.keys());
-    for (let i = indexes.length; i < next.length; i++) publish(++at, next[i]!);
+    publishBody(next);
   };
   const settleCitations = () => {
     const count = designReq.search.results.length + addedSources;
@@ -1345,7 +1370,7 @@ async function design(send: Send, env: Env, req: DesignArgs, started: number, sc
       if (JSON.stringify(next[i]) !== JSON.stringify(shown.get(index))) publish(index, next[i]!);
     });
   };
-  settleHowTo();
+  await settleHowTo();
   settleVendor();
   settleAsked();
   settleCitations();
@@ -1398,7 +1423,7 @@ async function design(send: Send, env: Env, req: DesignArgs, started: number, sc
       console.log(JSON.stringify({ zo: 'precision-review', failed: String(err).slice(0, 120) }));
     }
   }
-  settleHowTo();
+  await settleHowTo();
   settleVendor();
   settleAsked();
   settleCitations();
