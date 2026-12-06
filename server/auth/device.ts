@@ -37,6 +37,14 @@ export async function signDevice(id: string, secret: string): Promise<string> {
   return `${id}.${await hmacB64url(secret, id)}`;
 }
 
+/** First 8 bytes of SHA-256 over the device cookie. The cookie itself is not stored. */
+export async function deviceHash(cookieHeader: string | null): Promise<string | undefined> {
+  const raw = readCookie(cookieHeader, NAME);
+  if (!raw || raw.length < 8 || raw.length > 500) return undefined;
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw));
+  return [...new Uint8Array(digest)].slice(0, 8).map((byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
 export async function verifyDevice(value: string, secret: string): Promise<string | null> {
   const dot = value.lastIndexOf('.');
   if (dot <= 0) return null;

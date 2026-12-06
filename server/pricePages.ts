@@ -11,7 +11,7 @@ import { launchPrice, makerNewsPages } from './phonePrice';
 import { plansIn, pricingExcerpt } from './vendorPrice';
 import { VENDOR_PAGES, type VendorPage } from './vendorCatalog';
 import { d1 } from './auth/env';
-import { readCookie } from './auth/device';
+import { deviceHash } from './auth/device';
 import type { Env } from './util';
 import type { AnswerCard, CardNode } from '../shared/card';
 import { citedFigure } from '../shared/citedFigure';
@@ -371,10 +371,7 @@ export function pageFromCited(product: string, figure: string, url: string, html
 
 /** A stable id for a signed device cookie. The cookie itself is not stored. */
 export async function landingSubject(cookie: string | null): Promise<string | undefined> {
-  const raw = readCookie(cookie, 'zo_dev');
-  if (!raw || raw.length < 8 || raw.length > 500) return undefined;
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw));
-  return [...new Uint8Array(digest)].slice(0, 8).map((byte) => byte.toString(16).padStart(2, '0')).join('');
+  return deviceHash(cookie);
 }
 
 export async function notePriceLanding(env: Env, ref: string, subject: string): Promise<void> {

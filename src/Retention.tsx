@@ -4,6 +4,7 @@ interface UsageCounts {
   share: number;
   save: number;
   watch: number;
+  vendor: number;
 }
 
 interface CohortWeek {
@@ -43,7 +44,7 @@ export function RetentionView() {
       }
       const data = (await res.json()) as { weeks?: CohortWeek[]; usage?: UsageCounts };
       setWeeks(Array.isArray(data.weeks) ? data.weeks : []);
-      setUsage(data.usage ?? { share: 0, save: 0, watch: 0 });
+      setUsage(data.usage ?? { share: 0, save: 0, watch: 0, vendor: 0 });
     };
     void load().catch(() => setClosed(true));
   }, []);
@@ -54,7 +55,7 @@ export function RetentionView() {
       <p className="mt-2 text-[14px] text-muted-foreground">First finished answer, by week. How many of those devices came back.</p>
       {usage ? (
         <p className="mt-4 text-[14px]" data-testid="usage-counts">
-          Share {usage.share} · Save {usage.save} · Watch price {usage.watch}
+          Share {usage.share} · Save {usage.save} · Watch price {usage.watch} · Vendor clicks {usage.vendor ?? 0}
         </p>
       ) : null}
       {closed ? <p className="mt-8 text-[14px]">Sign in to view this.</p> : null}

@@ -2,7 +2,7 @@ import { listPublicAnswers } from '../server/publicAnswer';
 import { listPricePages } from '../server/pricePages';
 import type { Env } from '../server/util';
 
-const PAGES = ['/', '/about', '/vs', '/price', '/llms.txt', '/free-ai-search/', '/google-ai-mode-alternative/', '/privacy', '/terms'];
+const PAGES = ['/', '/about', '/vs', '/price', '/data', '/data/prices.json', '/llms.txt', '/free-ai-search/', '/google-ai-mode-alternative/', '/privacy', '/terms'];
 
 export const onRequestGet: PagesFunction<Env> = async ({ env, request }) => {
   const origin = new URL(request.url).origin;

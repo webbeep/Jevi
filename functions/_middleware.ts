@@ -2,7 +2,9 @@
  * One canonical host, no indexed search pages, and counts for crawlers and price-page landings.
  * Counts store a bot name or a referrer class, never an address, a user-agent, or a question.
  */
+import { isCrawler } from '../shared/crawler';
 import { crawlerName, referrerClass } from '../shared/pricePage';
+import { noteDataFetch } from '../server/dataAccess';
 import { landingSubject, noteCrawler, notePriceLanding } from '../server/pricePages';
 import type { Env } from '../server/util';
 
@@ -13,15 +15,23 @@ export const onRequest: PagesFunction<Env> = async (context) => {
     return Response.redirect(url.toString(), 301);
   }
   const response = await context.next();
-  const bot = crawlerName(context.request.headers.get('user-agent'));
+  const ua = context.request.headers.get('user-agent');
+  const bot = crawlerName(ua);
   const ref = url.pathname.startsWith('/price') ? referrerClass(context.request.headers.get('referer')) : undefined;
-  if (bot || ref) {
+  const dataFile = url.pathname === '/data/prices.json';
+  if (bot || ref || dataFile) {
     const cookie = context.request.headers.get('cookie');
     context.waitUntil((async () => {
       if (bot) await noteCrawler(context.env, bot);
       if (ref) {
         const subject = await landingSubject(cookie);
         if (subject) await notePriceLanding(context.env, ref, subject);
+      }
+      if (dataFile) {
+        const named = crawlerName(ua);
+        if (named) await noteDataFetch(context.env, 'crawler', named);
+        else if (isCrawler(ua)) await noteDataFetch(context.env, 'crawler', 'other');
+        else await noteDataFetch(context.env, 'human', (await landingSubject(cookie)) ?? 'anon');
       }
     })());
   }

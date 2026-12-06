@@ -1,6 +1,6 @@
 import type { Env } from '../util.ts';
 import { json } from '../util.ts';
-import { readCookie, verifyDevice } from './device.ts';
+import { deviceHash, readCookie, verifyDevice } from './device.ts';
 import { benchBypass, d1, sessionSecret } from './env.ts';
 import { currentUser } from './session.ts';
 
@@ -28,6 +28,7 @@ export const EVENT_NAMES = [
   'unsave_click',
   'share_click',
   'watch_price',
+  'vendor_click',
   'vs_open',
   'signout',
   'sync_toggle',
@@ -44,7 +45,7 @@ function byteLength(value: string): number {
 }
 
 const PII = /^(email|e-mail|ip|token|credential|password|secret|cookie|authorization|avatar|phone|google_sub|sub)$/i;
-const USAGE = new Set(['share_click', 'save_click', 'watch_price']);
+const USAGE = new Set(['share_click', 'save_click', 'watch_price', 'vendor_click']);
 const RETENTION = new Set(['answer_done', 'return_visit', 'vs_open']);
 const QUESTION = /^(query|question|q|ask|label|quote|title|path|card|answer)$/i;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -62,6 +63,15 @@ function cleanProps(value: unknown): unknown {
     if (next !== undefined) out[k] = next;
   }
   return out;
+}
+
+/** A vendor click keeps the slug and the vendor host. The question and the address stay out. */
+function clickProps(value: Record<string, unknown> | null): string | null {
+  const slug = typeof value?.slug === 'string' ? value.slug.toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 80) : '';
+  const vendor = typeof value?.vendor === 'string' ? value.vendor.toLowerCase().replace(/[^a-z0-9.-]/g, '').slice(0, 80) : '';
+  const where = value?.where === 'price' || value?.where === 'card' ? value.where : '';
+  if (!slug && !vendor) return null;
+  return JSON.stringify({ slug, vendor, where });
 }
 
 export async function recordEvent(request: Request, env: Env): Promise<Response> {
@@ -89,17 +99,21 @@ export async function recordEvent(request: Request, env: Env): Promise<Response>
   let subject: string | null = user && !user.anonymous ? `u:${user.id}` : null;
   if (!subject) {
     const secret = sessionSecret(env);
-    const raw = readCookie(request.headers.get('cookie'), 'zo_dev');
-    const id = secret && raw ? await verifyDevice(raw, secret) : null;
+    const rawCookie = readCookie(request.headers.get('cookie'), 'zo_dev');
+    const id = secret && rawCookie ? await verifyDevice(rawCookie, secret) : null;
     subject = id ? `d:${id}` : null;
   }
   const cleaned = body.props ? cleanProps(body.props) as Record<string, unknown> : null;
-  if (cleaned && (USAGE.has(name) || RETENTION.has(name))) {
+  let props = cleaned ? JSON.stringify(cleaned) : null;
+  if (name === 'vendor_click') {
+    subject = await deviceHash(request.headers.get('cookie')) ?? null;
+    props = clickProps(cleaned);
+  } else if (cleaned && (USAGE.has(name) || RETENTION.has(name))) {
     for (const key of Object.keys(cleaned)) {
       if (QUESTION.test(key)) delete cleaned[key];
     }
+    props = JSON.stringify(cleaned);
   }
-  const props = cleaned ? JSON.stringify(cleaned) : null;
   await db
     .prepare(`INSERT INTO events (id, name, props_json, created_at, subject_key) VALUES (?1, ?2, ?3, ?4, ?5)`)
     .bind(crypto.randomUUID(), name, props, new Date().toISOString(), subject)

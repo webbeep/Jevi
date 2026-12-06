@@ -59,7 +59,7 @@ test('share, save, and watch counts drop the question', async () => {
   assert.equal(row.props_json.includes('Slack'), false);
   assert.equal(row.props_json.includes('slack-pro'), false);
   assert.equal(row.props_json.includes('device'), true);
-  assert.deepEqual(usageCounts([{ name: 'share_click', n: '2' }, { name: 'save_click', n: 4 }, { name: 'watch_price', n: 1 }]), { share: 2, save: 4, watch: 1 });
+  assert.deepEqual(usageCounts([{ name: 'share_click', n: '2' }, { name: 'save_click', n: 4 }, { name: 'watch_price', n: 1 }]), { share: 2, save: 4, watch: 1, vendor: 0 });
 });
 
 test('a return after a cited number stores the day and not the question', async () => {
@@ -76,6 +76,23 @@ test('a return after a cited number stores the day and not the question', async 
   assert.equal(props.query, undefined);
   assert.equal(row.props_json.includes('Citi'), false);
   assert.equal(row.props_json.includes('citi'), false);
+});
+
+test('a vendor click stores the slug, the host, and a device hash', async () => {
+  const { db, env } = mem();
+  const res = await recordEvent(post(JSON.stringify({
+    name: 'vendor_click',
+    props: { slug: 'slack-pro', vendor: 'slack.com', where: 'price', query: 'Slack Pro price', path: '/?q=slack' },
+  }), { cookie: 'zo_dev=abcdefghij' }), env);
+  assert.equal(res.status, 204);
+  const row = db.prepare('SELECT props_json, subject_key FROM events').get() as { props_json: string; subject_key: string };
+  const props = JSON.parse(row.props_json) as { slug?: string; vendor?: string; where?: string; query?: string };
+  assert.equal(props.slug, 'slack-pro');
+  assert.equal(props.vendor, 'slack.com');
+  assert.equal(props.where, 'price');
+  assert.equal(props.query, undefined);
+  assert.equal(row.props_json.includes('Slack'), false);
+  assert.match(row.subject_key, /^[0-9a-f]{16}$/);
 });
 
 test('a body over 1024 bytes is dropped and pii stays out', async () => {

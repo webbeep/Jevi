@@ -27,6 +27,7 @@ import { Icon } from './Icon';
 import { hasVideo, Nodes } from './render';
 import { CardTitle } from './primitives';
 import { WatchPrice } from './WatchPrice';
+import { citedBuyingLink } from '../../shared/vendorLink';
 import { track } from '../auth/events';
 
 export function AnswerCardView({ card, keys, ask = '', version, filling, streaming, status, pattern, alternatives, onPattern, simple, onSimple, onRegenerate, onRetry, toolbar, provisional = false, trail, gapTrail, sharePath }: {
@@ -79,6 +80,7 @@ export function AnswerCardView({ card, keys, ask = '', version, filling, streami
   // A rounded overflow clip on an ancestor snapshots a cross-origin player, so its frames arrive late.
   const embed = body.some(hasVideo);
   const cited = useMemo(() => (filling ? [] : citedRefs(card).flatMap((n) => (results[n - 1] ? [results[n - 1]] : []))), [filling, card, results]);
+  const vendor = useMemo(() => (filling ? undefined : citedBuyingLink(card, results)), [filling, card, results]);
   const copyAnswer = () => {
     navigator.clipboard.writeText(cardPlainText(card, results)).then(() => setToast('Copied'), () => setToast("Couldn't copy"));
   };
@@ -182,6 +184,21 @@ export function AnswerCardView({ card, keys, ask = '', version, filling, streami
           {gapTrail && <div className="mt-4">{gapTrail}</div>}
         </CardTitle.Provider>
       </div>
+
+      {vendor && (
+        <p className="px-4 pb-3 text-[12px] text-muted-foreground sm:px-6">
+          <a
+            href={vendor.url}
+            target="_blank"
+            rel="nofollow noopener"
+            data-testid="go-vendor"
+            className="text-muted-foreground/80 hover:text-foreground"
+            onClick={() => track('vendor_click', { slug: vendor.vendor, vendor: vendor.vendor, where: 'card' }, true)}
+          >
+            Go to vendor
+          </a>
+        </p>
+      )}
 
       {cited.length > 0 && (
         <button onClick={onSources} className={cn('flex h-11 w-full items-center gap-2.5 border-t px-4 text-left text-[13px] text-muted-foreground transition-colors animate-in fade-in hover:bg-foreground/[0.03] hover:text-foreground sm:px-6', embed && 'rounded-b-2xl')}>

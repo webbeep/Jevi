@@ -38,13 +38,13 @@ function returnDay(props: string | null): 1 | 7 | 14 | 28 | undefined {
 }
 
 /** Anonymous totals. The rows are names and counts, never a question. */
-export function usageCounts(rows: readonly { name: string; n: number | string }[]): { share: number; save: number; watch: number } {
+export function usageCounts(rows: readonly { name: string; n: number | string }[]): { share: number; save: number; watch: number; vendor: number } {
   const n = (name: string) => {
     const row = rows.find((item) => item.name === name);
     const count = Number(row?.n);
     return Number.isFinite(count) ? count : 0;
   };
-  return { share: n('share_click'), save: n('save_click'), watch: n('watch_price') };
+  return { share: n('share_click'), save: n('save_click'), watch: n('watch_price'), vendor: n('vendor_click') };
 }
 
 /**

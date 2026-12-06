@@ -1,4 +1,5 @@
 import { heroLine, priceJsonLd, priceMarkdown, pricePhrase, checkedLabel } from '../../shared/pricePage';
+import { plainVendorUrl, vendorClickScript, vendorHost } from '../../shared/vendorLink';
 import { isGonePrice, listPricePages, loadPricePage } from '../../server/pricePages';
 import type { Env } from '../../server/util';
 
@@ -8,6 +9,14 @@ function escapeHtml(value: string): string {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+}
+
+/** A quiet vendor link under the price. It is not part of the answer sentence. */
+function vendorGo(slug: string, vendorUrl: string): string {
+  const href = plainVendorUrl(vendorUrl);
+  const host = vendorHost(vendorUrl);
+  if (!href || !host) return '';
+  return `<p class="go"><a id="go-vendor" href="${escapeHtml(href)}" rel="nofollow noopener" target="_blank">Go to vendor</a></p>${vendorClickScript(slug, host)}`;
 }
 
 export const onRequestGet: PagesFunction<Env> = async ({ request, env, params }) => {
@@ -46,11 +55,16 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env, params })
   main { max-width: 720px; margin: 0 auto; padding: 48px 20px; }
   p { margin: 0; }
   a { color: inherit; }
+  .go { margin-top: 28px; font-size: 13px; }
+  .go a { color: #6b6862; }
+  .foot { margin-top: 48px; font-size: 13px; color: #6b6862; }
 </style>
 </head>
 <body>
 <main>
   <p>${line}</p>
+  ${vendorGo(page.slug, page.vendorUrl)}
+  <p class="foot"><a href="/data">Price data</a></p>
 </main>
 </body>
 </html>`;
@@ -73,12 +87,14 @@ async function index(origin: string, env: Env): Promise<Response> {
   body { margin: 0; background: #f6f5f2; color: #1c1b19; font: 15px/1.45 ui-sans-serif, system-ui, sans-serif; }
   main { max-width: 720px; margin: 0 auto; padding: 32px 20px 64px; }
   a { color: inherit; }
+  .foot { margin-top: 32px; font-size: 13px; color: #6b6862; }
 </style>
 </head>
 <body>
 <main>
   <h1>Prices</h1>
   <ul>${rows}</ul>
+  <p class="foot"><a href="/data">Price data</a></p>
 </main>
 </body>
 </html>`;
