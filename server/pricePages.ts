@@ -15,7 +15,7 @@ import { readCookie } from './auth/device';
 import type { Env } from './util';
 import type { AnswerCard, CardNode } from '../shared/card';
 import { citedFigure } from '../shared/citedFigure';
-import { amountAppears, priceSlug, type PricePage, type PricePeriod } from '../shared/pricePage';
+import { amountAppears, junkSlug, priceSlug, questionTitle, settlePrices, type PricePage, type PricePeriod } from '../shared/pricePage';
 
 export const PRICE_CAP = 300;
 const BATCH = 8;
@@ -41,10 +41,23 @@ const CRAWLERS = `CREATE TABLE IF NOT EXISTS crawler_counts (
   hits INTEGER NOT NULL
 )`;
 
+const GONE = `CREATE TABLE IF NOT EXISTS price_gone (
+  slug TEXT PRIMARY KEY NOT NULL
+)`;
+
+function planLabel(product: string, label: string, annual: boolean): string {
+  const stripped = label.replace(/[()]/g, ' ').replace(new RegExp(`\\b${product.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'ig'), ' ').replace(/\s+/g, ' ').trim();
+  const base = stripped || label.trim();
+  if (/^(monthly|annual|price|listed)$/i.test(base)) return '';
+  if (annual && !/\bannual\b/i.test(base)) return `${base} annual`;
+  return base;
+}
+
 function draft(product: string, plan: string, amount: number, period: PricePeriod, vendorUrl: string, html: string, checked: string): PricePage | undefined {
+  if (!plan || /^(monthly|annual|price|listed)$/i.test(plan)) return undefined;
   if (!amountAppears(html, amount)) return undefined;
   const slug = priceSlug(product, plan);
-  if (!slug) return undefined;
+  if (!slug || junkSlug(slug)) return undefined;
   if (!Number.isFinite(amount) || amount < 0 || amount > 100000) return undefined;
   return { slug, product, plan, amount, period, vendorUrl, checked };
 }
@@ -67,7 +80,7 @@ export async function pagesFromVendor(vendor: VendorPage, html: string, checked:
     if (!label || !Number.isFinite(amount)) continue;
     if (/^free$/i.test(label) && amount !== 0) continue;
     named.add(label.toLowerCase());
-    const plan = match[2] === 'annually' ? `${label} annual` : label;
+    const plan = planLabel(product, label, match[2] === 'annually');
     keep(draft(product, plan, amount, 'month', vendor.url, html, checked));
   }
   for (const line of pricingExcerpt(html).split('\n')) {
@@ -76,18 +89,38 @@ export async function pagesFromVendor(vendor: VendorPage, html: string, checked:
       if (named.has(plan.plan.toLowerCase())) continue;
       if (/^free$/i.test(plan.plan) && plan.amount !== 0) continue;
       named.add(plan.plan.toLowerCase());
-      keep(draft(product, plan.plan, plan.amount, 'month', vendor.url, html, checked));
+      keep(draft(product, planLabel(product, plan.plan, false), plan.amount, 'month', vendor.url, html, checked));
     }
+  }
+  for (const seat of seatPrices(html)) {
+    if (named.has(seat.plan.toLowerCase()) && out.some((page) => page.plan.toLowerCase() === seat.plan.toLowerCase() && page.amount === seat.amount)) continue;
+    named.add(seat.plan.toLowerCase());
+    keep(draft(product, planLabel(product, seat.plan, false), seat.amount, 'month', vendor.url, html, checked));
+  }
+  for (const pair of regularMonthly(html)) {
+    if (named.has(pair.plan.toLowerCase())) continue;
+    named.add(pair.plan.toLowerCase());
+    if (pair.annual !== undefined && pair.annual !== pair.amount) {
+      keep(draft(product, planLabel(product, pair.plan, true), pair.annual, 'month', vendor.url, html, checked));
+    }
+    keep(draft(product, planLabel(product, pair.plan, false), pair.amount, 'month', vendor.url, html, checked));
   }
   for (const pair of monthPairs(html)) {
     if (named.has(pair.plan.toLowerCase())) continue;
     named.add(pair.plan.toLowerCase());
     if (pair.annual !== undefined && pair.annual !== pair.amount) {
-      keep(draft(product, `${pair.plan} annual`, pair.annual, 'month', vendor.url, html, checked));
+      keep(draft(product, planLabel(product, pair.plan, true), pair.annual, 'month', vendor.url, html, checked));
     }
-    keep(draft(product, pair.plan, pair.amount, 'month', vendor.url, html, checked));
+    keep(draft(product, planLabel(product, pair.plan, false), pair.amount, 'month', vendor.url, html, checked));
   }
-  return out;
+  const plain = html.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  const totals = new Set([...plain.matchAll(/Total of \$(\d+(?:\.\d{2})?)/gi)].map((match) => Number(match[1])));
+  const kept = out.filter((page) => {
+    if (!totals.has(page.amount)) return true;
+    const base = page.plan.replace(/\s+annual$/i, '').toLowerCase();
+    return !out.some((other) => other.plan.replace(/\s+annual$/i, '').toLowerCase() === base && other.amount < page.amount);
+  });
+  return settlePrices(kept);
 }
 
 const SKIP_PLAN = new Set(['starting', 'select', 'save', 'monthly', 'annual', 'yearly', 'price', 'plan', 'popular', 'for', 'email', 'month', 'the', 'and', 'with', 'new', 'get', 'try', 'usd', 'per', 'user', 'regular']);
@@ -98,6 +131,42 @@ function cleanPlan(plan: string): string | undefined {
   const words = name.split(/\s+/).map((word) => word.toLowerCase());
   if (name.length < 3 || words.some((word) => SKIP_PLAN.has(word) || word === 'base' || word === 'total' || word === 'cost')) return undefined;
   return name;
+}
+
+/** "$12 seat / month" is the per-seat price. "Total of $120" for ten seats is not. */
+export function seatPrices(raw: string): { plan: string; amount: number }[] {
+  const plain = raw.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  const out: { plan: string; amount: number }[] = [];
+  const seen = new Set<string>();
+  const re = /\b([A-Z][A-Za-z]{2,20})\s+\$\s?(\d+(?:\.\d{2})?)\s+seat\s*\/\s*month/g;
+  for (const match of plain.matchAll(re)) {
+    const plan = cleanPlan(match[1]!.trim());
+    const amount = Number(match[2]);
+    if (!plan || !Number.isFinite(amount) || amount <= 0) continue;
+    const key = `${plan.toLowerCase()}|${amount}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ plan, amount });
+  }
+  return out;
+}
+
+/** "Core $9 Regular price $12 user / mo" — the regular price is the monthly rate. */
+export function regularMonthly(raw: string): { plan: string; amount: number; annual?: number }[] {
+  const plain = raw.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  const out: { plan: string; amount: number; annual?: number }[] = [];
+  const seen = new Set<string>();
+  const re = /\b([A-Z][A-Za-z]{2,20})(?:\s+(?:Most|Popular)){0,2}\s+\$\s?(\d+(?:\.\d{2})?)\s+Regular price\s+\$\s?(\d+(?:\.\d{2})?)\s+user\s*\/\s*mo/g;
+  for (const match of plain.matchAll(re)) {
+    const plan = cleanPlan(match[1]!.trim());
+    if (!plan || seen.has(plan.toLowerCase())) continue;
+    const annual = Number(match[2]);
+    const amount = Number(match[3]);
+    if (!Number.isFinite(amount) || amount <= 0) continue;
+    seen.add(plan.toLowerCase());
+    out.push({ plan, amount, annual: Number.isFinite(annual) && annual > 0 && annual !== amount ? annual : undefined });
+  }
+  return out;
 }
 
 /** "$29 /mo $39 /mo" beside a plan name. The higher figure is the monthly price. */
@@ -151,6 +220,7 @@ async function ready(env: Env): Promise<boolean> {
   await db.prepare(DDL).bind().run();
   await db.prepare(LANDINGS).bind().run();
   await db.prepare(CRAWLERS).bind().run();
+  await db.prepare(GONE).bind().run();
   return true;
 }
 
@@ -178,6 +248,18 @@ export async function listPricePages(env: Env): Promise<PricePage[]> {
 export async function loadPricePage(env: Env, slug: string): Promise<PricePage | undefined> {
   const pages = await listPricePages(env);
   return pages.find((page) => page.slug === slug);
+}
+
+export async function isGonePrice(env: Env, slug: string): Promise<boolean> {
+  const db = d1(env);
+  if (!db || !slug) return false;
+  try {
+    await db.prepare(GONE).bind().run();
+    const row = await db.prepare(`SELECT slug FROM price_gone WHERE slug = ?1`).bind(slug).first<{ slug: string }>();
+    return !!row;
+  } catch {
+    return false;
+  }
 }
 
 async function savePages(env: Env, pages: PricePage[]): Promise<void> {
@@ -269,20 +351,22 @@ export function citedOffer(card: AnswerCard, results: readonly { url?: string }[
   return { product, figure, url };
 }
 
-/** A published answer that cites a dollar, kept only when the cited page still shows it. */
+/**
+ * A published answer stays an answer. Its title is not a price-page slug, and the
+ * question does not decide whether the dollar is monthly or annual.
+ */
 export function pageFromCited(product: string, figure: string, url: string, html: string, checked: string): PricePage | undefined {
+  if (questionTitle(product) || /\bprice\b/i.test(product)) return undefined;
   const match = figure.match(/\$\s?(\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?)/);
-  if (!match?.[1]) return undefined;
+  if (!match?.[1] || !/^https?:\/\//i.test(url)) return undefined;
   const amount = Number(match[1].replace(/,/g, ''));
-  const period: PricePeriod = /\/\s?(?:mo|month)|per month|a month/i.test(figure)
-    ? 'month'
-    : /year|annual/i.test(figure)
-      ? 'year'
-      : 'once';
-  const name = product.replace(/\s+/g, ' ').trim().slice(0, 80);
-  if (!name || !/^https?:\/\//i.test(url)) return undefined;
-  const plan = period === 'month' ? 'monthly' : period === 'year' ? 'annual' : 'price';
-  return draft(name, plan, amount, period, url, html, checked);
+  const annual = /\bbilled annually\b|\bper year\b/i.test(html);
+  const monthly = /\/\s?mo(?:nth)?\b|\bper month\b|\bbilled monthly\b/i.test(html);
+  if (!monthly && !annual) return undefined;
+  const period: PricePeriod = annual && !monthly ? 'year' : 'month';
+  const plan = planLabel(product, annual && !monthly ? 'annual' : 'monthly', annual && !monthly);
+  if (!plan || plan === 'monthly') return undefined;
+  return draft(product, plan, amount, period, url, html, checked);
 }
 
 /** A stable id for a signed device cookie. The cookie itself is not stored. */
@@ -390,9 +474,25 @@ export async function collectPricePages(checked: string): Promise<PricePage[]> {
     }
   });
   await Promise.all(workers);
-  return out.slice(0, PRICE_CAP);
+  return settlePrices(out).slice(0, PRICE_CAP);
 }
 
-export async function replacePricePages(env: Env, pages: PricePage[]): Promise<void> {
-  await savePages(env, pages);
+/** Replace the live set. Slugs that leave the set answer 410. */
+export async function replacePricePages(env: Env, pages: PricePage[]): Promise<string[]> {
+  const db = d1(env);
+  const kept = settlePrices(pages).slice(0, PRICE_CAP);
+  const existing = await listPricePages(env);
+  const next = new Set(kept.map((page) => page.slug));
+  const gone = existing.map((page) => page.slug).filter((slug) => !next.has(slug));
+  await savePages(env, kept);
+  if (db && gone.length) {
+    await db.prepare(GONE).bind().run();
+    for (const slug of gone) {
+      await db.prepare(`INSERT INTO price_gone (slug) VALUES (?1) ON CONFLICT(slug) DO NOTHING`).bind(slug).run();
+    }
+    for (const page of kept) {
+      await db.prepare(`DELETE FROM price_gone WHERE slug = ?1`).bind(page.slug).run();
+    }
+  }
+  return gone;
 }

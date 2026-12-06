@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { amountAppears, crawlerName, heroLine, priceMarkdown, priceSlug, referrerClass } from '../shared/pricePage.ts';
-import { monthPairs, pageFromCited, pagesFromVendor } from '../server/pricePages.ts';
+import { amountAppears, crawlerName, heroLine, junkSlug, priceKey, priceMarkdown, priceSlug, referrerClass, settlePrices } from '../shared/pricePage.ts';
+import { disagreements } from '../server/compareEdge.ts';
+import { monthPairs, pageFromCited, pagesFromVendor, regularMonthly, seatPrices } from '../server/pricePages.ts';
 import type { VendorPage } from '../server/vendorCatalog.ts';
 
 const vendor: VendorPage = {
@@ -37,17 +38,59 @@ test('a plan name beside two monthly figures keeps the higher as monthly', () =>
   assert.equal(monthPairs('For $12.99/mo Email $5 /mo').length, 0);
 });
 
+test('a ten-seat total is not the per-seat price', async () => {
+  const monday: VendorPage = { id: 'monday', names: ['Monday'], url: 'https://monday.com/pricing', hosts: ['monday.com'] };
+  const html = 'Standard billed annually $120. Standard $12 seat / month Total of $120. Pro $19 seat / month Total of $190.';
+  assert.deepEqual(seatPrices(html).map((row) => row.amount), [12, 19]);
+  const pages = await pagesFromVendor(monday, html, '2026-12-06');
+  assert.equal(pages.some((page) => page.amount === 120 || page.amount === 190), false);
+  assert.equal(pages.find((page) => page.slug === 'monday-standard')?.amount, 12);
+});
+
+test('regular price is the monthly rate', () => {
+  const pairs = regularMonthly('Core $9 Regular price $12 user / mo Business Most Popular $17 Regular price $25 user / mo');
+  assert.deepEqual(pairs.find((pair) => pair.plan === 'Core'), { plan: 'Core', amount: 12, annual: 9 });
+  assert.deepEqual(pairs.find((pair) => pair.plan === 'Business'), { plan: 'Business', amount: 25, annual: 17 });
+});
+
 test('a longer number is not the same price', () => {
   assert.equal(amountAppears('The plan is $120 per month', 12), false);
   assert.equal(amountAppears('The plan is $12 per month', 12), true);
   assert.equal(amountAppears('starts at $1,299.99', 1299.99), true);
 });
 
-test('a cited price is dropped when the page does not show it', () => {
-  const kept = pageFromCited('Notion Plus', '$12 / month', 'https://www.notion.com/pricing', '<p>Plus is $12 / month</p>', '2026-12-06');
-  assert.equal(kept?.amount, 12);
-  const dropped = pageFromCited('Notion Plus', '$12 / month', 'https://www.notion.com/pricing', '<p>Plus is $10 / month</p>', '2026-12-06');
-  assert.equal(dropped, undefined);
+test('a question title is not a price page', () => {
+  assert.equal(pageFromCited('Best Way to Ship a Car', '$12', 'https://example.com/ship', '<p>$12 / month</p>', '2026-12-06'), undefined);
+  assert.equal(pageFromCited('Asana Starter monthly price', '$10.99 / month', 'https://asana.com/pricing', '<p>billed annually $10.99</p>', '2026-12-06'), undefined);
+  assert.equal(junkSlug('figma-professional-price-monthly'), true);
+  assert.equal(junkSlug('galaxy-s25-ultra-256gb-deals'), true);
+  assert.equal(junkSlug('linear-vs-jira-for-10-people'), true);
+  assert.equal(junkSlug('asana-starter'), false);
+  assert.equal(junkSlug('asana-starter-annual'), false);
+});
+
+test('an annual figure is not a second monthly page', async () => {
+  const figma: VendorPage = { id: 'figma', names: ['Figma'], url: 'https://www.figma.com/pricing/', hosts: ['figma.com'] };
+  const pages = await pagesFromVendor(figma, '<p>Professional $16 /mo</p>', '2026-12-06');
+  assert.equal(pages.find((page) => page.slug === 'figma-professional'), undefined);
+  assert.equal(pages.find((page) => page.slug === 'figma-professional-annual')?.amount, 16);
+});
+
+test('two dollars for one plan and period are both dropped', () => {
+  const shared = { product: 'Asana', plan: 'Starter', period: 'month' as const, vendorUrl: 'https://asana.com/pricing', checked: '2026-12-06' };
+  const settled = settlePrices([
+    { ...shared, slug: 'asana-starter', amount: 13.49 },
+    { ...shared, slug: 'asana-starter-monthly', amount: 10.99 },
+  ]);
+  assert.equal(settled.length, 0);
+  assert.equal(priceKey({ ...shared, slug: 'asana-starter' }), priceKey({ ...shared, slug: 'asana-starter-monthly' }));
+});
+
+test('ComparEdge disagreement is the annual figure labeled monthly', () => {
+  const rows = disagreements('figma', [{ slug: 'figma-professional', amount: 16 }], [
+    { name: 'Professional', monthly: 20, annual: 16 },
+  ]);
+  assert.equal(rows.some((row) => row.period === 'month' && row.ours === 16 && row.theirs === 20), true);
 });
 
 test('crawler and referrer names stay short', () => {

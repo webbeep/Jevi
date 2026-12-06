@@ -1,0 +1,3 @@
+CREATE TABLE IF NOT EXISTS price_gone (
+  slug TEXT PRIMARY KEY NOT NULL
+);

@@ -1,5 +1,5 @@
 import { heroLine, priceJsonLd, priceMarkdown, pricePhrase, checkedLabel } from '../../shared/pricePage';
-import { listPricePages, loadPricePage } from '../../server/pricePages';
+import { isGonePrice, listPricePages, loadPricePage } from '../../server/pricePages';
 import type { Env } from '../../server/util';
 
 function escapeHtml(value: string): string {
@@ -18,7 +18,13 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env, params })
   const markdown = path.endsWith('.md');
   const slug = (markdown ? path.slice(0, -3) : path).toLowerCase();
   const page = await loadPricePage(env, slug);
-  if (!page) return new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } });
+  if (!page) {
+    const gone = await isGonePrice(env, slug);
+    return new Response(gone ? 'Gone' : 'Not found', {
+      status: gone ? 410 : 404,
+      headers: { 'cache-control': 'public, max-age=300', 'x-robots-tag': 'noindex' },
+    });
+  }
   if (markdown) {
     return new Response(priceMarkdown(page), {
       headers: { 'content-type': 'text/markdown; charset=utf-8', 'cache-control': 'public, max-age=600' },

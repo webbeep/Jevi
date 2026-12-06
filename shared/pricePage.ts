@@ -19,6 +19,48 @@ export function priceSlug(product: string, plan: string): string {
   return slug.length >= 4 ? slug : '';
 }
 
+/** Question titles, deal roundups, and "Price price" rows are answers, not price pages. */
+const JUNK_SLUG = /(?:^|-)(?:best|how|why|what|which|vs|versus|deals|deal|release|guide|review)(?:-|$)|price-price|(?:^|-)price(?:-|$)/;
+
+export function junkSlug(slug: string): boolean {
+  return JUNK_SLUG.test(slug);
+}
+
+export function questionTitle(title: string): boolean {
+  return /\b(best|how|why|what|which|vs\.?|versus|deals|release|guide)\b/i.test(title);
+}
+
+/** product + plan + billing period. Annual is part of the plan name or the slug, not a second monthly price. */
+export function priceKey(page: Pick<PricePage, 'product' | 'plan' | 'period' | 'slug'>): string {
+  const annual = /\bannual\b/i.test(page.plan) || page.slug.endsWith('-annual');
+  const plan = page.plan.toLowerCase().replace(/\s+annual$/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  const product = page.product.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  const period = annual ? 'annual' : page.period;
+  return `${product}:${plan}:${period}`;
+}
+
+/** One page per key. Two different dollars for one key are both dropped. */
+export function settlePrices(pages: readonly PricePage[]): PricePage[] {
+  const amounts = new Map<string, Set<number>>();
+  for (const page of pages) {
+    if (junkSlug(page.slug) || questionTitle(page.product) || questionTitle(page.plan)) continue;
+    const key = priceKey(page);
+    const set = amounts.get(key) ?? new Set<number>();
+    set.add(Math.round(page.amount * 100));
+    amounts.set(key, set);
+  }
+  const seen = new Set<string>();
+  const out: PricePage[] = [];
+  for (const page of pages) {
+    if (junkSlug(page.slug) || questionTitle(page.product) || questionTitle(page.plan)) continue;
+    const set = amounts.get(priceKey(page));
+    if (!set || set.size !== 1 || seen.has(priceKey(page))) continue;
+    seen.add(priceKey(page));
+    out.push(page);
+  }
+  return out;
+}
+
 export function moneyText(amount: number): string {
   const rounded = Math.round(amount * 100) / 100;
   const body = Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2);
