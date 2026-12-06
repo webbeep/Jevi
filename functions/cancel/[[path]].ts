@@ -21,7 +21,8 @@ export const onRequestGet: PagesFunction<Env> = async ({ params }) => {
   }
   const sections = found.groups.map((group) => {
     const items = group.steps.map((step) => `<li>${escapeHtml(step)}</li>`).join('');
-    const heading = group.platform ? `<h2>${escapeHtml(group.platform)}</h2>` : '';
+    const headingText = group.label ?? group.platform;
+    const heading = headingText ? `<h2>${escapeHtml(headingText)}</h2>` : '';
     return `${heading}<ol>${items}</ol>`;
   }).join('\n');
   const name = vendor.names[0] ?? vendor.id;

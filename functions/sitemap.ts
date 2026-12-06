@@ -1,5 +1,6 @@
 import { listPublicAnswers } from '../server/publicAnswer';
 import { listPricePages } from '../server/pricePages';
+import { OFFICIAL_DECK } from '../server/officialDeckData';
 import { vendorsNamed } from '../server/vendorCatalog';
 import type { Env } from '../server/util';
 
@@ -14,6 +15,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ env, request }) => {
     ...answers.map((row) => `${origin}/a/${row.slug}`),
     ...prices.flatMap((page) => [`${origin}/price/${page.slug}`, `${origin}/price/${page.slug}.md`]),
     ...[...new Set(prices.flatMap((page) => vendorsNamed(page.product).map((vendor) => vendor.id)))].map((id) => `${origin}/cancel/${id}`),
+    ...OFFICIAL_DECK.map((card) => `${origin}/how/${card.product}-${card.procedure}`),
   ];
   const body = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((loc) => `  <url><loc>${loc.replace(/&/g, '&amp;')}</loc></url>`).join('\n')}\n</urlset>\n`;
   return new Response(body, { headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=300' } });

@@ -8,7 +8,7 @@ import type { CardNode } from '../shared/card';
 import { vendorsNamed, type VendorPage } from './vendorCatalog';
 import { BROWSER_UA } from './pages';
 
-export type Platform = 'Web' | 'iOS' | 'Android' | 'Store';
+export type Platform = 'Web' | 'iOS' | 'Android' | 'Store' | 'Windows' | 'Mac' | 'Linux' | 'ChromeOS';
 
 interface Named {
   name: string;
@@ -44,6 +44,10 @@ const PLATFORM: { id: Platform; re: RegExp }[] = [
   { id: 'Store', re: /\b(?:app store|google play|play store|store[- ]billed|subscribed (?:on|through)|billed through)\b/i },
   { id: 'iOS', re: /\b(?:\bios\b|iphone|ipad)\b/i },
   { id: 'Android', re: /\bandroid\b/i },
+  { id: 'Windows', re: /\bwindows\b/i },
+  { id: 'Mac', re: /\b(?:\bmac\b|macos)\b/i },
+  { id: 'Linux', re: /\blinux\b/i },
+  { id: 'ChromeOS', re: /\b(?:chromebook|chromeos|chrome os)\b/i },
   { id: 'Web', re: /\b(?:on the web|in a browser|on your computer|on a computer|desktop site|on the website)\b/i },
 ];
 
@@ -87,19 +91,46 @@ export function namedHelp(query: string): Named | undefined {
   return undefined;
 }
 
+/** A page about a more specific product (Dropbox Sign, a fax add-on) is not the product the question named. */
+function productPenalty(query: string, blob: string): number {
+  const name = namedHelp(query)?.name;
+  if (!name) return 0;
+  const q = query.toLowerCase();
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const hard = blob.match(new RegExp(`\\b${escaped}[\\s-]+(sign|fax|marketplace|plugin)\\b`, 'i'));
+  if (hard && !q.includes(hard[1]!.toLowerCase())) return 8;
+  if (name.toLowerCase() === 'dropbox' && /hellosign/i.test(blob) && !/hellosign/i.test(q)) return 8;
+  const soft = blob.match(new RegExp(`\\b${escaped}[\\s-]+(family)\\b`, 'i'));
+  if (soft && !q.includes(soft[1]!.toLowerCase())) return 2;
+  return 0;
+}
+
 function resultScore(query: string, row: { url: string; title?: string }): number | undefined {
   const named = namedHelp(query);
   if (!named || !matchesHosts(row.url, named.hosts)) return undefined;
+  const host = hostOf(row.url);
+  const vendor = vendorsNamed(query)[0];
+  // YouTube's procedure lives on its own help center, not another Google product and not the marketing page.
+  if (vendor?.hosts.includes('youtube.com') && host === 'support.google.com' && !/\/youtube\//i.test(row.url)) return undefined;
   let score = 3;
   const blob = `${row.title ?? ''} ${row.url}`;
   if (PROCEDURE.test(blob)) score += 2;
   const focus = focusRe(query);
   if (focus?.test(blob)) score += 3;
-  const host = hostOf(row.url);
-  if (/^(?:help|support|docs)\./.test(host)) score += 2;
-  if (/community|forum|discuss/.test(host)) score -= 3;
+  const helpish = /^(?:help|support|docs)\./.test(host) || /\/help\//.test(row.url);
+  if (helpish) score += 2;
+  else score -= 2;
+  if (vendor?.hosts.includes('youtube.com') && (host === 'youtube.com' || host.endsWith('.youtube.com')) && !/\/help\//.test(row.url)) score -= 3;
+  if (/community|forum|discuss/.test(host) || host.startsWith('answers.')) return undefined;
   if (/\/blob\//.test(row.url)) score -= 3;
+  score -= productPenalty(query, blob);
   return score;
+}
+
+/** True when this result is allowed to supply the procedure. */
+export function acceptableHelp(query: string, row: { url: string; title?: string }): boolean {
+  const score = resultScore(query, row);
+  return score !== undefined && score >= 3;
 }
 
 /** Official-site results, best first. A forum thread or a source file ranks below the help article. */
@@ -156,6 +187,46 @@ function focusRe(query: string): RegExp | undefined {
   return focusRes(query)[0];
 }
 
+type AskedKind = 'off' | 'on' | 'change' | 'cancel' | 'pause';
+
+/** The verb the question asks for. Turn off is not the same request as turn on. */
+function askedKind(query: string): AskedKind | undefined {
+  if (/\b(?:turn off|switch off|disable|shut off)\b/i.test(query)) return 'off';
+  if (/\b(?:turn on|switch on|enable)\b/i.test(query)) return 'on';
+  if (/\b(?:change|adjust|configure)\b/i.test(query) && /\b(?:setting|notification)\b/i.test(query)) return 'change';
+  if (/\bcancel/i.test(query)) return 'cancel';
+  if (/\bpause\b/i.test(query)) return 'pause';
+  return undefined;
+}
+
+function opensCenter(step: string): boolean {
+  return /clock|notification bell|windows key|swipe from the side|notification button/i.test(step) && !/\bsettings\b/i.test(step);
+}
+
+/** The steps do the thing the question asked. Dismiss, snooze, and opening the center do not. */
+export function stepsPerform(query: string, steps: readonly string[]): boolean {
+  const kind = askedKind(query);
+  if (!kind) return true;
+  const text = steps.join('\n');
+  if (kind === 'off') return /\b(?:turn(?:\s+\w+){0,8}\s+off|switch(?:es|ed)? off|disable[sd]?)\b/i.test(text);
+  if (kind === 'on') return /\b(?:turn(?:\s+\w+){0,8}\s+on|switch(?:es|ed)? on|enable[sd]?|select dark|tap .{0,48}do not disturb)\b/i.test(text);
+  if (kind === 'change') {
+    if (steps.length > 0 && steps.every(opensCenter)) return false;
+    return /\bsettings\b/i.test(text) && /\b(?:toggle|turn|select|enable|disable|on or off)\b/i.test(text);
+  }
+  if (kind === 'cancel') return /\b(?:cancel|downgrade|finish cancellation)\b/i.test(text);
+  if (kind === 'pause') return /\bpause\b/i.test(text);
+  return true;
+}
+
+function distractor(query: string, steps: readonly string[]): boolean {
+  const kind = askedKind(query);
+  if (kind !== 'off' && kind !== 'change') return false;
+  if (stepsPerform(query, steps)) return false;
+  const text = steps.join('\n');
+  return /\b(?:dismiss|snooze|clear all)\b/i.test(text) || (steps.length > 0 && steps.every(opensCenter));
+}
+
 function decode(value: string): string {
   return value
     .replace(/&nbsp;/gi, ' ')
@@ -191,6 +262,18 @@ function platformOf(heading: string): Platform | undefined {
   return PLATFORM.find((item) => item.re.test(heading))?.id;
 }
 
+/** A help page's own operating-system label, such as "Windows 11" or "Mac". */
+function osName(text: string): Platform | undefined {
+  const name = collapse(text);
+  if (/^windows(?:\s+\d+)?$/i.test(name)) return 'Windows';
+  if (/^(?:mac|macos)$/i.test(name)) return 'Mac';
+  if (/^linux$/i.test(name)) return 'Linux';
+  if (/^(?:chromebook|chromeos|chrome os)$/i.test(name)) return 'ChromeOS';
+  if (/^android$/i.test(name)) return 'Android';
+  if (/^(?:iphone|ipad|ios)$/i.test(name)) return 'iOS';
+  return undefined;
+}
+
 interface Section {
   platform?: Platform;
   heading?: string;
@@ -209,8 +292,8 @@ function keptStep(step: string, page: string, have: readonly string[]): string |
   const text = shorten(collapse(step).replace(/^["“]|["”]$/g, ''));
   if (text.length < 12 || text.length > 220) return undefined;
   if (NAV.test(text) || !STEPISH.test(text) || !leads(text)) return undefined;
-  const plain = text.replace(/"([^"]*)"?/g, '$1');
-  if (!page.includes(plain)) return undefined;
+  const plain = text.replace(/["“”]([^"“”]*)["“”]?/g, '$1').replace(/["“”]/g, '');
+  if (!page.replace(/["“”]/g, '').includes(plain)) return undefined;
   if (have.includes(text)) return undefined;
   const quotes = text.match(/"/g)?.length ?? 0;
   return quotes % 2 === 0 ? text : text.replace(/"/g, '');
@@ -218,7 +301,7 @@ function keptStep(step: string, page: string, have: readonly string[]): string |
 
 function take(section: Section, field: 'steps' | 'prose', step: string, page: string): void {
   const bag = section[field];
-  if (bag.length >= 6) return;
+  if (bag.length >= 24) return;
   const text = keptStep(step, page, [...section.steps, ...section.prose]);
   if (text) bag.push(text);
 }
@@ -234,12 +317,18 @@ function sectionsFromHtml(html: string): Section[] {
   const main = articleHtml(html);
   const page = visible(main);
   const sections: Section[] = [{ steps: [], prose: [] }];
-  const tokens = main.matchAll(/<(h[1-3]|li|p)\b[^>]*>([\s\S]*?)<\/\1>/gi);
+  const tokens = main.matchAll(/<(h[1-3]|li|p|a)\b[^>]*>([\s\S]*?)<\/\1>/gi);
   for (const token of tokens) {
     const kind = token[1]!.toLowerCase();
     const inner = token[2]!.replace(/<(?:ul|ol)\b[\s\S]*?<\/(?:ul|ol)>/gi, ' ');
     const text = collapse(decode(inner.replace(/<[^>]+>/g, ' ')));
     if (!text) continue;
+    if (kind === 'a') {
+      const os = osName(text);
+      if (!os) continue;
+      sections.push({ platform: os, heading: text, steps: [], prose: [] });
+      continue;
+    }
     if (kind.startsWith('h')) {
       if (STOP_HEADING.test(text)) break;
       sections.push({ platform: platformOf(text), heading: text, steps: [], prose: [] });
@@ -338,35 +427,107 @@ function findContent(value: unknown): unknown[] | undefined {
   return articleContent(value);
 }
 
-function grouped(sections: readonly Section[], query: string): { platform?: Platform; steps: string[] }[] {
+export interface StepGroup {
+  platform?: Platform;
+  label?: string;
+  steps: string[];
+}
+
+function onTopic(query: string, steps: readonly string[]): string[] {
+  return steps.filter((step) => {
+    const plain = step.replace(/"/g, '');
+    if (/\bterms of service\b/i.test(plain)) return false;
+    if (!/\bdark\b/i.test(query) && /\bdark mode\b/i.test(plain) && plain.length < 48) return false;
+    if (/\bhow (?:do i|to|can i)\b/i.test(plain) && !stepsPerform(query, [plain])) return false;
+    return true;
+  });
+}
+
+/** Keep the steps that do the asked thing, plus the lines just before them, when a section is long. */
+function focusedSteps(query: string, steps: string[]): string[] {
+  const kind = askedKind(query);
+  if (!kind) return steps.slice(0, 6);
+  let index = steps.findIndex((step) => stepsPerform(query, [step]));
+  if (kind === 'off') {
+    const better = steps.findIndex((step) => /notifications?/i.test(step) && /\boff\b/i.test(step) && !/lock screen|silent|snooz/i.test(step));
+    if (better >= 0) index = better;
+  }
+  if (kind === 'on') {
+    const better = steps.findIndex((step) => /\b(?:dark theme|dark mode|do not disturb)\b/i.test(step) && /\b(?:turn(?:\s+\w+){0,4}\s+on|on or off)\b/i.test(step));
+    if (better >= 0) index = better;
+  }
+  if (index < 0) return steps.slice(0, 6);
+  const lead = kind === 'off' || kind === 'on' ? 2 : 5;
+  const start = Math.max(0, index - lead);
+  return steps.slice(start, start + 6);
+}
+
+function groupOf(section: Section, query: string): StepGroup | undefined {
+  const steps = focusedSteps(query, onTopic(query, section.steps));
+  if (steps.length < 2) return undefined;
+  const label = section.heading && osName(section.heading) ? section.heading : undefined;
+  return { platform: section.platform, label, steps };
+}
+
+function grouped(sections: readonly Section[], query: string): StepGroup[] {
+  const kind = askedKind(query);
+  if (kind) {
+    const ready = sections
+      .map((section) => ({ section, group: groupOf(section, query) }))
+      .filter((item): item is { section: Section; group: StepGroup } => Boolean(item.group));
+    const performing = ready.filter((item) => stepsPerform(query, item.group.steps));
+    const pool = performing.length ? performing : kind === 'off' || kind === 'change' ? [] : ready.filter((item) => !distractor(query, item.group.steps));
+    if (!performing.length && (kind === 'off' || kind === 'change')) return [];
+    if (kind === 'change') {
+      const named = pool.find((item) => item.section.heading && /\b(?:setting|configure|change)\b/i.test(item.section.heading));
+      if (named) return [named.group];
+    }
+    for (const focus of focusRes(query)) {
+      const hit = pool.find((item) => item.section.heading && focus.test(item.section.heading));
+      if (hit) return [hit.group];
+    }
+    const first = pool[0];
+    return first ? [first.group] : [];
+  }
   let focused: Section[] = [];
   for (const focus of focusRes(query)) {
     focused = sections.filter((section) => section.heading && focus.test(section.heading) && section.steps.length >= 2);
     if (focused.length) break;
   }
   if (focused.length) {
-    const section = focused[0]!;
-    const steps = section.steps.slice(0, 6);
-    return steps.length >= 2 ? [{ platform: section.platform, steps }] : [];
+    const group = groupOf(focused[0]!, query);
+    return group ? [group] : [];
   }
   const use = sections;
-  const labeled = use.filter((section) => section.platform && section.steps.length);
+  const labeled = use.filter((section) => section.platform && section.steps.length >= 2);
   const unlabeled = use.filter((section) => !section.platform).flatMap((section) => section.steps);
   if (!labeled.length) {
-    const steps = focused.length ? unlabeled : (use.find((section) => section.steps.length >= 2)?.steps ?? []);
-    return steps.length >= 2 ? [{ steps: steps.slice(0, 6) }] : [];
+    const steps = onTopic(query, use.find((section) => section.steps.length >= 2)?.steps ?? []).slice(0, 6);
+    return steps.length >= 2 ? [{ steps }] : [];
   }
-  const tabs = labeled.map((section) => ({ platform: section.platform, steps: section.steps.slice(0, 6) }));
+  const tabs = labeled.flatMap((section) => {
+    const group = groupOf(section, query);
+    return group ? [group] : [];
+  });
   if (unlabeled.length >= 2 && !tabs.some((tab) => tab.platform === 'Web')) {
-    tabs.unshift({ platform: 'Web', steps: unlabeled.slice(0, 6) });
+    tabs.unshift({ platform: 'Web', steps: onTopic(query, unlabeled).slice(0, 6) });
   }
   return tabs;
 }
 
-export function stepsOnPage(html: string, query = ''): { platform?: Platform; steps: string[] }[] {
+export function stepsOnPage(html: string, query = ''): StepGroup[] {
   const next = sectionsFromNext(html);
   const sections = next ?? sectionsFromHtml(html);
   return grouped(sections, query);
+}
+
+/** Every step's words still appear on this page. Quotes the card added are ignored. */
+export function stillStated(html: string, steps: readonly string[]): boolean {
+  const page = collapse(decode(html.replace(/<[^>]+>/g, ' '))).toLowerCase();
+  return steps.every((step) => {
+    const plain = collapse(step.replace(/\[[0-9]+\]/g, '').replace(/["“”]/g, '')).toLowerCase();
+    return plain.length > 0 && page.replace(/["“”]/g, '').includes(plain);
+  });
 }
 
 export function readStamp(now = new Date()): string {
@@ -382,7 +543,7 @@ export async function readHelpHtml(url: string): Promise<string | undefined> {
     const res = await fetch(url, {
       headers: { 'user-agent': BROWSER_UA, accept: 'text/html' },
       redirect: 'follow',
-      signal: AbortSignal.timeout(4000),
+      signal: AbortSignal.timeout(8000),
     });
     if (!res.ok) return undefined;
     return (await res.text()).slice(0, 500_000);
@@ -399,7 +560,7 @@ export async function officialHowCard(
 ): Promise<CardNode[] | undefined> {
   if (!isOfficialHow(query)) return undefined;
   const named = namedHelp(query);
-  const ranked = rankedOfficial(query, results).slice(0, 3);
+  const ranked = rankedOfficial(query, results).slice(0, 6);
   if (!named || !ranked.length) return undefined;
   const pages = await Promise.all(ranked.map(async (n) => {
     const row = results[n - 1];
@@ -418,7 +579,7 @@ export async function officialHowCard(
     body.push({
       type: 'tabs',
       tabs: groups.map((group) => ({
-        label: group.platform ?? 'Web',
+        label: group.label ?? group.platform ?? 'Web',
         children: [{ type: 'steps', items: group.steps.map((title) => ({ title: `${title} [${n}]` })) }],
       })),
     });
@@ -454,14 +615,17 @@ export function linkedHelp(html: string, pageUrl: string, hosts: readonly string
   return best?.url;
 }
 
-export async function cancelSteps(vendor: VendorPage, now = new Date()): Promise<{ url: string; line: string; groups: { platform?: Platform; steps: string[] }[] } | undefined> {
+export async function cancelSteps(vendor: VendorPage, now = new Date()): Promise<{ url: string; line: string; groups: StepGroup[] } | undefined> {
   const home = await readHelpHtml(vendor.url);
   if (!home) return undefined;
   const article = linkedHelp(home, vendor.url, helpHosts(vendor)) ?? (stepsOnPage(home, 'cancel').length ? vendor.url : undefined);
   if (!article) return undefined;
   const html = article === vendor.url ? home : await readHelpHtml(article);
   if (!html) return undefined;
-  const groups = stepsOnPage(html);
+  const ask = `How do I cancel ${vendor.names[0] ?? vendor.id}?`;
+  const title = html.match(/<title>([^<]*)<\/title>/i)?.[1] ?? '';
+  if (!acceptableHelp(ask, { url: article, title })) return undefined;
+  const groups = stepsOnPage(html, ask);
   if (groups.flatMap((group) => group.steps).length < 2) return undefined;
   return { url: article, line: helpLine(vendor.names[0] ?? vendor.id, now), groups };
 }

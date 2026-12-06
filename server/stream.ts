@@ -84,6 +84,7 @@ import { calculationAnswer, isCalculationAsk, leadTaxedTotal, rateOnAmount, spli
 import { acceptProductPhoto, appendAskedFact, comparisonRepair, comparisonTitle, dropShownDenials, keepComparedProducts, mentionsSide, missingSideNode, nameForms, placeSidePhotos, playbackHours, restoreSideTiles, stickerPrice } from './compareAnswer';
 import { cardGaps, citeForGap, gapSearchQuery, isLifeLabel, makerPageToRead, makerPlaybackCite, settleGap, type PieceGap } from './gapFill';
 import { howSources, shapeHowTo } from './howTo';
+import { serveCachedHow } from './officialDeck';
 import { isOfficialHow, officialHowCard, pickOfficialResult } from './officialSteps';
 import { keepChoices, keptChoices } from './stableChoices';
 import { factsElsewhere, quoteCorpus, withinSources, withoutRepeatedFacts, withoutShells, withVerbatimQuotes } from '../shared/shells';
@@ -3004,6 +3005,7 @@ export async function runStream(raw: StreamRequest, env: Env, rawSend: Send, opt
       switch (req.kind) {
         case 'search':
           if (opts?.typed && opts.typed !== req.query) send('rewrite', { query: req.query });
+          if (await serveCachedHow(send, req.query, started)) return;
           await searchAndDesign(send, env, req.query, req.freshness, req.context, started, scope);
           return;
         case 'design':
