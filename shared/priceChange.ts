@@ -1,4 +1,6 @@
-/** A vendor plan price that moved, proven by an archived page and the live vendor page. */
+export type ChangeKind = 'amount' | 'limit' | 'basis' | 'free';
+
+/** A vendor plan fact that moved, proved by an archived page and the live vendor page. */
 export interface PriceChange {
   slug: string;
   product: string;
@@ -12,6 +14,31 @@ export interface PriceChange {
   vendorUrl: string;
   archiveUrl: string;
   archiveDay: string;
+  kind: ChangeKind;
+  /** One sentence a reader can quote. */
+  sentence: string;
+  hero: string;
+  /** Phrases that must all appear in a question before this row is the answer. */
+  asks: string[];
+  /** A short span the live vendor page has to still contain. */
+  livePhrase: string;
+}
+
+/** True when the archive extract states the old phrase and the live extract states a different new phrase. */
+export function phraseShift(oldText: string, newText: string, oldPhrase: string, newPhrase: string): boolean {
+  const old = oldText.toLowerCase();
+  const live = newText.toLowerCase();
+  const then = oldPhrase.toLowerCase();
+  const now = newPhrase.toLowerCase();
+  if (!then || !now || then === now) return false;
+  return old.includes(then) && !old.includes(now) && live.includes(now) && !live.includes(then);
+}
+
+/** True when the live extract adds a phrase the archive extract does not contain. */
+export function addedPhrase(oldText: string, newText: string, phrase: string): boolean {
+  const needle = phrase.toLowerCase();
+  if (!needle) return false;
+  return newText.toLowerCase().includes(needle) && !oldText.toLowerCase().includes(needle);
 }
 
 function windowOf(text: string, plan: string): string {

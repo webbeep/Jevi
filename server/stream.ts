@@ -86,6 +86,7 @@ import { acceptProductPhoto, appendAskedFact, comparisonRepair, comparisonTitle,
 import { cardGaps, citeForGap, gapSearchQuery, isLifeLabel, makerPageToRead, makerPlaybackCite, settleGap, type PieceGap } from './gapFill';
 import { howSources, shapeHowTo } from './howTo';
 import { serveCachedHow } from './officialDeck';
+import { serveVerifiedFact } from './factAnswer';
 import { serveVerifiedPrice } from './priceAnswer';
 import { isOfficialHow, officialHowCard, pickOfficialResult } from './officialSteps';
 import { keepChoices, keptChoices } from './stableChoices';
@@ -3022,6 +3023,7 @@ export async function runStream(raw: StreamRequest, env: Env, rawSend: Send, opt
         case 'search':
           if (opts?.typed && opts.typed !== req.query) send('rewrite', { query: req.query });
           if (await serveCachedHow(send, req.query, started)) return;
+          if (await serveVerifiedFact(send, req.query, started)) return;
           if (await serveVerifiedPrice(send, env, req.query, started)) return;
           await searchAndDesign(send, env, req.query, req.freshness, req.context, started, scope);
           return;

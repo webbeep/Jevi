@@ -56,7 +56,7 @@ test('re-verify keeps a row only when the archive and the vendor page disagree',
     assert.notEqual(row.oldAmount, row.newAmount);
     assert.match(row.vendorUrl, /^https:\/\//);
     assert.match(row.archiveUrl, /^https:\/\/web\.archive\.org\/web\//);
-    assert.match(changeLine(row), /was .+ on \d{4}-\d{2}-\d{2} and is .+ detected 2026-12-07/);
+    assert.match(changeLine(row), /^As of Dec 7, 2026,/);
   }
 });
 

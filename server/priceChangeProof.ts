@@ -1,3 +1,4 @@
+import { checkedLabel, moneyText } from '../shared/pricePage';
 import { priceShift, type PriceChange } from '../shared/priceChange';
 
 interface Proof {
@@ -163,6 +164,9 @@ export function provenChanges(): PriceChange[] {
   for (const proof of PROOFS) {
     const shift = priceShift(proof.oldText, proof.newText, proof.plan, proof.basis);
     if (!shift) continue;
+    const basis = proof.basis === 'yearly' ? 'billed yearly' : 'billed monthly';
+    const now = proof.unit === 'month' ? `${moneyText(shift.newAmount)}/month` : moneyText(shift.newAmount);
+    const then = proof.unit === 'month' ? `${moneyText(shift.oldAmount)}/month` : moneyText(shift.oldAmount);
     rows.push({
       slug: slug(proof),
       product: proof.product,
@@ -175,6 +179,11 @@ export function provenChanges(): PriceChange[] {
       vendorUrl: proof.vendorUrl,
       archiveUrl: proof.archiveUrl,
       archiveDay: proof.archiveDay,
+      kind: 'amount',
+      hero: now,
+      asks: [],
+      livePhrase: String(shift.newAmount),
+      sentence: `As of ${checkedLabel(proof.detected)}, ${proof.product} ${proof.plan} ${basis} is ${now}, where the ${checkedLabel(proof.archiveDay)} page listed ${then}.`,
     });
   }
   return rows;
