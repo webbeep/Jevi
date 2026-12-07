@@ -237,6 +237,57 @@ function findPage(pages: PricePage[], plan: string, yearly: boolean): PricePage 
   });
 }
 
+export interface SlackOffer {
+  plan: string;
+  /** The crossed-out monthly price. */
+  struck: number;
+  /** The monthly price shown beside it. */
+  current: number;
+  /** The monthly amount when paying annually. */
+  annual: number;
+}
+
+/** "Pro 50% off for 3 months* $8.75 $4.38 USD per user / month, when paying monthly $7.25 ... annually". */
+export function slackOffers(raw: string): SlackOffer[] {
+  const text = plainText(raw);
+  const out: SlackOffer[] = [];
+  const seen = new Set<string>();
+  const re = /(?<!\w)(Pro|Business\+)(?!\w)[\s\S]{0,180}?50% off for 3 months\*\s+\$(\d+(?:\.\d{2})?)\s+\$(\d+(?:\.\d{2})?)\s+USD per user\s*\/\s*month, when paying monthly\s+\$(\d+(?:\.\d{2})?)\s+USD per user\s*\/\s*month, when paying annually/g;
+  for (const match of text.matchAll(re)) {
+    const plan = match[1]!;
+    if (seen.has(plan)) continue;
+    const struck = Number(match[2]);
+    const current = Number(match[3]);
+    const annual = Number(match[4]);
+    if (!(struck > current) || !(current > 0) || !(annual > 0)) continue;
+    seen.add(plan);
+    out.push({ plan, struck, current, annual });
+  }
+  return out;
+}
+
+export interface KlaviyoIntro {
+  plan: string;
+  monthly: number;
+  firstMonth: number;
+  profiles: number;
+}
+
+/** The Marketing plan shows $25 beside a first month of $1. The $1 is not the ongoing price. */
+export function klaviyoIntro(raw: string): KlaviyoIntro | undefined {
+  const text = plainText(raw);
+  const offer = text.match(/first month of an eligible Klaviyo Marketing Plan for just \$(\d+(?:\.\d{2})?)\s*,\s*for up to ([\d,]+) active profiles/i);
+  const pair = text.match(/\$(\d+(?:\.\d{2})?)\s+\$(\d+(?:\.\d{2})?)\s*\/\s*month/);
+  if (!offer || !pair) return undefined;
+  const firstMonth = Number(offer[1]);
+  const shown = [Number(pair[1]), Number(pair[2])];
+  if (!shown.includes(firstMonth)) return undefined;
+  const monthly = shown.find((amount) => amount !== firstMonth);
+  const profiles = Number(offer[2]!.replace(/,/g, ''));
+  if (monthly === undefined || !(monthly > firstMonth) || !(profiles > 0)) return undefined;
+  return { plan: 'Marketing', monthly, firstMonth, profiles };
+}
+
 /** Attach promo, first-year, list, and credit lines. Does not turn a fee into a plan price. */
 function learnworldsRates(raw: string): { plan: string; yearly: number; monthly: number }[] {
   const text = plainText(raw);
@@ -312,6 +363,37 @@ export function annotateSplits(pages: PricePage[], raw: string, product: string,
     const unit = row.each ? `/${row.each}` : '';
     pushLine(page, `The struck-through price is $${row.struck % 1 ? row.struck.toFixed(2) : row.struck}${unit}/month.`);
     if (row.note) pushLine(page, row.note);
+  }
+  const slackNote = /within the first 7 days of creating your team/i.test(plainText(raw))
+    ? 'The page states 50% off for the first 3 months when the plan is bought online within 7 days of creating a team.'
+    : 'The page states 50% off for the first 3 months.';
+  for (const row of slackOffers(raw)) {
+    add(row.plan, row.current, false, 'user');
+    add(row.plan, row.annual, true, 'user');
+    const monthly = findPage(next, row.plan, false);
+    const yearly = findPage(next, row.plan, true);
+    if (monthly) {
+      monthly.amount = row.current;
+      monthly.each = 'user';
+    }
+    if (yearly) {
+      yearly.amount = row.annual;
+      yearly.each = 'user';
+    }
+    const struck = `The struck-through price is $${row.struck % 1 ? row.struck.toFixed(2) : row.struck}/user/month.`;
+    if (monthly) pushLine(monthly, struck);
+    if (yearly) pushLine(yearly, struck);
+    if (monthly) pushLine(monthly, slackNote);
+    if (yearly) pushLine(yearly, slackNote);
+  }
+  const intro = klaviyoIntro(raw);
+  if (intro) {
+    add(intro.plan, intro.monthly, false);
+    const page = findPage(next, intro.plan, false);
+    if (page) {
+      page.amount = intro.monthly;
+      pushLine(page, `The first month is $${intro.firstMonth % 1 ? intro.firstMonth.toFixed(2) : intro.firstMonth}, for up to ${intro.profiles.toLocaleString('en-US')} active profiles.`);
+    }
   }
   return next;
 }

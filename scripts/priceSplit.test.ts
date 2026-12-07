@@ -140,3 +140,40 @@ test('the schema and the sentence name the same figures, and a fee is not an off
   assert.equal(isSplitView(credits), true);
   assert.deepEqual(priceOffers(credits).map((offer) => offer.price), ['49']);
 });
+
+test('a slack promo keeps the crossed-out price, the monthly price, and the annual price', async () => {
+  const slack: VendorPage = { id: 'slack', names: ['Slack'], url: 'https://slack.com/pricing', hosts: ['slack.com'] };
+  const html = [
+    'Pro Drive productivity 50% off for 3 months* $8.75 $4.38 USD per user / month, when paying monthly $7.25 USD per user / month, when paying annually',
+    'Business+ Scale 50% off for 3 months* $18 $9 USD per user / month, when paying monthly $15 USD per user / month, when paying annually',
+    'To be eligible you must purchase online within the first 7 days of creating your team.',
+  ].join(' ');
+  const pages = await pagesFromVendor(slack, html, '2026-12-07');
+  const pro = billingViews(pages).find((view) => view.plan === 'Pro');
+  assert.ok(pro);
+  const sentence = planSentence(pro);
+  assert.match(sentence, /\$4\.38\/user\/month billed monthly/);
+  assert.match(sentence, /\$7\.25\/user\/month billed yearly/);
+  assert.match(sentence, /struck-through price is \$8\.75\/user\/month/);
+  assert.match(sentence, /within 7 days of creating a team/);
+  assert.deepEqual(priceOffers(pro).map((offer) => offer.price).sort(), ['4.38', '7.25', '8.75']);
+  assert.equal(priceOffers(pro).some((offer) => offer.validThrough), false);
+  const plus = billingViews(pages).find((view) => view.plan === 'Business+');
+  assert.match(planSentence(plus!), /\$9\/user\/month billed monthly/);
+  assert.match(planSentence(plus!), /\$15\/user\/month billed yearly/);
+  assert.match(planSentence(plus!), /struck-through price is \$18\/user\/month/);
+});
+
+test('a klaviyo first month is not the ongoing price', async () => {
+  const klaviyo: VendorPage = { id: 'klaviyo', names: ['Klaviyo'], url: 'https://www.klaviyo.com/pricing', hosts: ['klaviyo.com'] };
+  const html = 'Recommended Marketing Scale across channels. $25 $1 /month Limited time: Get your first month of an eligible Klaviyo Marketing Plan for just $1, for up to 5,000 active profiles.';
+  const pages = await pagesFromVendor(klaviyo, html, '2026-12-07');
+  const view = billingViews(pages).find((item) => item.plan === 'Marketing');
+  assert.ok(view);
+  const sentence = planSentence(view);
+  assert.match(sentence, /\$25\/month billed monthly/);
+  assert.match(sentence, /The first month is \$1, for up to 5,000 active profiles/);
+  assert.deepEqual(priceOffers(view).map((offer) => offer.price).sort(), ['1', '25']);
+  assert.equal(priceOffers(view).some((offer) => offer.validThrough), false);
+  assert.equal(priceOffers(view).some((offer) => offer.price === '1' && offer.name === 'first month'), true);
+});
