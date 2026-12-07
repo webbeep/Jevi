@@ -72,7 +72,7 @@ test('a price label does not take another entity\'s photo, and a glued billing w
   const named = relabelPrices(plan, [{ n: 2, text: 'The Education blog. iCloud+ is $1.99 a month.', stated: 'Education', domain: 'apple.com' }]);
   assert.equal(named.type === 'tile' ? named.label : '', 'iCloud+');
   const term: CardNode = { type: 'tile', label: 'Monthly', value: '$41.50/mo', sub: '6 months at apple.com [1]', source: 1 };
-  const months = relabelPrices(term, [{ n: 1, text: 'AirPods Pro 3. Or $41.50/mo for 6 months.', stated: 'AirPods Pro 3', domain: 'apple.com' }]);
+  const months = relabelPrices(term, [{ n: 1, text: 'Buy AirPods Pro 3. Or $41.50/mo for 6 months.', stated: 'Buy AirPods Pro 3', domain: 'apple.com' }]);
   assert.equal(months.type === 'tile' ? months.label : '', 'AirPods Pro 3, 6 months');
 });
 

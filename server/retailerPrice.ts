@@ -63,7 +63,7 @@ function productNear(text: string): string | undefined {
   for (const line of text.split(/\n+/)) {
     const matches = line.matchAll(/\b((?:[A-Z]|[a-z][A-Z])[A-Za-z0-9+]+(?:[ \t]+(?:[A-Z0-9][A-Za-z0-9+]*|\d+[A-Za-z]?)){0,4})(?![A-Za-z0-9])/g);
     for (const match of matches) {
-      const phrase = match[1]!.trim();
+      const phrase = match[1]!.trim().replace(/^(?:Buy|Get|Shop|Order)\s+/, '');
       if (phrase.length < 3 || phrase.length > 48) continue;
       if (GENERIC_PLAN.test(phrase) || BILLING_WORD.test(phrase) || GLUED_LABEL.test(phrase) || SKIP_PHRASE.test(phrase)) continue;
       if (phrase.split(/[ \t]+/).every((word) => SKIP_PHRASE.test(word) || GENERIC_PLAN.test(word))) continue;
@@ -75,8 +75,9 @@ function productNear(text: string): string | undefined {
 
 function usableProduct(name: string | undefined): string | undefined {
   if (!name) return undefined;
-  if (GENERIC_PLAN.test(name) || BILLING_WORD.test(name) || GLUED_LABEL.test(name)) return undefined;
-  return name;
+  const stripped = name.replace(/^(?:Buy|Get|Shop|Order)\s+/, '');
+  if (GENERIC_PLAN.test(stripped) || BILLING_WORD.test(stripped) || GLUED_LABEL.test(stripped)) return undefined;
+  return stripped;
 }
 
 /**
