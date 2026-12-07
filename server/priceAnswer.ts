@@ -160,6 +160,7 @@ const SPLIT_VENDORS = new Set(['surfer', 'learnworlds', 'clickup', 'dropbox', 'h
 function needsSplitRefresh(vendorId: string, pages: readonly PricePage[], product: string): boolean {
   if (!SPLIT_VENDORS.has(vendorId)) return false;
   const mine = pages.filter((page) => page.product.toLowerCase() === product.toLowerCase());
+  if (vendorId === 'synthesia' && !mine.some((page) => page.plan.toLowerCase().startsWith('business'))) return true;
   if (mine.length === 0 || mine.every((page) => !page.extra?.length)) return true;
   return mine.some((page) => {
     const plan = page.plan.toLowerCase();
@@ -203,6 +204,21 @@ export async function serveVerifiedPrice(
   const vendor = vendorsNamed(query)[0];
   const canRead = Boolean(vendor && vendor.quote !== false);
   const refresh = Boolean(canRead && vendor && needsSplitRefresh(vendor.id, pages, stored?.product ?? vendor.names[0] ?? ''));
+  if (stored?.missing && refresh && vendor) {
+    try {
+      await refreshVendor(env, vendor);
+    } catch {
+      emitPrice(send, query, stored);
+      finish(send, stored, started, false);
+      return true;
+    }
+    const reread = priceReply(query, await listPricePages(env));
+    if (reread && (reread.hero || reread.missing)) {
+      emitPrice(send, query, reread);
+      finish(send, reread, started, false);
+      return true;
+    }
+  }
   if ((stored?.hero || stored?.missing) && stored) {
     emitPrice(send, query, stored);
     finish(send, stored, started, refresh);

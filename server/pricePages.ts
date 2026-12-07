@@ -393,7 +393,7 @@ async function readHtml(url: string): Promise<string> {
     signal: AbortSignal.timeout(8000),
   });
   if (!res.ok) throw new Error(String(res.status));
-  return (await res.text()).slice(0, 500_000);
+  return (await res.text()).slice(0, 1_500_000);
 }
 
 async function ready(env: Env): Promise<boolean> {
