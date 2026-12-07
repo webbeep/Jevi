@@ -7,7 +7,7 @@ import type { SearchResponse } from '../shared/types';
 import type { PricePage } from '../shared/pricePage';
 import { billingViews, checkedLabel, planBase, planSentence, type BillingView } from '../shared/pricePage';
 import { moneyText } from './askedTerm';
-import { listPricePages, rememberPricePages, vendorPagesNow } from './pricePages';
+import { forgetPriceSlugs, listPricePages, rememberPricePages, vendorPagesNow } from './pricePages';
 import type { Send } from './sse';
 import type { Env } from './util';
 import { vendorsNamed } from './vendorCatalog';
@@ -63,7 +63,7 @@ export function priceReply(query: string, pages: readonly PricePage[]): PriceRep
       source: hostLabel(page.vendorUrl),
     };
   }
-  const pool = mentioned.length ? mentioned : [];
+  const pool = mentioned.sort((a, b) => shortName(b.plan).length - shortName(a.plan).length);
   if (!pool.length) return undefined;
   const asked = digits(query);
   const bucket = asked.length ? pool.filter((view) => digits(view.plan).some((n) => asked.includes(n))) : [];
@@ -140,12 +140,27 @@ const SPLIT_VENDORS = new Set(['surfer', 'learnworlds', 'clickup', 'dropbox', 'h
 function needsSplitRefresh(vendorId: string, pages: readonly PricePage[], product: string): boolean {
   if (!SPLIT_VENDORS.has(vendorId)) return false;
   const mine = pages.filter((page) => page.product.toLowerCase() === product.toLowerCase());
-  return mine.length === 0 || mine.every((page) => !page.extra?.length);
+  if (mine.length === 0 || mine.every((page) => !page.extra?.length)) return true;
+  return mine.some((page) => {
+    const plan = page.plan.toLowerCase();
+    if (plan.includes('annual')) return false;
+    return mine.some((other) => other.plan.toLowerCase() === `${plan} annual` && (other.extra ?? []).some((line) => /regular price/i.test(line)));
+  });
 }
 
 async function refreshVendor(env: Env, vendor: ReturnType<typeof vendorsNamed>[number]): Promise<void> {
   const fresh = await vendorPagesNow(vendor);
-  if (fresh.length) await rememberPricePages(env, fresh);
+  if (!fresh.length) return;
+  await rememberPricePages(env, fresh);
+  const product = fresh[0]!.product;
+  const present = new Set(fresh.map((page) => page.plan.toLowerCase()));
+  const stale = (await listPricePages(env)).filter((page) => {
+    if (page.product !== product) return false;
+    const plan = page.plan.toLowerCase();
+    if (present.has(plan)) return false;
+    return present.has(`${plan} annual`) && !plan.includes('annual');
+  });
+  await forgetPriceSlugs(env, stale.map((page) => page.slug));
 }
 
 function finish(send: Send, reply: PriceReply, started: number, live: boolean): void {

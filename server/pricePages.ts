@@ -363,6 +363,14 @@ function unpackExtra(raw: unknown): { each?: string; extra?: string[] } {
   }
 }
 
+export async function forgetPriceSlugs(env: Env, slugs: readonly string[]): Promise<void> {
+  const db = d1(env);
+  if (!db || !slugs.length || !(await ready(env))) return;
+  for (const slug of slugs) {
+    await db.prepare(`DELETE FROM price_pages WHERE slug = ?1`).bind(slug).run();
+  }
+}
+
 export async function rememberPricePages(env: Env, pages: readonly PricePage[]): Promise<void> {
   const db = d1(env);
   if (!db || !(await ready(env))) return;

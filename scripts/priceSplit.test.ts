@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { VendorPage } from '../server/vendorCatalog.ts';
+import { priceReply } from '../server/priceAnswer.ts';
 import { pagesFromVendor } from '../server/pricePages.ts';
 import { creditPromos, hubspotPages, isFeeAmount, surferSplits, yearlyRegulars } from '../server/priceSplit.ts';
 import { billingViews, planSentence } from '../shared/pricePage.ts';
@@ -58,6 +59,16 @@ test('a struck price stays next to the current price', async () => {
   assert.match(sentence, /struck-through price is \$9\.99\/month/);
   assert.match(sentence, /3 free months/);
   assert.match(sentence, /December 8/);
+});
+
+test('the longer plan name is the one the question named', () => {
+  const pages = [
+    { slug: 'hubspot-professional', product: 'HubSpot', plan: 'Professional', amount: 100, period: 'month' as const, vendorUrl: 'https://www.hubspot.com/pricing/sales', checked: '2026-12-07', each: 'seat' },
+    { slug: 'hubspot-revenue-hub-professional-annual', product: 'HubSpot', plan: 'Revenue Hub Professional annual', amount: 57, period: 'month' as const, vendorUrl: 'https://www.hubspot.com/pricing/sales', checked: '2026-12-07', each: 'seat', extra: ['The page lists a previous price of $95/seat/month.'] },
+  ];
+  const reply = priceReply('What is the HubSpot Revenue Hub Professional price per seat per month when billed yearly?', pages);
+  assert.equal(reply?.plan, 'Revenue Hub Professional');
+  assert.equal(reply?.hero, '$57/seat');
 });
 
 test('an early termination fee is not the plan price', () => {
