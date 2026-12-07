@@ -155,6 +155,16 @@ test('a sourced plan price is watchable and an unsourced one is not', () => {
   }])), undefined);
 });
 
+test('a signed-out watch on a split card stays on the regular amount', () => {
+  const hit = watchTarget(card('ElevenLabs Starter', [
+    { type: 'hero', value: '$1', label: 'Starter', caption: 'ElevenLabs Starter costs $6/month billed monthly, the first month is $1' },
+    { type: 'text', text: 'ElevenLabs Starter costs $6/month billed monthly, the first month is $1, checked Dec 7, 2026 [1]' },
+  ]));
+  assert.equal(hit?.price, 6);
+  assert.equal(hit?.label, 'ElevenLabs Starter');
+  assert.equal(hit?.currency, 'USD');
+});
+
 test('email is refused when no mailer is bound', async () => {
   const { env } = mem();
   const res = await createWatch(await post({

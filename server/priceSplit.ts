@@ -4,7 +4,7 @@
  */
 
 import type { PricePage } from '../shared/pricePage';
-import { priceSlug } from '../shared/pricePage';
+import { moneyText, priceSlug } from '../shared/pricePage';
 
 export function plainText(raw: string): string {
   return raw
@@ -305,6 +305,125 @@ function learnworldsRates(raw: string): { plan: string; yearly: number; monthly:
   return out;
 }
 
+function tagAmount(raw: string, attr: string): number | undefined {
+  const match = raw.match(new RegExp(`${attr}=""[^>]*>\\$(\\d+(?:,\\d{3})*(?:\\.\\d+)?)`, 'i'));
+  return match ? Number(match[1]!.replace(/,/g, '')) : undefined;
+}
+
+/** ElevenLabs states a first month, the monthly price after it, and a yearly rate. December 15 has no year. */
+export function elevenLabsPlans(raw: string): { plan: string; firstMonth: number; monthly: number; yearlyNow: number; yearlyRegular: number; yearlyTotal: number; ends?: string }[] {
+  const out: { plan: string; firstMonth: number; monthly: number; yearlyNow: number; yearlyRegular: number; yearlyTotal: number; ends?: string }[] = [];
+  for (const plan of ['Starter', 'Creator']) {
+    const at = raw.indexOf(`>${plan}</h3>`);
+    if (at < 0) continue;
+    const slice = raw.slice(at, at + 2500);
+    const first = slice.match(/\$(\d+(?:\.\d+)?)(?:<\/span>)?<span[^>]*>\s*first month/i);
+    const then = slice.match(/Then \$(\d+(?:\.\d+)?) per month/i);
+    const total = slice.match(/Billed yearly, \$(\d+(?:\.\d+)?) a year/i);
+    const regular = slice.match(/regular price<\/span>\s*(?:<!--[^>]*-->)?\s*\$(\d+(?:\.\d+)?)/i);
+    const now = slice.match(/, now<\/span><\/span><div[^>]*>[\s\S]{0,240}?<span[^>]*>\$(\d+(?:\.\d+)?)<\/span><span[^>]*>\/mo/i);
+    if (!first || !then || !total || !regular || !now) continue;
+    const row = {
+      plan,
+      firstMonth: Number(first[1]),
+      monthly: Number(then[1]),
+      yearlyNow: Number(now[1]),
+      yearlyRegular: Number(regular[1]),
+      yearlyTotal: Number(total[1]),
+    };
+    if (plan === 'Starter' && /Ends December 15\b/.test(raw) && !/Ends December 15,\s*20\d{2}/.test(raw)) {
+      out.push({ ...row, ends: 'December 15' });
+    } else {
+      out.push(row);
+    }
+  }
+  return out;
+}
+
+/** Sortly's yearly figure is the first-year rate. The page states no dollar for the later 20% discount. */
+export function sortlyPlans(raw: string): { plan: string; monthly: number; yearly: number; total: number }[] {
+  const out: { plan: string; monthly: number; yearly: number; total: number }[] = [];
+  for (const plan of ['Advanced', 'Ultra', 'Premium']) {
+    const match = raw.match(new RegExp(`${plan}\\s*</h2>[\\s\\S]{0,900}?price monthly">\\$(\\d+)[\\s\\S]{0,240}?price yearly">\\$(\\d+)[\\s\\S]{0,700}?Billed at \\$(\\d+)/yr`, 'i'));
+    if (!match) continue;
+    out.push({ plan, monthly: Number(match[1]), yearly: Number(match[2]), total: Number(match[3]) });
+  }
+  return out;
+}
+
+function otterBase(raw: string, attr: string): number | undefined {
+  let from = 0;
+  while (from < raw.length) {
+    const at = raw.indexOf(`${attr}=""`, from);
+    if (at < 0) return undefined;
+    const back = raw.slice(Math.max(0, at - 1200), at);
+    const base = back.lastIndexOf('data-pricing-base');
+    const india = back.lastIndexOf('data-pricing-discount');
+    from = at + attr.length;
+    if (india > base) continue;
+    const chunk = raw.slice(at, at + 280);
+    const money = chunk.match(/\$(\d+)(?:<sup[^>]*>\.(\d+))?/);
+    if (!money) continue;
+    return money[2] ? Number(`${money[1]}.${money[2]}`) : Number(money[1]);
+  }
+  return undefined;
+}
+
+/** Otter's US price is the base price. The India-card price is not the US price. */
+export function otterPlans(raw: string): { plan: string; monthly: number; yearly?: number; intro?: number }[] {
+  const out: { plan: string; monthly: number; yearly?: number; intro?: number }[] = [];
+  const proMonthly = otterBase(raw, 'data-pricing-pro-monthly');
+  const proYearly = otterBase(raw, 'data-pricing-pro-annual');
+  if (proMonthly !== undefined) out.push({ plan: 'Pro', monthly: proMonthly, ...(proYearly !== undefined ? { yearly: proYearly } : {}) });
+  const businessAt = raw.indexOf('data-pricing-business-monthly=""');
+  if (businessAt >= 0) {
+    const before = raw.slice(Math.max(0, businessAt - 280), businessAt);
+    const after = raw.slice(businessAt, businessAt + 700);
+    const old = before.match(/pricing_plan-old-price[\s\S]{0,160}\$(\d+)/);
+    const intro = after.match(/\$(\d+)(?:<sup[^>]*>\.(\d+))?/);
+    const months = /20%\s*off for 3/i.test(after);
+    if (old && intro && months) {
+      const yearly = otterBase(raw, 'data-pricing-business-annual');
+      out.push({
+        plan: 'Business',
+        monthly: Number(old[1]),
+        intro: intro[2] ? Number(`${intro[1]}.${intro[2]}`) : Number(intro[1]),
+        ...(yearly !== undefined ? { yearly } : {}),
+      });
+    }
+  }
+  return out;
+}
+
+/** Synthesia plan cards. A countdown is not a calendar date. */
+export function synthesiaPlans(raw: string): { plan: string; monthly: number; firstMonth: number; yearly: number; total: number; holiday?: number }[] {
+  const specs = [
+    { plan: 'Starter', key: 'starter' },
+    { plan: 'Pro', key: 'creator' },
+    { plan: 'Business', key: 'business' },
+  ];
+  const out: { plan: string; monthly: number; firstMonth: number; yearly: number; total: number; holiday?: number }[] = [];
+  for (const spec of specs) {
+    const monthly = tagAmount(raw, `monthly-price-${spec.key}`);
+    const firstMonth = tagAmount(raw, `first-month-price-${spec.key}`);
+    const yearly = tagAmount(raw, `yearly-per-month-${spec.key}`);
+    const total = tagAmount(raw, `yearly-price-${spec.key}`);
+    if (monthly === undefined || firstMonth === undefined || yearly === undefined || total === undefined) continue;
+    const holiday = spec.plan === 'Pro' && /Get Pro for \$19\b/.test(raw) ? 19 : undefined;
+    out.push({ plan: spec.plan, monthly, firstMonth, yearly, total, ...(holiday !== undefined ? { holiday } : {}) });
+  }
+  return out;
+}
+
+function retainPlans(pages: PricePage[], names: readonly string[]): PricePage[] {
+  const allowed = new Set<string>();
+  for (const name of names) {
+    allowed.add(name.toLowerCase());
+    allowed.add(`${name.toLowerCase()} annual`);
+  }
+  return pages.filter((page) => allowed.has(page.plan.toLowerCase()));
+}
+
 export function annotateSplits(pages: PricePage[], raw: string, product: string, vendorUrl: string, checked: string): PricePage[] {
   const next = pages.filter((page) => !isFeeAmount(raw, page.amount) || /fee/i.test(page.plan));
   const add = (plan: string, amount: number, yearly: boolean, each?: string) => {
@@ -409,6 +528,97 @@ export function annotateSplits(pages: PricePage[], raw: string, product: string,
     if (page) {
       page.amount = intro.monthly;
       pushLine(page, `The first month is $${intro.firstMonth % 1 ? intro.firstMonth.toFixed(2) : intro.firstMonth}, for up to ${intro.profiles.toLocaleString('en-US')} active profiles.`);
+    }
+  }
+  if (/elevenlabs/i.test(product)) {
+    const rows = elevenLabsPlans(raw);
+    if (rows.length) {
+      for (const row of rows) {
+        add(row.plan, row.monthly, false);
+        add(row.plan, row.yearlyNow, true);
+        const monthly = findPage(next, row.plan, false);
+        const yearly = findPage(next, row.plan, true);
+        if (monthly) monthly.amount = row.monthly;
+        if (yearly) yearly.amount = row.yearlyNow;
+        if (monthly) {
+          pushLine(monthly, `The first month is ${moneyText(row.firstMonth)}.`);
+          pushLine(monthly, `The regular price when billed yearly is ${moneyText(row.yearlyRegular)}/month.`);
+          pushLine(monthly, `The yearly total is ${moneyText(row.yearlyTotal)}.`);
+          if (row.ends) pushLine(monthly, `The offer ends ${row.ends}.`);
+        }
+        if (yearly && /2 months free/i.test(raw.slice(raw.indexOf(`>${row.plan}</h3>`), raw.indexOf(`>${row.plan}</h3>`) + 2500))) {
+          pushLine(yearly, 'The yearly plan includes 2 months free.');
+        }
+      }
+      return retainPlans(next, rows.map((row) => row.plan));
+    }
+  }
+  if (/sortly/i.test(product)) {
+    const rows = sortlyPlans(raw);
+    const footnote = /50% discount applies only to first year of new customer subscriptions/i.test(raw)
+      ? 'The page says the 50% discount applies only to the first year of a new subscription, and after the first year a 20% discount applies to yearly plans.'
+      : '';
+    if (rows.length) {
+      for (const row of rows) {
+        add(row.plan, row.monthly, false);
+        add(row.plan, row.yearly, true);
+        const monthly = findPage(next, row.plan, false);
+        const yearly = findPage(next, row.plan, true);
+        if (monthly) monthly.amount = row.monthly;
+        if (yearly) yearly.amount = row.yearly;
+        if (monthly) {
+          pushLine(monthly, `The first year is ${moneyText(row.total)} a year.`);
+          if (footnote) pushLine(monthly, footnote);
+        }
+      }
+      return retainPlans(next, rows.map((row) => row.plan));
+    }
+  }
+  if (/otter/i.test(product)) {
+    const rows = otterPlans(raw);
+    if (rows.length) {
+      for (const row of rows) {
+        add(row.plan, row.monthly, false, 'user');
+        const monthly = findPage(next, row.plan, false);
+        if (monthly) {
+          monthly.amount = row.monthly;
+          monthly.each = 'user';
+        }
+        if (row.intro !== undefined && row.yearly !== undefined) {
+          add(row.plan, row.yearly, true, 'user');
+          const yearly = findPage(next, row.plan, true);
+          if (yearly) {
+            yearly.amount = row.yearly;
+            yearly.each = 'user';
+          }
+        }
+        if (monthly && row.intro !== undefined) {
+          const who = /first-time subscribers only/i.test(raw) ? ' for first-time subscribers only' : '';
+          pushLine(monthly, `The first 3 months are ${moneyText(row.intro)}/user${who}.`);
+        } else if (monthly && row.yearly !== undefined) {
+          pushLine(monthly, `The yearly price is ${moneyText(row.yearly)}/user/month.`);
+        }
+      }
+      return retainPlans(next, rows.map((row) => row.plan));
+    }
+  }
+  if (/synthesia/i.test(product)) {
+    const rows = synthesiaPlans(raw);
+    if (rows.length) {
+      for (const row of rows) {
+        add(row.plan, row.monthly, false);
+        add(row.plan, row.yearly, true);
+        const monthly = findPage(next, row.plan, false);
+        const yearly = findPage(next, row.plan, true);
+        if (monthly) monthly.amount = row.monthly;
+        if (yearly) yearly.amount = row.yearly;
+        if (monthly) {
+          pushLine(monthly, `The first month is ${moneyText(row.firstMonth)}.`);
+          pushLine(monthly, `The yearly total is ${moneyText(row.total)}.`);
+          if (row.holiday !== undefined) pushLine(monthly, `The holiday price is ${moneyText(row.holiday)}.`);
+        }
+      }
+      return retainPlans(next, rows.map((row) => row.plan));
     }
   }
   return next;

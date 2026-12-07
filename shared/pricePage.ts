@@ -171,9 +171,15 @@ export function planSentence(view: BillingView): string {
   else if (view.yearlyTotal !== undefined) costs.push(`${moneyText(view.yearlyTotal)} billed yearly`);
   if (view.once !== undefined && costs.length === 0) costs.push(moneyText(view.once));
   const name = `${view.product} ${view.plan}`.trim();
-  const parts = [costs.length ? `${name} costs ${costs.join(', ')}` : name, ...(view.extra ?? [])]
-    .map((part) => part.replace(/\.+$/, ''));
-  return `${parts.join('. ')}, checked ${checkedLabel(view.checked)}`;
+  const extras = view.extra ?? [];
+  const fees = extras.filter((line) => FEE_LINE.test(line));
+  const rest = extras.filter((line) => !FEE_LINE.test(line));
+  const lead = costs.length ? `${name} costs ${costs.join(', ')}` : name;
+  const continued = rest.map((line) => line.replace(/\.+$/, '').replace(/^The /, 'the '));
+  const sentence = [lead, ...continued].join(', ');
+  const feeText = fees.map((line) => line.replace(/\.+$/, '')).join('. ');
+  const body = feeText ? `${sentence}. ${feeText}` : sentence;
+  return `${body}, checked ${checkedLabel(view.checked)}`;
 }
 
 export function basisLines(view: BillingView): string[] {
@@ -239,7 +245,7 @@ export function priceMarkdown(page: PricePage): string {
   return `# ${page.product} ${page.plan}\n\n${pricePhrase(page)}\n\nVendor: ${page.vendorUrl}\n\nChecked: ${page.checked.slice(0, 10)}\n`;
 }
 
-const SPLIT_WORD = /first year|first month|cyber week|regular price|list price|struck-through|previous price|free months|early termination|\bfee\b|\buntil\b/i;
+const SPLIT_WORD = /first 3 months|first year|first month|cyber week|regular price|list price|struck-through|previous price|holiday price|yearly total|yearly price|free months|early termination|\bfee\b|\buntil\b/i;
 const FEE_LINE = /early termination|\bonboarding\b|\bfee\b/i;
 const CREDIT_LINE = /\bcredits?\b/i;
 const MONTH_NAME = '(?:January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)';
@@ -291,7 +297,7 @@ export function priceOffers(view: BillingView): PriceOffer[] {
   if (view.once !== undefined && offers.length === 0) push('once', view.once);
   for (const line of view.extra ?? []) {
     if (CREDIT_LINE.test(line) || FEE_LINE.test(line)) continue;
-    const label = line.match(/first year|first month|cyber week|regular price|list price|struck-through price|previous price/i)?.[0];
+    const label = line.match(/first 3 months|first year|first month|cyber week|regular price|list price|struck-through price|previous price|holiday price|yearly total|yearly price/i)?.[0];
     const amount = line.match(/\$(\d+(?:,\d{3})*(?:\.\d{2})?)/);
     if (!label || !amount) continue;
     push(label, Number(amount[1]!.replace(/,/g, '')));

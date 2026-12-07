@@ -85,14 +85,24 @@ export function priceReply(query: string, pages: readonly PricePage[]): PriceRep
 function askedAside(query: string, view: BillingView): number | undefined {
   const lines = (view.extra ?? []).join(' ');
   const first = lines.match(/first year is \$(\d+(?:,\d{3})*(?:\.\d{2})?)/i);
+  const three = lines.match(/first 3 months are \$(\d+(?:,\d{3})*(?:\.\d{2})?)/i);
+  const introMonth = lines.match(/first month is \$(\d+(?:,\d{3})*(?:\.\d{2})?)/i);
   const cyber = lines.match(/Cyber Week is \$(\d+(?:,\d{3})*(?:\.\d{2})?)/i);
+  const holiday = lines.match(/holiday price is \$(\d+(?:,\d{3})*(?:\.\d{2})?)/i);
+  const total = lines.match(/yearly total is \$(\d+(?:,\d{3})*(?:\.\d{2})?)/i);
+  const yearlyPrice = lines.match(/yearly price is \$(\d+(?:,\d{3})*(?:\.\d{2})?)/i);
   const list = lines.match(/list price is \$(\d+(?:,\d{3})*(?:\.\d{2})?)/i);
-  const regular = lines.match(/regular price is \$(\d+(?:,\d{3})*(?:\.\d{2})?)/i);
+  const regular = lines.match(/regular price(?:\s+\w+){0,4}\s+is \$(\d+(?:,\d{3})*(?:\.\d{2})?)/i);
   const struck = lines.match(/struck-through price is \$(\d+(?:,\d{3})*(?:\.\d{2})?)/i);
   const was = lines.match(/previous price of \$(\d+(?:,\d{3})*(?:\.\d{2})?)/i);
   const pick = (match: RegExpMatchArray | null) => (match ? Number(match[1]!.replace(/,/g, '')) : undefined);
+  if (/\bfirst 3 months\b/i.test(query)) return pick(three);
+  if (/\bfirst[- ]month\b/i.test(query)) return pick(introMonth);
   if (/\bfirst[- ]year\b/i.test(query)) return pick(first);
   if (/\bcyber\b/i.test(query)) return pick(cyber);
+  if (/\bholiday\b/i.test(query)) return pick(holiday);
+  if (/\byearly total\b/i.test(query)) return pick(total);
+  if (/\byearly price\b/i.test(query)) return pick(yearlyPrice);
   if (/\blist price\b|\bstruck\b/i.test(query)) return pick(list) ?? pick(struck);
   if (/\bregular price\b/i.test(query) && regular) return pick(regular);
   if (/\bwas\b|\bprevious price\b/i.test(query)) return pick(was);
@@ -145,7 +155,7 @@ function emitPrice(send: Send, query: string, reply: PriceReply): void {
   }
 }
 
-const SPLIT_VENDORS = new Set(['surfer', 'learnworlds', 'clickup', 'dropbox', 'hubspot', 'keap', 'slack', 'klaviyo']);
+const SPLIT_VENDORS = new Set(['surfer', 'learnworlds', 'clickup', 'dropbox', 'hubspot', 'keap', 'slack', 'klaviyo', 'elevenlabs', 'sortly', 'otter', 'synthesia']);
 
 function needsSplitRefresh(vendorId: string, pages: readonly PricePage[], product: string): boolean {
   if (!SPLIT_VENDORS.has(vendorId)) return false;
