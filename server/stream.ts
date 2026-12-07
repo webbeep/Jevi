@@ -3024,7 +3024,7 @@ export async function runStream(raw: StreamRequest, env: Env, rawSend: Send, opt
           if (opts?.typed && opts.typed !== req.query) send('rewrite', { query: req.query });
           if (await serveCachedHow(send, req.query, started)) return;
           if (await serveVerifiedFact(send, req.query, started)) return;
-          if (await serveVerifiedPrice(send, env, req.query, started)) return;
+          if (await serveVerifiedPrice(send, env, req.query, started, scope.waitUntil)) return;
           await searchAndDesign(send, env, req.query, req.freshness, req.context, started, scope);
           return;
         case 'design':

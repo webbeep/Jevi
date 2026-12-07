@@ -5,7 +5,7 @@
 
 import type { SearchResponse } from '../shared/types';
 import type { PricePage } from '../shared/pricePage';
-import { basisLines, billingViews, checkedLabel, planBase, type BillingView } from '../shared/pricePage';
+import { billingViews, checkedLabel, planBase, planSentence, type BillingView } from '../shared/pricePage';
 import { moneyText } from './askedTerm';
 import { listPricePages, rememberPricePages, vendorPagesNow } from './pricePages';
 import type { Send } from './sse';
@@ -72,21 +72,40 @@ export function priceReply(query: string, pages: readonly PricePage[]): PriceRep
   return replyFrom(query, view);
 }
 
+function askedAside(query: string, view: BillingView): number | undefined {
+  const lines = (view.extra ?? []).join(' ');
+  const first = lines.match(/first year is \$(\d+(?:,\d{3})*(?:\.\d{2})?)/i);
+  const cyber = lines.match(/Cyber Week is \$(\d+(?:,\d{3})*(?:\.\d{2})?)/i);
+  const list = lines.match(/list price is \$(\d+(?:,\d{3})*(?:\.\d{2})?)/i);
+  const regular = lines.match(/regular price is \$(\d+(?:,\d{3})*(?:\.\d{2})?)/i);
+  const struck = lines.match(/struck-through price is \$(\d+(?:,\d{3})*(?:\.\d{2})?)/i);
+  const was = lines.match(/previous price of \$(\d+(?:,\d{3})*(?:\.\d{2})?)/i);
+  const pick = (match: RegExpMatchArray | null) => (match ? Number(match[1]!.replace(/,/g, '')) : undefined);
+  if (/\bfirst[- ]year\b/i.test(query)) return pick(first);
+  if (/\bcyber\b/i.test(query)) return pick(cyber);
+  if (/\blist price\b|\bstruck\b/i.test(query)) return pick(list) ?? pick(struck);
+  if (/\bregular price\b/i.test(query) && regular) return pick(regular);
+  if (/\bwas\b|\bprevious price\b/i.test(query)) return pick(was);
+  return undefined;
+}
+
 function replyFrom(query: string, view: BillingView): PriceReply {
-  const lines = basisLines(view);
-  const yearly = /\b(?:yearly|annually|annual)\b/i.test(query);
+  const yearly = /\b(?:yearly|annually|annual|per year)\b/i.test(query);
   const monthly = /\bmonthly\b/i.test(query) || /\beach month\b/i.test(query);
+  const aside = askedAside(query, view);
   let hero: string | undefined;
-  if (yearly && !monthly && view.yearlyPerMonth !== undefined) hero = moneyText(view.yearlyPerMonth);
+  if (aside !== undefined) hero = moneyText(aside);
+  else if (yearly && !monthly && view.yearlyPerMonth !== undefined) hero = moneyText(view.yearlyPerMonth);
   else if (yearly && !monthly && view.yearlyTotal !== undefined) hero = moneyText(view.yearlyTotal);
   else if (view.monthly !== undefined && (monthly || !yearly)) hero = moneyText(view.monthly);
   else if (view.yearlyPerMonth !== undefined) hero = moneyText(view.yearlyPerMonth);
   else if (view.yearlyTotal !== undefined) hero = moneyText(view.yearlyTotal);
+  if (hero && view.each) hero = `${hero}/${view.each}`;
   return {
     product: view.product,
     plan: view.plan,
     hero,
-    caption: lines.join(' · '),
+    caption: planSentence(view),
     url: view.vendorUrl,
     source: hostLabel(view.vendorUrl),
   };
@@ -97,24 +116,7 @@ export function mayBeVendorPrice(query: string): boolean {
   return vendorsNamed(query).length === 1 && /\b(?:price|cost|costs|how much|per month|a month|\/mo)\b/i.test(query);
 }
 
-/** Sends the verified price card. A miss leaves the live path to run. */
-export async function serveVerifiedPrice(send: Send, env: Env, query: string, started: number): Promise<boolean> {
-  if (!mayBeVendorPrice(query)) return false;
-  const pages = await listPricePages(env);
-  let reply = priceReply(query, pages);
-  if (!reply) {
-    const vendor = vendorsNamed(query)[0];
-    if (vendor && vendor.quote !== false) {
-      try {
-        const fresh = await vendorPagesNow(vendor);
-        reply = priceReply(query, fresh);
-        if (reply) await rememberPricePages(env, fresh);
-      } catch {
-        reply = undefined;
-      }
-    }
-  }
-  if (!reply || (!reply.missing && !reply.hero)) return false;
+function emitPrice(send: Send, query: string, reply: PriceReply): void {
   const search: SearchResponse = {
     query,
     freshness: 'any',
@@ -131,9 +133,60 @@ export async function serveVerifiedPrice(send: Send, env: Env, query: string, st
     send('node', { index: 0, node: { type: 'hero', value: reply.hero, label: reply.plan, caption: reply.caption } });
     send('node', { index: 1, node: { type: 'text', text: `${reply.caption} [1]` } });
   }
+}
+
+const SPLIT_VENDORS = new Set(['surfer', 'learnworlds', 'clickup', 'dropbox', 'hubspot']);
+
+function needsSplitRefresh(vendorId: string, pages: readonly PricePage[], product: string): boolean {
+  if (!SPLIT_VENDORS.has(vendorId)) return false;
+  const mine = pages.filter((page) => page.product.toLowerCase() === product.toLowerCase());
+  return mine.length === 0 || mine.every((page) => !page.extra?.length);
+}
+
+async function refreshVendor(env: Env, vendor: ReturnType<typeof vendorsNamed>[number]): Promise<void> {
+  const fresh = await vendorPagesNow(vendor);
+  if (fresh.length) await rememberPricePages(env, fresh);
+}
+
+function finish(send: Send, reply: PriceReply, started: number, live: boolean): void {
   send('node', { index: 2, node: { type: 'links', items: [{ source: 1, label: reply.source }] } });
   send('node', { index: 3, node: { type: 'citations', refs: [1] } });
-  send('done', { engine: 'composed', removed: 0, pagesRead: 1, ms: Date.now() - started });
+  send('done', { engine: 'composed', removed: 0, pagesRead: 1, ms: Date.now() - started, ...(live ? { live: true } : {}) });
+}
+
+/** Sends the verified price card. A stored card is flushed before the live page is read again. */
+export async function serveVerifiedPrice(
+  send: Send,
+  env: Env,
+  query: string,
+  started: number,
+  waitUntil?: (promise: Promise<unknown>) => void,
+): Promise<boolean> {
+  if (!mayBeVendorPrice(query)) return false;
+  const pages = await listPricePages(env);
+  const stored = priceReply(query, pages);
+  const vendor = vendorsNamed(query)[0];
+  const canRead = Boolean(vendor && vendor.quote !== false);
+  const refresh = Boolean(canRead && vendor && needsSplitRefresh(vendor.id, pages, stored?.product ?? vendor.names[0] ?? ''));
+  if ((stored?.hero || stored?.missing) && stored) {
+    emitPrice(send, query, stored);
+    finish(send, stored, started, refresh);
+    if (refresh && vendor) {
+      const job = refreshVendor(env, vendor).catch(() => undefined);
+      if (waitUntil) waitUntil(job);
+    }
+    return true;
+  }
+  if (!canRead || !vendor) return false;
+  try {
+    await refreshVendor(env, vendor);
+  } catch {
+    return false;
+  }
+  const reply = priceReply(query, await listPricePages(env));
+  if (!reply || (!reply.missing && !reply.hero)) return false;
+  emitPrice(send, query, reply);
+  finish(send, reply, started, false);
   return true;
 }
 

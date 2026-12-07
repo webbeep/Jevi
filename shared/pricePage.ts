@@ -14,6 +14,10 @@ export interface PricePage {
   checked: string;
   /** Day the vendor's own page said the plans changed, when that day is inside 90 days. */
   changed?: string;
+  /** seat or user, when the figure is not a flat price. */
+  each?: string;
+  /** Other figures the same page states: first year, list price, a promo, a credit offer. */
+  extra?: string[];
 }
 
 export function priceSlug(product: string, plan: string): string {
@@ -116,6 +120,8 @@ export interface BillingView {
   vendorUrl: string;
   checked: string;
   changed?: string;
+  each?: string;
+  extra?: string[];
   slugs: string[];
 }
 
@@ -140,6 +146,8 @@ export function billingViews(pages: readonly PricePage[]): BillingView[] {
     view.slugs.push(page.slug);
     if (page.checked > view.checked) view.checked = page.checked;
     if (page.changed && (!view.changed || page.changed > view.changed)) view.changed = page.changed;
+    if (page.each) view.each = page.each;
+    if (page.extra?.length) view.extra = [...new Set([...(view.extra ?? []), ...page.extra])];
     const yearlyName = /\bannual\b/i.test(page.plan);
     if (yearlyName && page.period === 'month') view.yearlyPerMonth = page.amount;
     else if (page.period === 'month') view.monthly = page.amount;
@@ -152,15 +160,20 @@ export function billingViews(pages: readonly PricePage[]): BillingView[] {
 
 /** "billed monthly $X" and "billed yearly $Y/mo" only when that figure is stored. */
 /** One sentence a reader can quote without the rest of the page. */
+function rate(amount: number, each: string | undefined): string {
+  return each ? `${moneyText(amount)}/${each}/month` : `${moneyText(amount)}/month`;
+}
+
 export function planSentence(view: BillingView): string {
   const costs: string[] = [];
-  if (view.monthly !== undefined) costs.push(`${moneyText(view.monthly)}/month billed monthly`);
-  if (view.yearlyPerMonth !== undefined) costs.push(`${moneyText(view.yearlyPerMonth)}/month billed yearly`);
+  if (view.monthly !== undefined) costs.push(`${rate(view.monthly, view.each)} billed monthly`);
+  if (view.yearlyPerMonth !== undefined) costs.push(`${rate(view.yearlyPerMonth, view.each)} billed yearly`);
   else if (view.yearlyTotal !== undefined) costs.push(`${moneyText(view.yearlyTotal)} billed yearly`);
   if (view.once !== undefined && costs.length === 0) costs.push(moneyText(view.once));
   const name = `${view.product} ${view.plan}`.trim();
-  if (!costs.length) return `${name}, checked ${checkedLabel(view.checked)}`;
-  return `${name} costs ${costs.join(', ')}, checked ${checkedLabel(view.checked)}`;
+  const parts = [costs.length ? `${name} costs ${costs.join(', ')}` : name, ...(view.extra ?? [])]
+    .map((part) => part.replace(/\.+$/, ''));
+  return `${parts.join('. ')}, checked ${checkedLabel(view.checked)}`;
 }
 
 export function basisLines(view: BillingView): string[] {

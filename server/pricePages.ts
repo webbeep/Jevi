@@ -16,6 +16,7 @@ import type { Env } from './util';
 import type { AnswerCard, CardNode } from '../shared/card';
 import { citedFigure } from '../shared/citedFigure';
 import { amountAppears, junkSlug, ownHost, plansChangedOn, priceSlug, questionTitle, settlePrices, type PricePage, type PricePeriod } from '../shared/pricePage';
+import { annotateSplits, hubspotPages, isFeeAmount, type HubPayload } from './priceSplit';
 import { vendorsNamed } from './vendorCatalog';
 
 export const PRICE_CAP = 300;
@@ -57,6 +58,7 @@ function planLabel(product: string, label: string, annual: boolean): string {
 function draft(product: string, plan: string, amount: number, period: PricePeriod, vendorUrl: string, html: string, checked: string): PricePage | undefined {
   if (!plan || /^(monthly|annual|price|listed)$/i.test(plan)) return undefined;
   if (!amountAppears(html, amount)) return undefined;
+  if (isFeeAmount(html, amount)) return undefined;
   const slug = priceSlug(product, plan);
   if (!slug || junkSlug(slug)) return undefined;
   if (!Number.isFinite(amount) || amount < 0 || amount > 100000) return undefined;
@@ -134,7 +136,7 @@ export async function pagesFromVendor(vendor: VendorPage, html: string, checked:
     const base = page.plan.replace(/\s+annual$/i, '').toLowerCase();
     return !out.some((other) => other.plan.replace(/\s+annual$/i, '').toLowerCase() === base && other.amount < page.amount);
   });
-  return settlePrices(kept);
+  return settlePrices(annotateSplits(kept, html, product, vendor.url, checked));
 }
 
 const SKIP_PLAN = new Set(['starting', 'select', 'save', 'monthly', 'annual', 'yearly', 'price', 'plan', 'popular', 'for', 'email', 'month', 'the', 'and', 'with', 'new', 'get', 'try', 'usd', 'per', 'user', 'regular']);
@@ -314,25 +316,65 @@ export function pageFromPhone(maker: string, model: string, url: string, html: s
   return draft(maker, product, amount, 'once', url, html, checked);
 }
 
+const HUBSPOT_GROUPS = 'https://app.hubspot.com/api/chirp-frontend-global/v1/gateway/com.hubspot.buying.rpc.PublicProductRpc/getPublicProductGroups?hs_static_app=pricing-pages-ui-public-app';
+
+async function hubspotOfficial(vendorUrl: string, checked: string): Promise<PricePage[]> {
+  const res = await fetch(HUBSPOT_GROUPS, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', accept: 'application/json', 'user-agent': BROWSER_UA },
+    body: JSON.stringify({ productGroup: 'SALES', currencyCode: 'USD', browserLocale: 'en-us' }),
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!res.ok) return [];
+  const body = await res.json() as { data?: HubPayload };
+  return hubspotPages(body.data ?? {}, vendorUrl, checked);
+}
+
 /** Read the vendor pricing page and return the rates it states, including an add-on the stored table missed. */
 export async function vendorPagesNow(vendor: VendorPage): Promise<PricePage[]> {
-  const html = await readHtml(vendor.url);
-  return pagesFromVendor(vendor, html, new Date().toISOString().slice(0, 10));
+  const checked = new Date().toISOString().slice(0, 10);
+  let pages: PricePage[] = [];
+  try {
+    const html = await readHtml(vendor.url);
+    pages = await pagesFromVendor(vendor, html, checked);
+  } catch (err) {
+    if (vendor.id !== 'hubspot') throw err;
+  }
+  if (vendor.id !== 'hubspot') return pages;
+  const official = await hubspotOfficial(vendor.url, checked).catch(() => []);
+  const seen = new Set(official.map((page) => page.slug));
+  return [...official, ...pages.filter((page) => !seen.has(page.slug))];
 }
 
 /** Insert rows the vendor page just stated. Does not delete any other row. */
+function packExtra(page: PricePage): string | null {
+  if (!page.each && !page.extra?.length) return null;
+  return JSON.stringify({ each: page.each, lines: page.extra ?? [] });
+}
+
+function unpackExtra(raw: unknown): { each?: string; extra?: string[] } {
+  if (typeof raw !== 'string' || !raw) return {};
+  try {
+    const parsed = JSON.parse(raw) as { each?: unknown; lines?: unknown };
+    const lines = Array.isArray(parsed.lines) ? parsed.lines.filter((line): line is string => typeof line === 'string' && line.length > 0) : [];
+    return { each: typeof parsed.each === 'string' ? parsed.each : undefined, extra: lines.length ? lines : undefined };
+  } catch {
+    return {};
+  }
+}
+
 export async function rememberPricePages(env: Env, pages: readonly PricePage[]): Promise<void> {
   const db = d1(env);
   if (!db || !(await ready(env))) return;
   for (const page of pages) {
     await db.prepare(
-      `INSERT INTO price_pages (slug, product, plan, amount, period, vendor_url, checked, changed)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+      `INSERT INTO price_pages (slug, product, plan, amount, period, vendor_url, checked, changed, extra)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
        ON CONFLICT(slug) DO UPDATE SET
          product = excluded.product, plan = excluded.plan, amount = excluded.amount,
          period = excluded.period, vendor_url = excluded.vendor_url, checked = excluded.checked,
-         changed = excluded.changed`,
-    ).bind(page.slug, page.product, page.plan, page.amount, page.period, page.vendorUrl, page.checked, page.changed ?? null).run();
+         changed = excluded.changed, extra = excluded.extra`,
+    ).bind(page.slug, page.product, page.plan, page.amount, page.period, page.vendorUrl, page.checked, page.changed ?? null, packExtra(page)).run();
   }
 }
 
@@ -353,8 +395,13 @@ async function ready(env: Env): Promise<boolean> {
   await db.prepare(LANDINGS).bind().run();
   await db.prepare(CRAWLERS).bind().run();
   await db.prepare(GONE).bind().run();
-  try {
+    try {
     await db.prepare(`ALTER TABLE price_pages ADD COLUMN changed TEXT`).bind().run();
+  } catch {
+    /* the column is already there */
+  }
+  try {
+    await db.prepare(`ALTER TABLE price_pages ADD COLUMN extra TEXT`).bind().run();
   } catch {
     /* the column is already there */
   }
@@ -365,22 +412,32 @@ export async function listPricePages(env: Env): Promise<PricePage[]> {
   const db = d1(env);
   if (!db) return [];
   try {
-    const rows = await db.prepare(
-      `SELECT slug, product, plan, amount, period, vendor_url, checked, changed FROM price_pages ORDER BY product, plan LIMIT ?1`,
-    ).bind(PRICE_CAP).all<PricePage & { vendor_url: string; changed?: string | null }>();
-    return (rows.results ?? []).map((row) => ({
-      slug: row.slug,
-      product: row.product,
-      plan: row.plan,
-      amount: Number(row.amount),
-      period: row.period === 'year' || row.period === 'once' ? row.period : 'month',
-      vendorUrl: row.vendor_url,
-      checked: row.checked,
-      changed: row.changed || undefined,
-    }));
+    return await readPricePages(db);
   } catch {
-    return [];
+    if (!(await ready(env))) return [];
+    try {
+      return await readPricePages(db);
+    } catch {
+      return [];
+    }
   }
+}
+
+async function readPricePages(db: NonNullable<ReturnType<typeof d1>>): Promise<PricePage[]> {
+  const rows = await db.prepare(
+    `SELECT slug, product, plan, amount, period, vendor_url, checked, changed, extra FROM price_pages ORDER BY product, plan LIMIT ?1`,
+  ).bind(PRICE_CAP).all<PricePage & { vendor_url: string; changed?: string | null; extra?: string | null }>();
+  return (rows.results ?? []).map((row) => ({
+    slug: row.slug,
+    product: row.product,
+    plan: row.plan,
+    amount: Number(row.amount),
+    period: row.period === 'year' || row.period === 'once' ? row.period : 'month',
+    vendorUrl: row.vendor_url,
+    checked: row.checked,
+    changed: row.changed || undefined,
+    ...unpackExtra(row.extra),
+  }));
 }
 
 export async function loadPricePage(env: Env, slug: string): Promise<PricePage | undefined> {
@@ -407,13 +464,13 @@ async function savePages(env: Env, pages: PricePage[]): Promise<void> {
   const slugs = new Set(kept.map((page) => page.slug));
   for (const page of kept) {
     await db.prepare(
-      `INSERT INTO price_pages (slug, product, plan, amount, period, vendor_url, checked, changed)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+      `INSERT INTO price_pages (slug, product, plan, amount, period, vendor_url, checked, changed, extra)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
        ON CONFLICT(slug) DO UPDATE SET
          product = excluded.product, plan = excluded.plan, amount = excluded.amount,
          period = excluded.period, vendor_url = excluded.vendor_url, checked = excluded.checked,
-         changed = excluded.changed`,
-    ).bind(page.slug, page.product, page.plan, page.amount, page.period, page.vendorUrl, page.checked, page.changed ?? null).run();
+         changed = excluded.changed, extra = excluded.extra`,
+    ).bind(page.slug, page.product, page.plan, page.amount, page.period, page.vendorUrl, page.checked, page.changed ?? null, packExtra(page)).run();
   }
   const existing = await listPricePages(env);
   for (const page of existing) {
@@ -445,7 +502,12 @@ export async function refreshPricePages(env: Env): Promise<number> {
     } catch {
       continue;
     }
+    if (!/\$\s?\d/.test(html)) continue;
     for (const row of rows.filter((item) => item.vendor_url === url)) {
+      if (isFeeAmount(html, Number(row.amount))) {
+        await db.prepare(`DELETE FROM price_pages WHERE slug = ?1`).bind(row.slug).run();
+        continue;
+      }
       if (amountAppears(html, Number(row.amount))) {
         await db.prepare(`UPDATE price_pages SET checked = ?1 WHERE slug = ?2`).bind(checked, row.slug).run();
         updated += 1;
