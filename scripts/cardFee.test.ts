@@ -1,0 +1,66 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { agreementAnnualFee, pageFromCardFee, parseCardFee } from '../server/cardFee.ts';
+import { ISSUER_CARDS } from '../server/issuerCatalog.ts';
+import { annualFeeNear } from '../server/issuerFee.ts';
+import { billingViews, planSentence, priceJsonLd, priceOffers, priceValidThrough } from '../shared/pricePage.ts';
+
+test('a category link is not the card fee', () => {
+  assert.equal(annualFeeNear('Credit Cards with No Annual Fee. Low Intro APR.'), undefined);
+  assert.equal(annualFeeNear('No Annual Fee (14) Opens No Annual Fee page.'), undefined);
+  assert.equal(annualFeeNear('No Annual Fee (14) elsewhere. $795 annual fee.'), 795);
+});
+
+test('the agreement annual line is the fee', () => {
+  const premium = 'PRICING INFORMATION Annual Percentage Rate (APR) for Purchases Account Fees Annual $95 Transaction Fees';
+  assert.equal(agreementAnnualFee(premium), 95);
+  assert.equal(agreementAnnualFee('Account Fees Transaction Fees Balance Transfer'), undefined);
+});
+
+test('intro and regular stay in one sentence and the add-on is not an offer', () => {
+  const reserve = parseCardFee('$795 annual fee ; $195 for each authorized user', ['Chase Sapphire Reserve']);
+  assert.equal(reserve?.regular, 795);
+  assert.equal(reserve?.meta.addons?.[0]?.amount, 195);
+  const card = ISSUER_CARDS.find((item) => item.id === 'sapphire-reserve')!;
+  const page = pageFromCardFee(card, '$795 annual fee ; $195 for each authorized user', '2026-12-07');
+  const view = billingViews([page!])[0]!;
+  const sentence = planSentence(view);
+  assert.match(sentence, /Chase Sapphire Reserve annual fee is \$795 a year, \$195 for each authorized user/);
+  assert.equal(sentence.split(', checked')[0]?.includes('.'), false);
+  assert.deepEqual(priceOffers(view).map((offer) => offer.price), ['795']);
+  assert.equal(priceOffers(view).some((offer) => offer.price === '195'), false);
+  assert.equal(priceValidThrough([sentence]), undefined);
+  const ld = priceJsonLd(view);
+  assert.match(ld, /"text":"Chase Sapphire Reserve annual fee is \$795 a year, \$195 for each authorized user, checked Dec 7, 2026"/);
+  assert.equal(ld.includes('validThrough'), false);
+});
+
+test('a first-year fee and the regular fee are both offers', () => {
+  const raw = 'What is the annual fee for the Blue Cash Preferred Card? The Blue Cash Preferred Card has a $0 introductory annual fee for the first year. After that it will be $95 per year.';
+  const card = ISSUER_CARDS.find((item) => item.id === 'blue-cash-preferred')!;
+  const page = pageFromCardFee(card, raw, '2026-12-07');
+  const view = billingViews([page!])[0]!;
+  assert.match(planSentence(view), /\$0 introductory annual fee for the first year, then \$95 a year/);
+  assert.deepEqual(priceOffers(view).map((offer) => `${offer.name}:${offer.price}`), ['introductory annual fee:0', 'annual fee:95']);
+  assert.equal(priceJsonLd(view).includes('validThrough'), false);
+});
+
+test('a closed card states the issuer date and does not invent a fee', () => {
+  const raw = 'Citi Custom Cash Card Not Available Citi is no longer accepting applications for the Citi Custom Cash Card product as of May 28, 2026. Explore Cards No Annual Fee Cards (17)';
+  const card = ISSUER_CARDS.find((item) => item.id === 'custom-cash')!;
+  const page = pageFromCardFee(card, raw, '2026-12-07');
+  assert.equal(page?.card?.unpriced, true);
+  const view = billingViews([page!])[0]!;
+  const sentence = planSentence(view);
+  assert.match(sentence, /no longer accepting applications for the Citi Custom Cash Card product as of May 28, 2026/);
+  assert.doesNotMatch(sentence.split(', checked')[0] ?? '', /\$\d/);
+  assert.equal(priceOffers(view).length, 0);
+  assert.equal(priceJsonLd(view).includes('validThrough'), false);
+});
+
+test('another card inside a script is not this card fee', () => {
+  const raw = '<script>{"text":"$0 intro annual fee for the first year, then $150"}</script> Apply Now $95 annual fee';
+  const parsed = parseCardFee(raw, ['Chase Sapphire Preferred']);
+  assert.equal(parsed?.regular, 95);
+  assert.equal(parsed?.meta.intro, undefined);
+});

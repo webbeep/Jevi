@@ -6,6 +6,7 @@
 import { statedRateLines } from './askedTerm';
 import { annualFeeNear } from './issuerFee';
 import { ISSUER_CARDS } from './issuerCatalog';
+import { pageFromCardFee } from './cardFee';
 import { BROWSER_UA } from './pages';
 import { launchPrice, makerNewsPages } from './phonePrice';
 import { plansIn, pricingExcerpt } from './vendorPrice';
@@ -348,16 +349,17 @@ export async function vendorPagesNow(vendor: VendorPage): Promise<PricePage[]> {
 
 /** Insert rows the vendor page just stated. Does not delete any other row. */
 function packExtra(page: PricePage): string | null {
-  if (!page.each && !page.extra?.length) return null;
-  return JSON.stringify({ each: page.each, lines: page.extra ?? [] });
+  if (!page.each && !page.extra?.length && !page.card) return null;
+  return JSON.stringify({ each: page.each, lines: page.extra ?? [], ...(page.card ? { card: page.card } : {}) });
 }
 
-function unpackExtra(raw: unknown): { each?: string; extra?: string[] } {
+function unpackExtra(raw: unknown): { each?: string; extra?: string[]; card?: PricePage['card'] } {
   if (typeof raw !== 'string' || !raw) return {};
   try {
-    const parsed = JSON.parse(raw) as { each?: unknown; lines?: unknown };
+    const parsed = JSON.parse(raw) as { each?: unknown; lines?: unknown; card?: unknown };
     const lines = Array.isArray(parsed.lines) ? parsed.lines.filter((line): line is string => typeof line === 'string' && line.length > 0) : [];
-    return { each: typeof parsed.each === 'string' ? parsed.each : undefined, extra: lines.length ? lines : undefined };
+    const card = parsed.card && typeof parsed.card === 'object' ? parsed.card as PricePage['card'] : undefined;
+    return { each: typeof parsed.each === 'string' ? parsed.each : undefined, extra: lines.length ? lines : undefined, card };
   } catch {
     return {};
   }
@@ -512,6 +514,11 @@ export async function refreshPricePages(env: Env): Promise<number> {
     }
     if (!/\$\s?\d/.test(html)) continue;
     for (const row of rows.filter((item) => item.vendor_url === url)) {
+      if (row.slug.endsWith('-annual-fee')) {
+        await db.prepare(`UPDATE price_pages SET checked = ?1 WHERE slug = ?2`).bind(checked, row.slug).run();
+        updated += 1;
+        continue;
+      }
       if (isFeeAmount(html, Number(row.amount))) {
         await db.prepare(`DELETE FROM price_pages WHERE slug = ?1`).bind(row.slug).run();
         continue;
@@ -674,9 +681,19 @@ export async function collectPricePages(checked: string): Promise<PricePage[]> {
   }
   for (const card of ISSUER_CARDS) {
     jobs.push(async () => {
+      if (card.retired) return;
       try {
         const html = await readHtml(card.url);
-        keep(pageFromFee(card.names[0] ?? card.id, card.url, html, checked));
+        let agreement = '';
+        if (card.disclosure?.toLowerCase().endsWith('.pdf')) {
+          try {
+            const res = await fetch(card.disclosure, { headers: { 'user-agent': BROWSER_UA, accept: 'application/pdf' }, redirect: 'follow', signal: AbortSignal.timeout(8000) });
+            if (res.ok) agreement = await res.text();
+          } catch {
+            agreement = '';
+          }
+        }
+        keep(pageFromCardFee(card, html, checked, agreement));
       } catch {
         /* unverifiable */
       }

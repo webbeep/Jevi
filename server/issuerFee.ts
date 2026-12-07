@@ -1,7 +1,9 @@
 import type { CardNode } from '../shared/card';
 import type { SearchResponse, SearchResult } from '../shared/types';
 import type { AskScope } from './budget';
+import { pageFromCardFee } from './cardFee';
 import { cardsNamed, feeAsk, filingOrWiki, issuerHostOf, type IssuerCard } from './issuerCatalog';
+import { billingViews, planSentence } from '../shared/pricePage';
 import { BROWSER_UA, pageText } from './pages';
 import type { Env } from './util';
 
@@ -15,6 +17,13 @@ function feeAmount(raw: string): number | undefined {
   // $0.50 is a finance charge. $0 and a fee under $1,000 are annual fees.
   if (!Number.isFinite(amount) || amount >= 1000 || (amount > 0 && amount < 1)) return undefined;
   return amount;
+}
+
+/** A filter such as "No Annual Fee (14)" is not this card's fee. */
+function categoryAnnualFee(plain: string, at: number): boolean {
+  const after = plain.slice(at, at + 48);
+  if (/^annual fee\s*(?:\(\d+\)|\b(?:cards?|credit cards?|opens|page)\b)/i.test(after)) return true;
+  return /credit cards with no\s+annual fee/i.test(plain.slice(Math.max(0, at - 32), at + 16));
 }
 
 /** "No annual fee" and "Annual fee – None" are $0. A bonus or a statement credit is not the fee. */
@@ -42,6 +51,7 @@ export function annualFeeNear(raw: string): number | undefined {
   let none = false;
   for (const phrase of plain.matchAll(/annual fee/gi)) {
     const at = phrase.index ?? 0;
+    if (categoryAnnualFee(plain, at)) continue;
     if (feeIsNone(plain, at)) {
       none = true;
       continue;
@@ -177,6 +187,7 @@ export async function issuerDirect(query: string): Promise<SearchResponse | unde
   if (!cards.length) return undefined;
   const started = Date.now();
   const rows = (await Promise.all(cards.map(async (card) => {
+    if (card.retired) return undefined;
     try {
       const response = await fetch(card.url, {
         headers: { 'User-Agent': BROWSER_UA, Accept: 'text/html' },
@@ -184,12 +195,17 @@ export async function issuerDirect(query: string): Promise<SearchResponse | unde
         redirect: 'follow',
       });
       if (!response.ok) return undefined;
-      const fee = annualFeeNear(await response.text());
-      if (fee === undefined) return undefined;
-      const snippet = `Annual fee ${moneyText(fee)}.`;
+      const finalUrl = response.url || card.url;
+      const leaf = new URL(card.url).pathname.split('/').filter(Boolean).pop() ?? '';
+      if (leaf && !new URL(finalUrl).pathname.includes(leaf)) return undefined;
+      const html = await response.text();
+      const page = pageFromCardFee(card, html, new Date().toISOString().slice(0, 10));
+      const fee = page && !page.card?.unpriced ? page.amount : annualFeeNear(html);
+      if (fee === undefined && !page?.card?.closed) return undefined;
+      const snippet = page ? planSentence(billingViews([page])[0]!) : `Annual fee ${moneyText(fee ?? 0)}.`;
       const row: SearchResult = {
         title: card.names[0] ?? 'Card',
-        url: response.url || card.url,
+        url: finalUrl,
         snippet,
         content: snippet,
         domain: issuerHostOf(card.url),

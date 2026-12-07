@@ -17,7 +17,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
   const response = await context.next();
   const ua = context.request.headers.get('user-agent');
   const bot = crawlerName(ua);
-  const ref = url.pathname.startsWith('/price') ? referrerClass(context.request.headers.get('referer')) : undefined;
+  const ref = url.pathname.startsWith('/price') || url.pathname === '/cards' ? referrerClass(context.request.headers.get('referer')) : undefined;
   const dataFile = url.pathname === '/data/prices.json';
   if (bot || ref || dataFile) {
     const cookie = context.request.headers.get('cookie');

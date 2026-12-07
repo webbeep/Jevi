@@ -1,0 +1,206 @@
+/**
+ * Annual fees read from an issuer product page or its rates-and-fees disclosure.
+ * A welcome bonus, an APR, and an issuer credit are not the fee.
+ * An authorized-user fee is kept beside the primary fee and is not the offer price.
+ */
+
+import type { IssuerCard } from './issuerCatalog';
+import { priceSlug, type CardFeeMeta, type PricePage } from '../shared/pricePage';
+
+export interface ParsedCardFee {
+  regular?: number;
+  meta: CardFeeMeta;
+  /** The fee was read from the agreement, not the marketing page. */
+  fromDisclosure: boolean;
+}
+
+function visible(raw: string): string {
+  return raw
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&#174;|&reg;|®/g, ' ')
+    .replace(/&#8224;|&#x2020;|†/g, ' ')
+    .replace(/¤/g, ' ')
+    .replace(/&nbsp;|&#160;/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function feeAmount(raw: string): number | undefined {
+  const amount = Number(raw.replace(/,/g, ''));
+  if (!Number.isFinite(amount) || amount < 0 || amount >= 1000) return undefined;
+  return amount;
+}
+
+/** "Account Fees / Annual / $95" in a card agreement. An APR line is not this fee. */
+export function agreementAnnualFee(text: string): number | undefined {
+  const flat = text.replace(/\s+/g, ' ');
+  const match = flat.match(/Account Fees\s+Annual\s+\$(\d+(?:\.\d{2})?)/i);
+  if (!match?.[1]) return undefined;
+  return feeAmount(match[1]);
+}
+
+const NAME_STOP = new Set(['card', 'cards', 'credit', 'american', 'express', 'chase', 'citi', 'bank', 'cash', 'rewards']);
+
+function namesProduct(text: string, names: readonly string[]): boolean {
+  return names.some((name) => {
+    const words = name.split(/\s+/).filter((word) => word.length > 3 && !NAME_STOP.has(word.toLowerCase()));
+    const token = words[words.length - 1] ?? name;
+    return new RegExp(`\\b${token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(text);
+  });
+}
+
+function closedClause(text: string): string | undefined {
+  const match = text.match(/no longer accepting applications for the (.{0,90}?) as of ([A-Z][a-z]+ \d{1,2}, \d{4})/i);
+  if (!match?.[1] || !match[2]) return undefined;
+  const product = match[1].replace(/\s+/g, ' ').replace(/\s+product\s*$/i, ' product').trim();
+  return `Citi is no longer accepting applications for the ${product} as of ${match[2]}.`;
+}
+
+function pushAddon(meta: CardFeeMeta, amount: number, label: string): void {
+  const addons = meta.addons ?? [];
+  if (addons.some((item) => item.amount === amount && item.label === label)) return;
+  addons.push({ amount, label });
+  meta.addons = addons;
+}
+
+/** The annual fee this page states for the named card. Category navigation is ignored. */
+export function parseCardFee(raw: string, names: readonly string[]): ParsedCardFee | undefined {
+  let text = visible(raw);
+  text = text.replace(/no annual fee\s*(?:\(\d+\)|\bopens\b|\bcards?\b|\bcredit cards?\b)/gi, ' ');
+  text = text.replace(/credit cards with no annual fee/gi, ' ');
+  const meta: CardFeeMeta = {};
+  const closed = closedClause(text);
+  if (closed) meta.closed = closed.replace(/\.$/, '');
+
+  const intro = text.match(/\$(\d+(?:\.\d{2})?) introductory annual fee for the first year\. After that it will be \$(\d+(?:\.\d{2})?) per year/i)
+    ?? text.match(/\$(\d+(?:\.\d{2})?) intro annual fee for the first year, then a \$(\d+(?:\.\d{2})?) annual fee/i);
+  if (intro?.[1] && intro[2]) {
+    const at = intro.index ?? 0;
+    const window = text.slice(Math.max(0, at - 240), at + intro[0].length);
+    if (namesProduct(window, names)) {
+      const first = feeAmount(intro[1]);
+      const then = feeAmount(intro[2]);
+      if (first !== undefined && then !== undefined) {
+        meta.intro = first;
+        meta.introBasis = 'for the first year';
+        return { regular: then, meta, fromDisclosure: false };
+      }
+    }
+  }
+
+  const basic = text.match(/annual fee for the [\s\S]{0,90}?\$(\d+(?:\.\d{2})?)[\s\S]{0,24}?Basic Card/i);
+  if (basic?.[1] && namesProduct(text.slice(Math.max(0, (basic.index ?? 0) - 80), (basic.index ?? 0) + basic[0].length), names)) {
+    const amount = feeAmount(basic[1]);
+    if (amount !== undefined) {
+      meta.basic = true;
+      const extraPlat = text.match(/annual fee each Additional[\s\S]{0,80}?\$(\d+(?:\.\d{2})?)/i);
+      if (extraPlat?.[1]) {
+        const addon = feeAmount(extraPlat[1]);
+        if (addon !== undefined) pushAddon(meta, addon, 'for each additional Platinum Card');
+      }
+      const firstFive = text.match(/up to the first 5\) have a \$(\d+(?:\.\d{2})?) annual fee/i);
+      if (firstFive?.[1]) {
+        const addon = feeAmount(firstFive[1]);
+        if (addon !== undefined) pushAddon(meta, addon, 'annual fee for the first 5 additional cards');
+      }
+      const sixth = text.match(/sixth or more Additional Card is \$(\d+(?:\.\d{2})?)/i);
+      if (sixth?.[1]) {
+        const addon = feeAmount(sixth[1]);
+        if (addon !== undefined) pushAddon(meta, addon, 'annual fee for the sixth or more additional cards');
+      }
+      if (/no annual fee for Companion Platinum Cards/i.test(text)) meta.notes = ['no annual fee for Companion Platinum Cards'];
+      return { regular: amount, meta, fromDisclosure: false };
+    }
+  }
+
+  const chase = text.match(/\$(\d+(?:\.\d{2})?)\s+annual fee\b[^$]{0,80}\$(\d+(?:\.\d{2})?)\s+for each authorized user/i);
+  if (chase?.[1] && chase[2]) {
+    const amount = feeAmount(chase[1]);
+    const addon = feeAmount(chase[2]);
+    if (amount !== undefined && addon !== undefined) {
+      pushAddon(meta, addon, 'for each authorized user');
+      return { regular: amount, meta, fromDisclosure: false };
+    }
+  }
+
+  const membership = text.match(/Annual Membership Fee\s+\$(\d+(?:\.\d{2})?)(?:[^$]{0,60}authorized user:\s*\$(\d+(?:\.\d{2})?))?/i);
+  if (membership?.[1]) {
+    const amount = feeAmount(membership[1]);
+    if (amount !== undefined) {
+      if (membership[2]) {
+        const addon = feeAmount(membership[2]);
+        if (addon !== undefined) pushAddon(meta, addon, 'for each authorized user');
+      }
+      return { regular: amount, meta, fromDisclosure: true };
+    }
+  }
+
+  const labeled = text.match(/Annual fee\s*[-–—:]\s*\$(\d+(?:\.\d{2})?)/i)
+    ?? text.match(/\bAnnual Fee\s+\$(\d+(?:\.\d{2})?)/i)
+    ?? text.match(/\$(\d+(?:\.\d{2})?)\s+annual fee\b/i);
+  if (labeled?.[1]) {
+    const at = labeled.index ?? 0;
+    const before = text.slice(Math.max(0, at - 40), at);
+    if (!/\b(?:additional|authorized|sixth)\b/i.test(before)) {
+      const amount = feeAmount(labeled[1]);
+      if (amount !== undefined) {
+        if (/no authorized user fee/i.test(text)) meta.notes = [...(meta.notes ?? []), 'no authorized user fee'];
+        return { regular: amount, meta, fromDisclosure: false };
+      }
+    }
+  }
+
+  if (/Annual fee\s*[-–—:]\s*None\b/i.test(text) || /does not charge an annual fee/i.test(text) || /there is no annual fee/i.test(text) || /has no annual fee/i.test(text) || /\$0\s+annual fee\b/i.test(text) || /\bno annual fee\b/i.test(text)) {
+    if (/no authorized user fee/i.test(text)) meta.notes = [...(meta.notes ?? []), 'no authorized user fee'];
+    return { regular: 0, meta, fromDisclosure: false };
+  }
+
+  if (meta.closed) return { meta, fromDisclosure: false };
+  return undefined;
+}
+
+/** A price page for one card. Nothing is stored when the issuer did not state the fee. */
+export function pageFromCardFee(card: IssuerCard, html: string, checked: string, agreement?: string): PricePage | undefined {
+  if (card.retired) return undefined;
+  const parsed = parseCardFee(html, card.names);
+  let regular = parsed?.regular;
+  let meta = parsed?.meta ?? {};
+  let url = card.url;
+  if (regular === undefined && agreement && card.disclosure) {
+    const fee = agreementAnnualFee(agreement);
+    if (fee === undefined) return undefined;
+    regular = fee;
+    meta = parsed?.meta.closed ? { closed: parsed.meta.closed } : {};
+    url = card.disclosure;
+  }
+  if (regular === undefined && meta.closed) {
+    const slug = priceSlug(card.names[0] ?? card.id, 'annual fee');
+    if (!slug) return undefined;
+    return {
+      slug,
+      product: card.names[0] ?? card.id,
+      plan: 'annual fee',
+      amount: 0,
+      period: 'year',
+      vendorUrl: url,
+      checked,
+      card: { ...meta, unpriced: true },
+    };
+  }
+  if (regular === undefined) return undefined;
+  const slug = priceSlug(card.names[0] ?? card.id, 'annual fee');
+  if (!slug) return undefined;
+  return {
+    slug,
+    product: card.names[0] ?? card.id,
+    plan: 'annual fee',
+    amount: regular,
+    period: 'year',
+    vendorUrl: url,
+    checked,
+    card: meta,
+  };
+}

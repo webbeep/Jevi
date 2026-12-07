@@ -19,11 +19,12 @@ function cancelLink(product: string): string {
   return `<a href="/cancel/${escapeHtml(id)}">How to cancel</a> · `;
 }
 
-function vendorGo(slug: string, vendorUrl: string): string {
+function vendorGo(slug: string, vendorUrl: string, issuer: boolean): string {
   const href = plainVendorUrl(vendorUrl);
   const host = vendorHost(vendorUrl);
   if (!href || !host) return '';
-  return `<p class="go"><a id="go-vendor" href="${escapeHtml(href)}" rel="nofollow noopener" target="_blank">Go to vendor</a></p>${vendorClickScript(slug, host)}`;
+  const label = issuer ? 'Go to issuer' : 'Go to vendor';
+  return `<p class="go"><a id="go-vendor" href="${escapeHtml(href)}" rel="nofollow noopener" target="_blank">${label}</a></p>${vendorClickScript(slug, host, issuer ? 'cards' : 'price')}`;
 }
 
 export const onRequestGet: PagesFunction<Env> = async ({ request, env, params }) => {
@@ -76,8 +77,8 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env, params })
 <body>
 <main>
   ${line}
-  ${vendorGo(page.slug, page.vendorUrl)}
-  <p class="foot">${cancelLink(page.product)}<a href="/traps">Price traps</a> · <a href="/changes">Price changes</a> · <a href="/data">Price data</a> · <a href="/check">Check a price</a></p>
+  ${vendorGo(page.slug, page.vendorUrl, Boolean(page.card))}
+  <p class="foot">${cancelLink(page.product)}<a href="/cards">Card fees</a> · <a href="/traps">Price traps</a> · <a href="/changes">Price changes</a> · <a href="/data">Price data</a> · <a href="/check">Check a price</a></p>
 </main>
 </body>
 </html>`;
@@ -125,7 +126,7 @@ async function index(origin: string, env: Env): Promise<Response> {
 <main>
   <h1>Prices</h1>
   <ul>${rows}</ul>
-  <p class="foot"><a href="/traps">Price traps</a> · <a href="/changes">Price changes</a> · <a href="/data">Price data</a> · <a href="/check">Check a price</a></p>
+  <p class="foot"><a href="/cards">Card fees</a> · <a href="/traps">Price traps</a> · <a href="/changes">Price changes</a> · <a href="/data">Price data</a> · <a href="/check">Check a price</a></p>
 </main>
 </body>
 </html>`;

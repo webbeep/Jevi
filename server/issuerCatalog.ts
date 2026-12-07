@@ -8,10 +8,14 @@ export interface IssuerCard {
   names: string[];
   url: string;
   hosts: string[];
+  /** Official rates-and-fees disclosure, when the product page does not state the fee. */
+  disclosure?: string;
+  /** The product page no longer shows this card. Do not publish a fee from the redirect. */
+  retired?: boolean;
 }
 
-function card(id: string, names: string[], url: string, hosts: string[]): IssuerCard {
-  return { id, names, url, hosts };
+function card(id: string, names: string[], url: string, hosts: string[], extra?: Pick<IssuerCard, 'disclosure' | 'retired'>): IssuerCard {
+  return { id, names, url, hosts, ...extra };
 }
 
 export const ISSUER_CARDS: readonly IssuerCard[] = [
@@ -20,26 +24,26 @@ export const ISSUER_CARDS: readonly IssuerCard[] = [
   card('freedom-unlimited', ['Chase Freedom Unlimited', 'Freedom Unlimited'], 'https://creditcards.chase.com/cash-back-credit-cards/freedom/unlimited', ['chase.com']),
   card('freedom-flex', ['Chase Freedom Flex', 'Freedom Flex'], 'https://creditcards.chase.com/cash-back-credit-cards/freedom/flex', ['chase.com']),
   card('ink-preferred', ['Ink Business Preferred'], 'https://creditcards.chase.com/business-credit-cards/ink/business-preferred', ['chase.com']),
-  card('amex-platinum', ['American Express Platinum', 'Amex Platinum'], 'https://www.americanexpress.com/us/credit-cards/card/platinum/', ['americanexpress.com']),
-  card('amex-gold', ['American Express Gold', 'Amex Gold'], 'https://www.americanexpress.com/us/credit-cards/card/gold-card/', ['americanexpress.com']),
-  card('amex-green', ['American Express Green', 'Amex Green'], 'https://www.americanexpress.com/us/credit-cards/card/green/', ['americanexpress.com']),
+  card('amex-platinum', ['The Platinum Card', 'American Express Platinum', 'Amex Platinum'], 'https://www.americanexpress.com/us/credit-cards/card/platinum/', ['americanexpress.com']),
+  card('amex-gold', ['American Express Gold Card', 'American Express Gold', 'Amex Gold'], 'https://www.americanexpress.com/us/credit-cards/card/gold-card/', ['americanexpress.com']),
+  card('amex-green', ['American Express Green', 'Amex Green'], 'https://www.americanexpress.com/us/credit-cards/card/green/', ['americanexpress.com'], { retired: true }),
   card('blue-cash-preferred', ['Blue Cash Preferred'], 'https://www.americanexpress.com/us/credit-cards/card/blue-cash-preferred/', ['americanexpress.com']),
   card('blue-cash-everyday', ['Blue Cash Everyday'], 'https://www.americanexpress.com/us/credit-cards/card/blue-cash-everyday/', ['americanexpress.com']),
   card('venture-x', ['Capital One Venture X', 'Venture X'], 'https://www.capitalone.com/credit-cards/venture-x/', ['capitalone.com']),
   card('venture', ['Capital One Venture'], 'https://www.capitalone.com/credit-cards/venture/', ['capitalone.com']),
-  card('ventureone', ['VentureOne'], 'https://www.capitalone.com/credit-cards/ventureone/', ['capitalone.com']),
+  card('ventureone', ['Capital One VentureOne', 'VentureOne'], 'https://www.capitalone.com/credit-cards/ventureone/', ['capitalone.com']),
   card('savor', ['Capital One Savor'], 'https://www.capitalone.com/credit-cards/savor/', ['capitalone.com']),
   card('quicksilver', ['Quicksilver'], 'https://www.capitalone.com/credit-cards/quicksilver/', ['capitalone.com']),
   card('strata-premier', ['Citi Strata Premier', 'Strata Premier'], 'https://www.citi.com/credit-cards/citi-strata-premier-credit-card', ['citi.com']),
   card('strata', ['Citi Strata'], 'https://www.citi.com/credit-cards/citi-strata-credit-card', ['citi.com']),
   card('double-cash', ['Citi Double Cash', 'Double Cash'], 'https://www.citi.com/credit-cards/citi-double-cash-credit-card', ['citi.com']),
   card('custom-cash', ['Citi Custom Cash', 'Custom Cash'], 'https://www.citi.com/credit-cards/citi-custom-cash-credit-card', ['citi.com']),
-  card('discover-it', ['Discover it'], 'https://www.discover.com/credit-cards/cash-back/it-card.html', ['discover.com']),
-  card('active-cash', ['Wells Fargo Active Cash', 'Active Cash'], 'https://www.wellsfargo.com/credit-cards/active-cash/', ['wellsfargo.com']),
-  card('autograph', ['Wells Fargo Autograph'], 'https://www.wellsfargo.com/credit-cards/autograph/', ['wellsfargo.com']),
-  card('premium-rewards', ['Bank of America Premium Rewards', 'Premium Rewards'], 'https://www.bankofamerica.com/credit-cards/products/premium-rewards-credit-card/', ['bankofamerica.com']),
-  card('customized-cash', ['Bank of America Customized Cash', 'Customized Cash'], 'https://www.bankofamerica.com/credit-cards/products/cash-back-credit-card/', ['bankofamerica.com']),
-  card('altitude-reserve', ['US Bank Altitude Reserve', 'Altitude Reserve'], 'https://www.usbank.com/credit-cards/altitude-reserve-visa-infinite-credit-card.html', ['usbank.com']),
+  card('discover-it', ['Discover it'], 'https://www.discover.com/credit-cards/cash-back/it-card/', ['discover.com']),
+  card('active-cash', ['Wells Fargo Active Cash', 'Active Cash'], 'https://creditcards.wellsfargo.com/active-cash-credit-card/', ['wellsfargo.com']),
+  card('autograph', ['Wells Fargo Autograph'], 'https://www.wellsfargo.com/credit-cards/autograph/', ['wellsfargo.com'], { retired: true }),
+  card('premium-rewards', ['Bank of America Premium Rewards', 'Premium Rewards'], 'https://www.bankofamerica.com/credit-cards/products/premium-rewards-credit-card/', ['bankofamerica.com'], { disclosure: 'https://www.bankofamerica.com/content/documents/creditcard/bank_of_america_premium_rewards_english.pdf' }),
+  card('customized-cash', ['Bank of America Customized Cash', 'Customized Cash'], 'https://www.bankofamerica.com/credit-cards/products/cash-back-credit-card/', ['bankofamerica.com'], { disclosure: 'https://www.bankofamerica.com/content/documents/creditcard/bank_of_america_customized_cash_rewards_english.pdf' }),
+  card('altitude-reserve', ['US Bank Altitude Reserve', 'Altitude Reserve'], 'https://www.usbank.com/credit-cards/altitude-reserve-visa-infinite-credit-card.html', ['usbank.com'], { retired: true }),
 ];
 
 const NAMES = ISSUER_CARDS

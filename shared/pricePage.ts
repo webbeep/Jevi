@@ -18,6 +18,26 @@ export interface PricePage {
   each?: string;
   /** Other figures the same page states: first year, list price, a promo, a credit offer. */
   extra?: string[];
+  /** Issuer annual-fee labels. Absent on a software price. */
+  card?: CardFeeMeta;
+}
+
+/** Annual-fee labels from the issuer page. An add-on is not the primary fee. */
+export interface CardFeeMeta {
+  /** Introductory annual fee, when the issuer states one beside the regular fee. */
+  intro?: number;
+  /** "for the first year" or the issuer's own basis. */
+  introBasis?: string;
+  /** The issuer calls this the Basic Card fee. */
+  basic?: boolean;
+  /** Authorized-user or additional-card fees. Not Offer.price. */
+  addons?: { amount: number; label: string }[];
+  /** A fee the issuer states without a second dollar, such as no fee for a companion card. */
+  notes?: string[];
+  /** The issuer's close sentence, including the date they stated. */
+  closed?: string;
+  /** The issuer did not state a dollar. The amount column is not the fee. */
+  unpriced?: boolean;
 }
 
 export function priceSlug(product: string, plan: string): string {
@@ -122,6 +142,7 @@ export interface BillingView {
   changed?: string;
   each?: string;
   extra?: string[];
+  card?: CardFeeMeta;
   slugs: string[];
 }
 
@@ -148,6 +169,7 @@ export function billingViews(pages: readonly PricePage[]): BillingView[] {
     if (page.changed && (!view.changed || page.changed > view.changed)) view.changed = page.changed;
     if (page.each) view.each = page.each;
     if (page.extra?.length) view.extra = [...new Set([...(view.extra ?? []), ...page.extra])];
+    if (page.card) view.card = page.card;
     const yearlyName = /\bannual\b/i.test(page.plan);
     if (yearlyName && page.period === 'month') view.yearlyPerMonth = page.amount;
     else if (page.period === 'month') view.monthly = page.amount;
@@ -165,6 +187,8 @@ function rate(amount: number, each: string | undefined): string {
 }
 
 export function planSentence(view: BillingView): string {
+  const cardLine = cardFeeSentence(view);
+  if (cardLine) return cardLine;
   const costs: string[] = [];
   if (view.monthly !== undefined) costs.push(`${rate(view.monthly, view.each)} billed monthly`);
   if (view.yearlyPerMonth !== undefined) costs.push(`${rate(view.yearlyPerMonth, view.each)} billed yearly`);
@@ -259,7 +283,7 @@ const MONTH_NUMBER: Record<string, number> = {
 export function priceValidThrough(lines: readonly string[]): string | undefined {
   const re = new RegExp(`\\b(${MONTH_NAME})\\s+(\\d{1,2}),\\s+(20\\d{2})\\b`, 'i');
   for (const line of lines) {
-    if (CREDIT_LINE.test(line) || FEE_LINE.test(line)) continue;
+    if (line.startsWith('card-') || CREDIT_LINE.test(line) || FEE_LINE.test(line)) continue;
     const match = line.match(re);
     if (!match) continue;
     const month = MONTH_NUMBER[match[1]!.toLowerCase()];
@@ -281,8 +305,39 @@ function offerPrice(amount: number): string {
   return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2);
 }
 
-/** Every non-fee figure on the view. A fee is never an offer price. */
+/** The card's own annual fee. An authorized-user fee, a credit, and a close date are not offers. */
+function cardOffers(view: BillingView): PriceOffer[] {
+  const card = view.card;
+  if (!card || card.unpriced) return [];
+  const offers: PriceOffer[] = [];
+  if (card.intro !== undefined) offers.push({ name: 'introductory annual fee', price: offerPrice(card.intro) });
+  if (view.yearlyTotal !== undefined) offers.push({ name: 'annual fee', price: offerPrice(view.yearlyTotal) });
+  return offers;
+}
+
+/** One sentence. Every labeled annual fee is in it, and a close date is not validThrough. */
+export function cardFeeSentence(view: BillingView): string | undefined {
+  const card = view.card;
+  if (!card) return undefined;
+  const checked = checkedLabel(view.checked);
+  if (card.unpriced && card.closed) return `${card.closed}, checked ${checked}`;
+  if (view.yearlyTotal === undefined) return undefined;
+  const parts: string[] = [];
+  if (card.intro !== undefined) {
+    const basis = card.introBasis ?? 'for the first year';
+    parts.push(`${moneyText(card.intro)} introductory annual fee ${basis}, then ${moneyText(view.yearlyTotal)} a year`);
+  } else {
+    parts.push(`${moneyText(view.yearlyTotal)} a year${card.basic ? ' for a Basic Card' : ''}`);
+  }
+  for (const addon of card.addons ?? []) parts.push(`${moneyText(addon.amount)} ${addon.label}`);
+  for (const note of card.notes ?? []) parts.push(note);
+  if (card.closed) parts.push(card.closed.replace(/\.$/, ''));
+  return `${view.product} annual fee is ${parts.join(', ')}, checked ${checked}`;
+}
+
+/** Every non-fee figure on the view. A fee is never an offer price. A card's own annual fee is. */
 export function priceOffers(view: BillingView): PriceOffer[] {
+  if (view.card) return cardOffers(view);
   if (FEE_LINE.test(view.plan)) return [];
   const end = priceValidThrough(view.extra ?? []);
   const offers: PriceOffer[] = [];
@@ -307,6 +362,7 @@ export function priceOffers(view: BillingView): PriceOffer[] {
 
 /** True when the vendor page states a second figure, a promo, or a fee beside the plan price. */
 export function isSplitView(view: BillingView): boolean {
+  if (view.card) return false;
   return SPLIT_WORD.test((view.extra ?? []).join(' '));
 }
 

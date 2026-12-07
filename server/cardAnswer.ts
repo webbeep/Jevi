@@ -1,0 +1,68 @@
+/**
+ * A composed annual-fee answer from the issuer page already stored.
+ * The hero is the figure the question asks for. The sentence keeps every labeled fee.
+ */
+
+import type { SearchResponse } from '../shared/types';
+import { billingViews, moneyText, planSentence, type PricePage } from '../shared/pricePage';
+import { cardsNamed, feeAsk } from './issuerCatalog';
+import { listPricePages } from './pricePages';
+import type { Send } from './sse';
+import type { Env } from './util';
+
+function hostLabel(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return url;
+  }
+}
+
+function heroFor(query: string, page: PricePage): string | undefined {
+  if (page.card?.unpriced) return undefined;
+  const introAsk = /\b(?:introductory|intro|first[- ]year)\b/i.test(query) && !/\b(?:then|after|regular)\b/i.test(query);
+  if (introAsk && page.card?.intro !== undefined) return moneyText(page.card.intro);
+  const addons = page.card?.addons ?? [];
+  const addon = /\bsixth\b/i.test(query)
+    ? addons.find((item) => /sixth/i.test(item.label))
+    : /\bfirst 5\b|\bfirst five\b/i.test(query)
+      ? addons.find((item) => /first 5/i.test(item.label))
+      : addons.find((item) => /\bauthorized\b/i.test(item.label) && /\bauthorized\b/i.test(query));
+  if (addon) return moneyText(addon.amount);
+  return moneyText(page.amount);
+}
+
+/** Sends the stored issuer fee. A card the issuer no longer publishes is not answered from a redirect. */
+export async function serveCardFee(send: Send, env: Env, query: string, started: number): Promise<boolean> {
+  if (!feeAsk(query)) return false;
+  const named = cardsNamed(query);
+  if (named.length !== 1 || named[0]?.retired) return false;
+  const card = named[0]!;
+  const page = (await listPricePages(env)).find((item) => item.card && card.names.some((name) => name.toLowerCase() === item.product.toLowerCase()));
+  if (!page?.card) return false;
+  const view = billingViews([page])[0];
+  if (!view) return false;
+  const sentence = planSentence(view);
+  const source = hostLabel(page.vendorUrl);
+  const search: SearchResponse = {
+    query,
+    freshness: 'any',
+    results: [{ title: page.product, url: page.vendorUrl, snippet: sentence, domain: source, engines: ['web'] }],
+    images: [],
+    discussions: [],
+    engines: [],
+  };
+  send('search', search);
+  send('head', { title: `${page.product} annual fee` });
+  const hero = heroFor(query, page);
+  let index = 0;
+  if (hero) {
+    send('node', { index, node: { type: 'hero', value: hero, label: 'Annual fee', caption: sentence } });
+    index += 1;
+  }
+  send('node', { index, node: { type: 'text', text: `${sentence} [1]` } });
+  send('node', { index: index + 1, node: { type: 'links', items: [{ source: 1, label: source }] } });
+  send('node', { index: index + 2, node: { type: 'citations', refs: [1] } });
+  send('done', { engine: 'composed', removed: 0, pagesRead: 1, ms: Date.now() - started });
+  return true;
+}
