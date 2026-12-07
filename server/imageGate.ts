@@ -232,6 +232,8 @@ function sharesSubject(label: string, query: string): boolean {
 function slotTarget(label: string, value?: string, imageQuery?: string, ctx?: GateContext): PicTarget {
   const l = label.trim().replace(/[:：]$/, '');
   if (ATTR.test(l) || factTileLabel(l) || isEventOrCategory(l) || RATER.test(l)) return NONE;
+  // A store's price cell does not take the store's encyclopedia photo.
+  if (value && /[$€£]\s?\d/.test(value) && RETAILER_LABEL.test(l)) return NONE;
   if (ORG.test(l)) return value && value.trim() ? withHint({ kind: 'org', entity: value.trim() }, ctx) : NONE;
   if (properName(l, ctx?.corpus)) return withHint({ kind: 'named', entity: l }, ctx);
   // A label that names something does not borrow a picture of a different thing.
@@ -250,6 +252,29 @@ function namesOf(target: PicTarget): string[][] {
   return [base, ...extra.filter((t) => t.length >= Math.max(1, floor))].filter((t) => t.length > 0);
 }
 
+/** A building, campus, or headquarters shot. A product photo is not one of these. */
+const STRUCTURE = /\b(?:tower|towers|headquarters|building|buildings|campus|spheres|skyline|skyscraper)\b/i;
+
+/** A price cell named only for the store. Its encyclopedia photo is the company, not the product. */
+const RETAILER_LABEL = /^(?:amazon|best buy|bestbuy|walmart|target|costco|ebay|newegg)$/i;
+
+/**
+ * A product photo has to be that product. A Wikipedia picture of the seller's building is not,
+ * and neither is any building shot whose name the label does not carry. Empty is the alternative.
+ */
+export function productPhotoOk(entity: string, img: { title?: string; url?: string; thumb?: string; source?: string }): boolean {
+  let blob = `${img.title ?? ''} ${img.url ?? ''} ${img.thumb ?? ''} ${img.source ?? ''}`;
+  try {
+    blob = decodeURIComponent(blob);
+  } catch {
+    // A broken escape still carries the file name.
+  }
+  const spaced = blob.replace(/[_-]+/g, ' ');
+  if (STRUCTURE.test(spaced) && !STRUCTURE.test(entity)) return false;
+  if (!/wikipedia\.org|wikimedia\.org/i.test(blob)) return true;
+  return !RETAILER_LABEL.test(entity.trim());
+}
+
 /** A Wikipedia article photo is that article, not a product that merely shares a retailer. */
 function wikiAgrees(entity: string, img: { title?: string; url?: string; thumb?: string; source?: string }): boolean {
   const blob = `${img.source ?? ''} ${img.url ?? ''} ${img.thumb ?? ''}`;
@@ -264,6 +289,7 @@ function wikiAgrees(entity: string, img: { title?: string; url?: string; thumb?:
 /** The gate. */
 export function accepts(target: PicTarget, img: Pick<ImageResult, 'title' | 'url' | 'thumb'> & { source?: string }): boolean {
   if (target.kind === 'none' || !target.entity || !/^https:\/\//i.test(img.thumb)) return false;
+  if (!productPhotoOk(target.entity, img)) return false;
   if (target.kind === 'named' && !namedPictureOk(target.entity, img)) return false;
   if (target.kind === 'named' && !wikiAgrees(target.entity, img)) return false;
   if (target.kind === 'org') {

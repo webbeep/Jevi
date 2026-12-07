@@ -34,7 +34,7 @@ import {
   pickTopicQuery,
   priorEntity,
   publicChoices,
-  dropFalsePlace,
+  personSubtitle,
   resolveEntity,
   mixedIdentities,
   samePersonChoices,
@@ -718,7 +718,7 @@ async function design(send: Send, env: Env, req: DesignArgs, started: number, sc
   send = (event, data) => {
     const head = data as { subtitle?: unknown } | undefined;
     if (event !== 'head' || typeof head?.subtitle !== 'string') return sendRaw(event, data);
-    const subtitle = dropFalsePlace(withRoleDates(head.subtitle, factCorpus));
+    const subtitle = personSubtitle(withRoleDates(head.subtitle, factCorpus));
     sendRaw(event, subtitle === head.subtitle ? data : { ...head, subtitle: subtitle || undefined });
   };
   // A ratio's two lengths sit next to their names in the snippets. Page text often

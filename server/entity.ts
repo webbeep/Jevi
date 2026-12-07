@@ -54,7 +54,7 @@ export interface EntityRow {
 
 /** Choices ride on the `done` event: the FE reads {name, descriptor, query, id} (shared/choices.ts). */
 export function publicChoices(choices: EntityChoice[]): { name: string; descriptor: string; query: string; id: string }[] {
-  return choices.map(({ name, descriptor, query, id }) => ({ name, descriptor, query, id }));
+  return choices.map(({ name, descriptor, query, id }) => ({ name, descriptor: personSubtitle(descriptor), query, id }));
 }
 
 /** Words that prove a short query is NOT a person name. */
@@ -1119,6 +1119,19 @@ export function dropFalsePlace(subtitle: string): string {
     .trim();
 }
 
+const PERSON_ROLE = /\b(?:player|coach|actor|actress|researcher|professor|author|scientist|musician|singer|mycologist|artist|writer|founder|engineer)\b/i;
+
+/**
+ * A person line is a place or a role the sources support. A league fragment is neither.
+ * "Basketball player" stays. "National Basketball" and "Based in National Basketball" do not.
+ */
+export function personSubtitle(descriptor: string): string {
+  const cleaned = dropFalsePlace(descriptor);
+  if (!cleaned) return '';
+  if (NOT_PLACE.test(cleaned) && !PERSON_ROLE.test(cleaned)) return '';
+  return cleaned;
+}
+
 function takeLocation(seg: string, match: RegExpExecArray): string {
   const v = cleanCapture(match[match.length - 1] ?? '');
   if (!v || !isPlaceName(v)) return '';
@@ -1751,7 +1764,7 @@ function middleNameChoices(name: string, list: EntityRow, rows: readonly EntityR
     const key = full.toLowerCase();
     if (!initial || seen.has(key)) continue;
     const year = /^(?:born\b|c\.?\s*)?\d{3,4}/i.test(inside);
-    const descriptor = (year ? gloss : gloss || inside).replace(/\s+/g, ' ').trim().slice(0, 48);
+    const descriptor = personSubtitle((year ? gloss : gloss || inside).replace(/\s+/g, ' ').trim().slice(0, 48));
     if (!descriptor || /disambiguation|may refer/i.test(descriptor)) continue;
     seen.add(key);
     others.push({

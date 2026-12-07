@@ -24,7 +24,10 @@ function retailerOf(label: string): (typeof RETAILERS)[number] | undefined {
 }
 
 const BILLING_TAIL = /\s+(?:monthly|annual|yearly|per month|per year|a month|a year)$/i;
-const GENERIC_PLAN = /^(?:education|student|music|video|games|game|kids|family|basic|standard|premium|individual)$/i;
+const BILLING_WORD = /^(?:monthly|annual|yearly|per month|per year|a month|a year)$/i;
+const GLUED_LABEL = /^(?:education|student|music|video|games|game|kids|family|basic|standard|premium|individual|retail)\s+(?:monthly|annual|yearly|per month|per year|a month|a year)$/i;
+const GENERIC_PLAN = /^(?:education|student|music|video|games|game|kids|family|basic|standard|premium|individual|retail|monthly|annual|yearly)$/i;
+const SKIP_PHRASE = /^(?:the|for|pay|or|with|new|per|usd|plan|plans|price|starting|today|and|from)$/i;
 
 /** The page's own name, when it is a product and not the encyclopedia article for the store. */
 function productTitle(source: ClaimSource | undefined): string | undefined {
@@ -37,19 +40,68 @@ function productTitle(source: ClaimSource | undefined): string | undefined {
   return head;
 }
 
+function amountWindow(text: string, shown: string): string {
+  const num = shown.replace(/[^0-9.]/g, '');
+  if (!num) return text.slice(0, 240);
+  const re = new RegExp(`\\$\\s?${num.replace(/\./g, '\\.')}\\b`);
+  const match = re.exec(text);
+  if (!match || match.index === undefined) return text.slice(0, 240);
+  return text.slice(Math.max(0, match.index - 120), match.index + 120);
+}
+
+/** The period the page states for this amount. A 6-month term wins over a nearby "per month". */
+function statedTerm(text: string): { months?: number; yearly?: boolean; monthly?: boolean } {
+  const multi = text.match(/\b(\d+)\s*-?\s*(?:months|month|mos|mo)\b/i);
+  if (multi && Number(multi[1]) > 1) return { months: Number(multi[1]) };
+  if (/\b(?:per year|a year|\/yr\b|annually|billed yearly)\b/i.test(text)) return { yearly: true };
+  if (/\b(?:per month|a month|\/mo\b|monthly)\b/i.test(text)) return { monthly: true };
+  return {};
+}
+
+/** A product name sitting next to this amount, not a category or a billing word. */
+function productNear(text: string): string | undefined {
+  for (const line of text.split(/\n+/)) {
+    const matches = line.matchAll(/\b((?:[A-Z]|[a-z][A-Z])[A-Za-z0-9+]+(?:[ \t]+(?:[A-Z0-9][A-Za-z0-9+]*|\d+[A-Za-z]?)){0,4})(?![A-Za-z0-9])/g);
+    for (const match of matches) {
+      const phrase = match[1]!.trim();
+      if (phrase.length < 3 || phrase.length > 48) continue;
+      if (GENERIC_PLAN.test(phrase) || BILLING_WORD.test(phrase) || GLUED_LABEL.test(phrase) || SKIP_PHRASE.test(phrase)) continue;
+      if (phrase.split(/[ \t]+/).every((word) => SKIP_PHRASE.test(word) || GENERIC_PLAN.test(word))) continue;
+      return phrase;
+    }
+  }
+  return undefined;
+}
+
+function usableProduct(name: string | undefined): string | undefined {
+  if (!name) return undefined;
+  if (GENERIC_PLAN.test(name) || BILLING_WORD.test(name) || GLUED_LABEL.test(name)) return undefined;
+  return name;
+}
+
 /**
- * "Education monthly" is a category glued to a billing period. It stays only when the cited page
- * says that exact phrase. Otherwise the label is the product the page names.
+ * A billing word glued to a category ("Education monthly", or a bare "Monthly") is not the product.
+ * The label names the product beside this amount, and the period that amount is billed on.
+ * It stays when the cited page uses that same phrase for this amount.
  */
-function honestPriceLabel(label: string, value: string | undefined, source: ClaimSource | undefined): string {
-  if (!value || !/[$€£]\s?\d/.test(value) || !BILLING_TAIL.test(label)) return label;
-  const text = `${source?.stated ?? ''} ${source?.text ?? ''}`.toLowerCase();
-  if (text.includes(label.trim().toLowerCase())) return label;
-  const head = label.replace(BILLING_TAIL, '').trim();
-  const titled = productTitle(source);
-  if (titled && (!head || !text.includes(head.toLowerCase()) || GENERIC_PLAN.test(head))) return titled;
-  if (head && text.includes(head.toLowerCase())) return head;
-  return titled || label;
+function honestPriceLabel(label: string, shown: string | undefined, source: ClaimSource | undefined, sub?: string): string {
+  if (!shown || !/[$€£]\s?\d/.test(shown)) return label;
+  const corpus = `${source?.stated ?? ''}\n${source?.text ?? ''}`;
+  const window = `${amountWindow(corpus, shown)} ${sub ?? ''}`;
+  const term = statedTerm(window);
+  const glued = BILLING_WORD.test(label.trim()) || GLUED_LABEL.test(label.trim());
+  const saysMonthly = /\b(?:monthly|per month|a month)\b/i.test(label);
+  const saysYearly = /\b(?:annual|yearly|per year|a year)\b/i.test(label);
+  const contradicts = (!!term.months && (saysMonthly || saysYearly)) || (saysMonthly && !!term.yearly) || (saysYearly && !!term.monthly);
+  const windowSaysLabel = amountWindow(corpus, shown).toLowerCase().includes(label.trim().toLowerCase());
+  if (!glued && !contradicts) return label;
+  if (windowSaysLabel && !contradicts) return label;
+  const product = usableProduct(productNear(window)) || usableProduct(productTitle(source));
+  if (term.months) return product ? `${product}, ${term.months} months` : `${term.months} months`;
+  if (product) return product;
+  if (GLUED_LABEL.test(label.trim()) && term.monthly) return 'Monthly';
+  if (GLUED_LABEL.test(label.trim()) && term.yearly) return 'Yearly';
+  return label;
 }
 
 /**
@@ -92,7 +144,7 @@ export function keepStorePrices(node: CardNode, sources: readonly ClaimSource[])
       const check = supported(`${node.label} ${node.sub ?? ''}`, `${node.value ?? ''} ${node.sub ?? ''}`, node.source);
       if (!check.ok) return undefined;
       const source = sources.find((item) => item.n === (check.n ?? node.source));
-      const label = honestPriceLabel(node.label, node.value, source);
+      const label = honestPriceLabel(node.label, node.value, source, node.sub);
       if (label === node.label && !(check.n && check.n !== node.source)) return node;
       return { ...node, label, ...(check.n && check.n !== node.source ? { source: check.n } : {}) };
     }
@@ -102,13 +154,25 @@ export function keepStorePrices(node: CardNode, sources: readonly ClaimSource[])
       return items.length ? { ...node, items } : undefined;
     }
     case 'keyvalue': {
-      const items = node.items.filter((item) => supported(item.label, item.value, undefined).ok);
-      if (items.length === node.items.length) return node;
+      const items = node.items.flatMap((item) => {
+        const check = supported(item.label, item.value, undefined);
+        if (!check.ok) return [];
+        const source = sources.find((entry) => entry.n === check.n);
+        const label = honestPriceLabel(item.label, item.value, source);
+        return label === item.label ? [item] : [{ ...item, label }];
+      });
+      if (items.length === node.items.length && items.every((item, index) => item === node.items[index])) return node;
       return items.length ? { ...node, items } : undefined;
     }
     case 'table': {
-      const rows = node.rows.filter((row) => supported(row[0] ?? '', row.slice(1).join(' '), undefined).ok);
-      if (rows.length === node.rows.length) return node;
+      const rows = node.rows.flatMap((row) => {
+        const check = supported(row[0] ?? '', row.slice(1).join(' '), undefined);
+        if (!check.ok) return [];
+        const source = sources.find((entry) => entry.n === check.n);
+        const label = honestPriceLabel(row[0] ?? '', row.slice(1).join(' '), source);
+        return label === (row[0] ?? '') ? [row] : [[label, ...row.slice(1)]];
+      });
+      if (rows.length === node.rows.length && rows.every((row, index) => row === node.rows[index])) return node;
       return rows.length ? { ...node, rows } : undefined;
     }
     case 'stack':

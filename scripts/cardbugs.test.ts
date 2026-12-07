@@ -4,8 +4,9 @@ import type { AnswerCard, CardNode } from '../shared/card.ts';
 import { scoreCard } from '../shared/accuracy.ts';
 import { withinSources } from '../shared/shells.ts';
 import { weeklyCohorts } from '../server/auth/retention.ts';
-import { dropFalsePlace, resolveEntity } from '../server/entity.ts';
-import { accepts, targetFor } from '../server/imageGate.ts';
+import { dropFalsePlace, personSubtitle, publicChoices, resolveEntity } from '../server/entity.ts';
+import { accepts, productPhotoOk, targetFor } from '../server/imageGate.ts';
+import { withoutWrongProductPhoto } from '../server/rowImages.ts';
 import { freshYearRange } from '../server/liveQuote.ts';
 import { keepStorePrices } from '../server/retailerPrice.ts';
 import { buildLibrary } from '../src/library.ts';
@@ -15,6 +16,11 @@ test('a league is not a place', () => {
   assert.equal(dropFalsePlace('Based in National Basketball'), '');
   assert.equal(dropFalsePlace('Based in Harbor City'), 'Based in Harbor City');
   assert.equal(dropFalsePlace('Based in Northamptonshire'), 'Based in Northamptonshire');
+  assert.equal(personSubtitle('Based in National Basketball'), '');
+  assert.equal(personSubtitle('National Basketball'), '');
+  assert.equal(personSubtitle('Basketball player'), 'Basketball player');
+  assert.equal(personSubtitle('Based in Northamptonshire'), 'Based in Northamptonshire');
+  assert.equal(publicChoices([{ name: 'Michael Jordan', descriptor: 'Based in National Basketball', query: 'Who is Michael Jordan', id: 'mj', seeds: [] }])[0]?.descriptor, '');
   const player = { title: 'Michael Jordan', url: 'https://www.nba.com/news/jordan', snippet: 'Michael Jordan played in the National Basketball Association.' };
   const other = { title: 'Michael Jordan mycologist', url: 'https://example.com/michael-jordan-mycologist', snippet: 'Michael Jordan is a mycologist based in Northamptonshire.' };
   const decision = resolveEntity('Who is Michael Jordan?', [player, other], { pattern: 'profile' });
@@ -36,11 +42,32 @@ test('a 52-week range comes from the year of bars', () => {
 
 test('a price label does not take another entity\'s photo, and a glued billing word is not the product', () => {
   assert.equal(targetFor('Education monthly', '$7.99', 'Amazon').kind, 'none');
+  assert.equal(targetFor('Amazon', '$149').kind, 'none');
+  const tower = {
+    title: 'Amazon (company)',
+    url: 'https://en.wikipedia.org/wiki/File:Amazon_Tower_I_topped_out.jpg',
+    thumb: 'https://upload.wikimedia.org/wikipedia/commons/b/bc/Amazon_Tower_I_topped_out.jpg',
+    source: 'wikipedia.org',
+  };
+  assert.equal(productPhotoOk('Amazon', tower), false);
+  assert.equal(productPhotoOk('AirPods Pro 3', tower), false);
+  assert.equal(accepts({ kind: 'named', entity: 'Amazon' }, tower), false);
+  const eiffel = { title: 'Eiffel Tower', url: 'https://upload.wikimedia.org/wikipedia/commons/a/a8/Eiffel_Tower.jpg', thumb: 'https://upload.wikimedia.org/wikipedia/commons/a/a8/Eiffel_Tower.jpg', source: 'wikipedia.org' };
+  assert.equal(productPhotoOk('Eiffel Tower', eiffel), true);
+  const cell: CardNode = { type: 'tile', label: 'Amazon', value: '$149', imageSrc: tower.thumb };
+  const cleared = withoutWrongProductPhoto(cell);
+  assert.equal(cleared.type === 'tile' ? cleared.imageSrc : 'kept', undefined);
   const wiki = { title: 'Amazon (company)', url: 'https://en.wikipedia.org/wiki/Amazon_(company)', thumb: 'https://upload.wikimedia.org/wikipedia/commons/a/a9/Amazon_logo.svg', source: 'wikipedia.org' };
   assert.equal(accepts(targetFor('Amazon Prime'), wiki), false);
   const tile: CardNode = { type: 'tile', label: 'Education monthly', value: '$7.99', source: 1 };
   const kept = keepStorePrices(tile, [{ n: 1, text: 'Kindle Unlimited is $7.99 a month.', stated: 'Kindle Unlimited', domain: 'amazon.com' }]);
   assert.equal(kept?.type === 'tile' ? kept.label : '', 'Kindle Unlimited');
+  const installment: CardNode = { type: 'tile', label: 'Monthly', value: '$41.50', sub: '6 months', source: 1 };
+  const six = keepStorePrices(installment, [{ n: 1, text: 'AirPods Pro 3 $249 or $41.50/mo for 6 months.', stated: 'AirPods Pro 3', domain: 'apple.com' }]);
+  assert.equal(six?.type === 'tile' ? six.label : '', 'AirPods Pro 3, 6 months');
+  const other: CardNode = { type: 'tile', label: 'Education monthly', value: '$1.99', source: 2 };
+  const icloud = keepStorePrices(other, [{ n: 2, text: 'The Education blog. iCloud+ is $1.99 a month.', stated: 'Education', domain: 'apple.com' }]);
+  assert.equal(icloud?.type === 'tile' ? icloud.label : '', 'iCloud+');
 });
 
 test('a follow-up card cites its own sources', () => {

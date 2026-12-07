@@ -5,7 +5,7 @@ import type { ImageResult } from '../shared/types';
 import { findImages } from './images';
 import type { TeamLogo } from './liveScore';
 import { type GateContext, type PicTarget, accepts, contextMarks, mentions, mentionsAny, nameLike, namedTarget, namesPerson, personPage, portraitMatches, portraitSrcOk, profilePortraitMarks, profilePortraitQuery, targetFor, withHint } from './imageGate';
-import { corpusOf, fillRowImages, hasBlankPictures, rowEntity, type RowImageDeps } from './rowImages';
+import { corpusOf, fillRowImages, hasBlankPictures, rowEntity, withoutWrongProductPhoto, type RowImageDeps } from './rowImages';
 import type { Env } from './util';
 
 type Emit = (node: CardNode, index: number) => void;
@@ -476,7 +476,7 @@ export class PictureResolver {
     this.collect(node);
     const vetted = this.vet(node);
     const track = (picked: CardNode) => {
-      const n = this.dropNamesakes(picked);
+      const n = withoutWrongProductPhoto(this.dropNamesakes(picked));
       if (this.closed) return;
       if (this.rows) this.latest.set(index, { node: n, emit });
       emit(n, index);

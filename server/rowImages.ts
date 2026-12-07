@@ -2,7 +2,7 @@ import type { CardNode, ImageCredit } from '../shared/card';
 import { isComposite } from '../shared/imagematch';
 import { shoppingAsk } from './claims';
 import { isStockArt } from './images';
-import { type EntityHint, type GateContext, type PicTarget, accepts, contextMarks, hostNames, nameLike, namedPictureOk, namedTarget, namesPerson, pageNames, pagePortraitOk, personPage, personPortrait, portraitMatches, portraitSrcOk, profilePortraitMarks, targetFor } from './imageGate';
+import { type EntityHint, type GateContext, type PicTarget, accepts, contextMarks, hostNames, nameLike, namedPictureOk, namedTarget, namesPerson, pageNames, pagePortraitOk, personPage, personPortrait, portraitMatches, portraitSrcOk, productPhotoOk, profilePortraitMarks, targetFor } from './imageGate';
 import type { ImageResult, SearchResult } from '../shared/types';
 
 /**
@@ -202,6 +202,41 @@ function pick(target: PicTarget, images: ImageResult[], used: Set<string>): Imag
   return images.find((img) => https(img.thumb) && !used.has(img.thumb) && !isComposite(img) && accepts(target, img));
 }
 
+/** A picture already on the card stays only when it is a photo of that product. */
+export function withoutWrongProductPhoto(node: CardNode): CardNode {
+  if (node.type === 'tile') {
+    if (node.imageSrc && !productPhotoOk(node.label, { thumb: node.imageSrc, url: node.imageSrc })) {
+      return { ...node, imageSrc: undefined, imageRef: undefined, imageQuery: undefined };
+    }
+    return node;
+  }
+  if (node.type === 'list') {
+    let changed = false;
+    const items = node.items.map((item) => {
+      const entity = rowEntity(item.text) || item.text;
+      if (!item.imageSrc || productPhotoOk(entity, { thumb: item.imageSrc, url: item.imageSrc })) return item;
+      changed = true;
+      return { ...item, imageSrc: undefined, imageRef: undefined, imageQuery: undefined };
+    });
+    return changed ? { ...node, items } : node;
+  }
+  if (node.type === 'stack' || node.type === 'grid' || node.type === 'section' || node.type === 'scroller') {
+    const children = node.children.map(withoutWrongProductPhoto);
+    return children.some((child, index) => child !== node.children[index]) ? { ...node, children } as CardNode : node;
+  }
+  if (node.type === 'tabs') {
+    const tabs = node.tabs.map((tab) => ({ ...tab, children: tab.children.map(withoutWrongProductPhoto) }));
+    const same = tabs.every((tab, index) => tab.children.every((child, childIndex) => child === node.tabs[index]?.children[childIndex]));
+    return same ? node : { ...node, tabs };
+  }
+  return node;
+}
+
+function scrubbed(nodes: CardNode[], changed: boolean[], imageCalls: number, og: number) {
+  const out = nodes.map(withoutWrongProductPhoto);
+  return { nodes: out, changed: changed.map((was, index) => was || out[index] !== nodes[index]), imageCalls, og };
+}
+
 /** Fills blank tiles and media rows across the card's nodes. Returns the patched nodes (same order) and the calls spent. */
 export async function fillRowImages(nodes: CardNode[], deps: RowImageDeps, used: Set<string> = new Set()): Promise<{ nodes: CardNode[]; changed: boolean[]; imageCalls: number; og: number }> {
   const ctx: GateContext = { corpus: corpusOf(deps.results), hintFor: deps.hintFor, person: deps.person };
@@ -212,7 +247,7 @@ export async function fillRowImages(nodes: CardNode[], deps: RowImageDeps, used:
   });
   const all = perNode.flat();
   const live = all.filter((s) => s.target.kind !== 'none');
-  if (!live.length) return { nodes, changed: nodes.map(() => false), imageCalls: 0, og: 0 };
+  if (!live.length) return scrubbed(nodes, nodes.map(() => false), 0, 0);
   const hostOf = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
   const take = (s: Slot, src: string, from?: { url?: string; credit?: string; source?: string; license?: ImageResult['license'] }) => {
     s.src = src;
@@ -324,5 +359,5 @@ export async function fillRowImages(nodes: CardNode[], deps: RowImageDeps, used:
     changed.push(true);
     return apply(n, perNode[i], { i: 0 }, deps.query);
   });
-  return { nodes: out, changed, imageCalls, og };
+  return scrubbed(out, changed, imageCalls, og);
 }
