@@ -7,7 +7,7 @@ import type { SearchResponse } from '../shared/types';
 import type { PricePage } from '../shared/pricePage';
 import { basisLines, billingViews, checkedLabel, planBase, type BillingView } from '../shared/pricePage';
 import { moneyText } from './askedTerm';
-import { listPricePages } from './pricePages';
+import { listPricePages, rememberPricePages, vendorPagesNow } from './pricePages';
 import type { Send } from './sse';
 import type { Env } from './util';
 import { vendorsNamed } from './vendorCatalog';
@@ -101,7 +101,19 @@ export function mayBeVendorPrice(query: string): boolean {
 export async function serveVerifiedPrice(send: Send, env: Env, query: string, started: number): Promise<boolean> {
   if (!mayBeVendorPrice(query)) return false;
   const pages = await listPricePages(env);
-  const reply = priceReply(query, pages);
+  let reply = priceReply(query, pages);
+  if (!reply) {
+    const vendor = vendorsNamed(query)[0];
+    if (vendor && vendor.quote !== false) {
+      try {
+        const fresh = await vendorPagesNow(vendor);
+        reply = priceReply(query, fresh);
+        if (reply) await rememberPricePages(env, fresh);
+      } catch {
+        reply = undefined;
+      }
+    }
+  }
   if (!reply || (!reply.missing && !reply.hero)) return false;
   const search: SearchResponse = {
     query,

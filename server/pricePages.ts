@@ -143,7 +143,8 @@ function cleanPlan(plan: string): string | undefined {
   const kept = plan.split(/\s+/).filter((word) => !['recommended', 'popular', 'best'].includes(word.toLowerCase()));
   const name = kept.join(' ').trim();
   const words = name.split(/\s+/).map((word) => word.toLowerCase());
-  if (name.length < 3 || words.some((word) => SKIP_PLAN.has(word) || word === 'base' || word === 'total' || word === 'cost')) return undefined;
+  const skip = (word: string) => SKIP_PLAN.has(word) || word === 'base' || word === 'total' || word === 'cost';
+  if (name.length < 3 || words.length === 0 || words.every(skip)) return undefined;
   return name;
 }
 
@@ -311,6 +312,28 @@ export function pageFromPhone(maker: string, model: string, url: string, html: s
   if (amount === undefined) return undefined;
   const product = model.replace(/\b\w/g, (letter) => letter.toUpperCase());
   return draft(maker, product, amount, 'once', url, html, checked);
+}
+
+/** Read the vendor pricing page and return the rates it states, including an add-on the stored table missed. */
+export async function vendorPagesNow(vendor: VendorPage): Promise<PricePage[]> {
+  const html = await readHtml(vendor.url);
+  return pagesFromVendor(vendor, html, new Date().toISOString().slice(0, 10));
+}
+
+/** Insert rows the vendor page just stated. Does not delete any other row. */
+export async function rememberPricePages(env: Env, pages: readonly PricePage[]): Promise<void> {
+  const db = d1(env);
+  if (!db || !(await ready(env))) return;
+  for (const page of pages) {
+    await db.prepare(
+      `INSERT INTO price_pages (slug, product, plan, amount, period, vendor_url, checked, changed)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+       ON CONFLICT(slug) DO UPDATE SET
+         product = excluded.product, plan = excluded.plan, amount = excluded.amount,
+         period = excluded.period, vendor_url = excluded.vendor_url, checked = excluded.checked,
+         changed = excluded.changed`,
+    ).bind(page.slug, page.product, page.plan, page.amount, page.period, page.vendorUrl, page.checked, page.changed ?? null).run();
+  }
 }
 
 async function readHtml(url: string): Promise<string> {

@@ -76,6 +76,13 @@ test('a retired plan gets no dollar, and a yearly toggle is not called monthly',
   const yearly = priceReply('What is the Turso Developer price per month on yearly billing?', pages);
   assert.equal(yearly?.hero, '$4.99');
   assert.equal(yearly?.caption.includes('billed monthly'), false);
+  const addon = basisFromPage('Start for free Includes 1 user +$20/mo per extra user Free for hobby sites');
+  assert.equal(addon.find((row) => row.plan === 'Extra user')?.monthly, 20);
+  const extra = priceReply('How much does an extra user cost on Simple Analytics?', [
+    { slug: 'simple-analytics-extra-user', product: 'Simple Analytics', plan: 'Extra user', amount: 20, period: 'month', vendorUrl: 'https://www.simpleanalytics.com/pricing', checked: '2026-12-07' },
+  ]);
+  assert.equal(extra?.hero, '$20');
+  assert.equal(extra?.plan, 'Extra user');
   const simple = priceReply('What is the Simple Analytics Simple plan price?', [
     { slug: 'simple-analytics-self-serve', product: 'Simple Analytics', plan: 'Self-serve', amount: 20, period: 'month', vendorUrl: 'https://www.simpleanalytics.com/pricing', checked: '2026-12-07' },
   ]);
