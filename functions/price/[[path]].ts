@@ -47,13 +47,15 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env, params })
   const sentence = view ? planSentence(view) : `${pricePhrase(page)}, checked ${checkedLabel(page.checked)}`;
   if (markdown) {
     const body = view
-      ? `# ${view.product} ${view.plan}\n\n${sentence}\n\nVendor: ${page.vendorUrl}\n`
+      ? `# ${view.product} ${view.plan}\n\n${sentence}\n\n${page.card ? 'Issuer' : 'Vendor'}: ${page.vendorUrl}\n`
       : priceMarkdown(page);
     return new Response(body, {
       headers: { 'content-type': 'text/markdown; charset=utf-8', 'cache-control': 'public, max-age=600' },
     });
   }
-  const line = `<p>${escapeHtml(sentence)}</p>\n  <p><a href="${escapeHtml(page.vendorUrl)}">vendor page</a></p>`;
+  const line = page.card
+    ? `<p>${escapeHtml(sentence)}</p>`
+    : `<p>${escapeHtml(sentence)}</p>\n  <p><a href="${escapeHtml(page.vendorUrl)}">vendor page</a></p>`;
   const title = `${page.product} ${page.plan}`;
   const html = `<!doctype html>
 <html lang="en">
