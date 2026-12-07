@@ -27,8 +27,13 @@ function heroFor(query: string, page: PricePage): string | undefined {
     ? addons.find((item) => /sixth/i.test(item.label))
     : /\bfirst 5\b|\bfirst five\b/i.test(query)
       ? addons.find((item) => /first 5/i.test(item.label))
-      : addons.find((item) => /\bauthorized\b/i.test(item.label) && /\bauthorized\b/i.test(query));
+      : /\bauthorized\b/i.test(query)
+        ? addons.find((item) => /\bauthorized\b/i.test(item.label))
+        : /\badditional\b/i.test(query) && addons.length === 1
+          ? addons[0]
+          : undefined;
   if (addon) return moneyText(addon.amount);
+  if (/\bcompanion\b/i.test(query) && (page.card?.notes ?? []).some((note) => /no annual fee for companion/i.test(note))) return moneyText(0);
   return moneyText(page.amount);
 }
 
