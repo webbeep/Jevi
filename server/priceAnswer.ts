@@ -47,7 +47,7 @@ export function priceReply(query: string, pages: readonly PricePage[]): PriceRep
   for (const name of [...vendor.names].sort((a, b) => b.length - a.length)) rest = rest.replace(new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'), ' ');
   const unknown = [...rest.matchAll(/\b[A-Z][A-Za-z0-9+]{2,}\b/g)].map((match) => match[0]!).filter((word) => {
     const lower = word.toLowerCase();
-    return !known.has(lower) && !STOP.has(lower) && !vendor.names.some((name) => name.toLowerCase().split(/\s+/).includes(lower));
+    return !known.has(lower) && !STOP.has(lower);
   });
   const mentioned = views.filter((view) => new RegExp(`\\b${shortName(view.plan).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(query) || (shortName(view.plan).toLowerCase() === 'extra user' && /\bextra user\b/i.test(query)) || (shortName(view.plan).toLowerCase() === 'self-serve' && /\bself[-\s]?serve\b/i.test(query)));
   if (unknown.length && mentioned.length === 0) {
