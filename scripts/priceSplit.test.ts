@@ -164,6 +164,31 @@ test('a slack promo keeps the crossed-out price, the monthly price, and the annu
   assert.match(planSentence(plus!), /struck-through price is \$18\/user\/month/);
 });
 
+test('Business+ is recognized on a Slack price question', () => {
+  const pages = [
+    { slug: 'slack-business', product: 'Slack', plan: 'Business+', amount: 9, period: 'month' as const, vendorUrl: 'https://slack.com/pricing', checked: '2026-12-07', each: 'user', extra: ['The struck-through price is $18/user/month.'] },
+    { slug: 'slack-business-annual', product: 'Slack', plan: 'Business+ annual', amount: 15, period: 'month' as const, vendorUrl: 'https://slack.com/pricing', checked: '2026-12-07', each: 'user', extra: ['The struck-through price is $18/user/month.'] },
+  ];
+  const reply = priceReply('Slack Business+ lists a monthly price per user, a struck-through monthly price, and a price when paying for a year. What are the three amounts?', pages);
+  assert.equal(reply?.missing, undefined);
+  assert.equal(reply?.hero, '$18/user');
+  assert.match(reply?.caption ?? '', /\$9\/user\/month billed monthly/);
+  assert.match(reply?.caption ?? '', /\$15\/user\/month billed yearly/);
+});
+
+test('a Keap early termination fee stays off the plan price', async () => {
+  const keap: VendorPage = { id: 'keap', names: ['Keap'], url: 'https://keap.com/pricing', hosts: ['keap.com'] };
+  const html = 'Starting at $ 320 /mo (Billed at $ 3,195 /year). You will be charged a $299 early termination fee if you cancel.';
+  const pages = await pagesFromVendor(keap, html, '2026-12-07');
+  const view = billingViews(pages).find((item) => item.plan === 'starting');
+  assert.ok(view);
+  const sentence = planSentence(view);
+  assert.match(sentence, /\$320\/month billed monthly/);
+  assert.match(sentence, /\$3,195 billed yearly/);
+  assert.match(sentence, /\$299 is an early termination fee, not the plan price/);
+  assert.deepEqual(priceOffers(view).map((offer) => offer.price).sort(), ['3195', '320']);
+});
+
 test('a klaviyo first month is not the ongoing price', async () => {
   const klaviyo: VendorPage = { id: 'klaviyo', names: ['Klaviyo'], url: 'https://www.klaviyo.com/pricing', hosts: ['klaviyo.com'] };
   const html = 'Recommended Marketing Scale across channels. $25 $1 /month Limited time: Get your first month of an eligible Klaviyo Marketing Plan for just $1, for up to 5,000 active profiles.';

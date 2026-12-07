@@ -34,6 +34,15 @@ function shortName(plan: string): string {
   return planBase(plan).split(',')[0]!.trim();
 }
 
+/** A plan name matches even when it ends in + , which is not a word boundary. */
+function planMentioned(query: string, plan: string): boolean {
+  const name = shortName(plan);
+  if (name.toLowerCase() === 'extra user' && /\bextra user\b/i.test(query)) return true;
+  if (name.toLowerCase() === 'self-serve' && /\bself[-\s]?serve\b/i.test(query)) return true;
+  const body = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(?:^|[^A-Za-z0-9])${body}(?:$|[^A-Za-z0-9])`, 'i').test(query);
+}
+
 /** The verified card for this question, or nothing when no catalog vendor is named. */
 export function priceReply(query: string, pages: readonly PricePage[]): PriceReply | undefined {
   const named = vendorsNamed(query);
@@ -47,9 +56,10 @@ export function priceReply(query: string, pages: readonly PricePage[]): PriceRep
   for (const name of [...vendor.names].sort((a, b) => b.length - a.length)) rest = rest.replace(new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'), ' ');
   const unknown = [...rest.matchAll(/\b[A-Z][A-Za-z0-9+]{2,}\b/g)].map((match) => match[0]!).filter((word) => {
     const lower = word.toLowerCase();
-    return !known.has(lower) && !STOP.has(lower);
+    if (known.has(lower) || STOP.has(lower)) return false;
+    return ![...known].some((name) => name.startsWith(`${lower}+`));
   });
-  const mentioned = views.filter((view) => new RegExp(`\\b${shortName(view.plan).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(query) || (shortName(view.plan).toLowerCase() === 'extra user' && /\bextra user\b/i.test(query)) || (shortName(view.plan).toLowerCase() === 'self-serve' && /\bself[-\s]?serve\b/i.test(query)));
+  const mentioned = views.filter((view) => planMentioned(query, view.plan));
   if (unknown.length && mentioned.length === 0) {
     const page = mine.find((item) => !item.vendorUrl.endsWith('.md')) ?? mine[0]!;
     const changed = views.find((view) => view.changed)?.changed;

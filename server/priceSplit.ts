@@ -349,6 +349,22 @@ export function annotateSplits(pages: PricePage[], raw: string, product: string,
       if (page) pushLine(page, line);
     }
   }
+  const keap = /keap/i.test(product)
+    ? plainText(raw).match(/Starting at \$\s?(\d+(?:,\d{3})*(?:\.\d{2})?)\s*\/\s*mo\s*\(Billed at \$\s?(\d+(?:,\d{3})*(?:\.\d{2})?)\s*\/\s*year\)/i)
+    : null;
+  if (keap) {
+    const monthly = Number(keap[1]!.replace(/,/g, ''));
+    const yearly = Number(keap[2]!.replace(/,/g, ''));
+    add('starting', monthly, false);
+    add('starting', yearly, true);
+    const monthPage = findPage(next, 'starting', false);
+    const yearPage = findPage(next, 'starting', true);
+    if (monthPage) monthPage.amount = monthly;
+    if (yearPage) {
+      yearPage.amount = yearly;
+      yearPage.period = 'year';
+    }
+  }
   const fee = plainText(raw).match(/\$\s?(\d+(?:,\d{3})*(?:\.\d{2})?)\s+early termination fee/i);
   if (fee) {
     const host = next.find((page) => /start/i.test(page.plan)) ?? next[0];
