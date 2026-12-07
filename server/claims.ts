@@ -5,7 +5,7 @@ import { numberTokens } from './ground';
 import { completeCutDecimal, withoutEmptySlots } from './polish';
 import { dropInventedTitles, finishQuotedText, honestHero, honestStudyText, peerPaperItems, peerPaperSource } from './cardAgree';
 import { figureClause, leadFigure, moneyClauses } from './thinSource';
-import { keepStorePrices } from './retailerPrice';
+import { keepStorePrices, relabelPrices } from './retailerPrice';
 import { keepUsPrices } from './usdPrice';
 
 /** One search result, numbered the way the card cites it, with the text the card was allowed to use. */
@@ -2746,8 +2746,9 @@ export function bindClaims(node: CardNode, sources: readonly ClaimSource[], quer
   const fee0 = fee ? alignFee(applyCharge(lined, fee, allowed), fee, allowed, query, namedCharges(sources)) : lined;
   // A dollar price is one a page states in US dollars, not "£249" or amazon.ca's "$329".
   const charged = keepUsPrices(fee0, sources, query);
-  if (!shoppingAsk(query)) return charged;
+  const labeled = relabelPrices(charged, sources);
+  if (!shoppingAsk(query)) return labeled;
   const ceilings = budgetAmounts(query);
-  const filled = dropPriceless(keepBudgetPrices(fillPrices(charged, sources, ceilings, query), ceilings), ceilings, query);
+  const filled = dropPriceless(keepBudgetPrices(fillPrices(labeled, sources, ceilings, query), ceilings), ceilings, query);
   return keepStorePrices(filled, sources) ?? { type: 'stack', children: [] };
 }
