@@ -44,6 +44,12 @@ export function agreementAnnualFee(text: string): number | undefined {
 
 const NAME_STOP = new Set(['card', 'cards', 'credit', 'american', 'express', 'chase', 'citi', 'bank', 'cash', 'rewards']);
 
+function introNear(text: string, match: RegExpMatchArray, names: readonly string[]): boolean {
+  const at = match.index ?? 0;
+  const window = text.slice(Math.max(0, at - 400), at + match[0].length);
+  return namesProduct(window, names);
+}
+
 function namesProduct(text: string, names: readonly string[]): boolean {
   return names.some((name) => {
     const words = name.split(/\s+/).filter((word) => word.length > 3 && !NAME_STOP.has(word.toLowerCase()));
@@ -77,17 +83,57 @@ export function parseCardFee(raw: string, names: readonly string[]): ParsedCardF
 
   const intro = text.match(/\$(\d+(?:\.\d{2})?) introductory annual fee for the first year\. After that it will be \$(\d+(?:\.\d{2})?) per year/i)
     ?? text.match(/\$(\d+(?:\.\d{2})?) intro annual fee for the first year, then a \$(\d+(?:\.\d{2})?) annual fee/i);
-  if (intro?.[1] && intro[2]) {
-    const at = intro.index ?? 0;
-    const window = text.slice(Math.max(0, at - 240), at + intro[0].length);
-    if (namesProduct(window, names)) {
-      const first = feeAmount(intro[1]);
-      const then = feeAmount(intro[2]);
-      if (first !== undefined && then !== undefined) {
-        meta.intro = first;
-        meta.introBasis = 'for the first year';
-        return { regular: then, meta, fromDisclosure: false };
-      }
+  if (intro?.[1] && intro[2] && introNear(text, intro, names)) {
+    const first = feeAmount(intro[1]);
+    const then = feeAmount(intro[2]);
+    if (first !== undefined && then !== undefined) {
+      meta.intro = first;
+      meta.introBasis = 'for the first year';
+      return { regular: then, meta, fromDisclosure: false };
+    }
+  }
+
+  const waivedYear = [...text.matchAll(/no annual fee for the first year[\s\S]{0,180}?after that, the annual fee is \$(\d+(?:\.\d{2})?)/gi)];
+  const waivedNamed = waivedYear.find((match) => introNear(text, match, names));
+  if (waivedNamed?.[1]) {
+    const then = feeAmount(waivedNamed[1]);
+    if (then !== undefined) {
+      meta.intro = 0;
+      meta.introBasis = 'for the first year';
+      return { regular: then, meta, fromDisclosure: false };
+    }
+  }
+
+  const waivedDollar = [...text.matchAll(/\$(\d+(?:\.\d{2})?) annual fee is waived for the first year/gi)];
+  const waivedDollarNamed = waivedDollar.find((match) => introNear(text, match, names));
+  if (waivedDollarNamed?.[1]) {
+    const then = feeAmount(waivedDollarNamed[1]);
+    if (then !== undefined) {
+      meta.intro = 0;
+      meta.introBasis = 'for the first year';
+      return { regular: then, meta, fromDisclosure: false };
+    }
+  }
+
+  const thisCard = [...text.matchAll(/annual fee for this credit card is \$(\d+(?:\.\d{2})?)\. However, this fee is waived for the first 12 months/gi)];
+  if (thisCard.length === 1 && thisCard[0]?.[1]) {
+    const then = feeAmount(thisCard[0][1]);
+    if (then !== undefined) {
+      meta.intro = 0;
+      meta.introBasis = 'for the first 12 months';
+      return { regular: then, meta, fromDisclosure: false };
+    }
+  }
+
+  const thenBare = [...text.matchAll(/\$(\d+(?:\.\d{2})?) intro annual fee for the first year, then \$(\d+(?:\.\d{2})?)/gi)];
+  const thenNamed = thenBare.find((match) => introNear(text, match, names));
+  if (thenNamed?.[1] && thenNamed[2]) {
+    const first = feeAmount(thenNamed[1]);
+    const then = feeAmount(thenNamed[2]);
+    if (first !== undefined && then !== undefined) {
+      meta.intro = first;
+      meta.introBasis = 'for the first year';
+      return { regular: then, meta, fromDisclosure: false };
     }
   }
 

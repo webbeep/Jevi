@@ -64,3 +64,21 @@ test('another card inside a script is not this card fee', () => {
   assert.equal(parsed?.regular, 95);
   assert.equal(parsed?.meta.intro, undefined);
 });
+
+test('a waived first year stays beside the regular fee', () => {
+  const raw = 'Citi AAdvantage Platinum Select. The annual fee for this credit card is $99. However, this fee is waived for the first 12 months of account opening.';
+  const card = ISSUER_CARDS.find((item) => item.id === 'aadvantage-platinum')!;
+  const page = pageFromCardFee(card, raw, '2026-12-07');
+  const view = billingViews([page!])[0]!;
+  assert.match(planSentence(view), /\$0 introductory annual fee for the first 12 months, then \$99 a year/);
+  assert.deepEqual(priceOffers(view).map((offer) => `${offer.name}:${offer.price}`), ['introductory annual fee:0', 'annual fee:99']);
+  assert.equal(priceJsonLd(view).includes('validThrough'), false);
+});
+
+test('another card intro on the same page is not this card', () => {
+  const raw = 'AAdvantage Business card. $0 intro annual fee for the first year, then $99. Citi AAdvantage Platinum Select. The $99 annual fee is waived for the first year.';
+  const parsed = parseCardFee(raw, ['Citi AAdvantage Platinum Select']);
+  assert.equal(parsed?.regular, 99);
+  assert.equal(parsed?.meta.intro, 0);
+  assert.equal(parsed?.meta.introBasis, 'for the first year');
+});

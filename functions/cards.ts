@@ -33,6 +33,15 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   <p class="src"><a href="${origin}/price/${escapeHtml(slug)}">permalink</a> · ${issuerLink(view)}</p>
 </article>`;
   }).join('\n');
+  const faq = {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: views.map((view) => ({
+      '@type': 'Question',
+      name: `What does ${view.product} annual fee cost?`,
+      acceptedAnswer: { '@type': 'Answer', text: planSentence(view) },
+    })),
+  };
   const html = `<!doctype html>
 <html lang="en">
 <head>
@@ -41,6 +50,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
 <title>Card annual fees</title>
 <link rel="canonical" href="${origin}/cards">
 <meta name="description" content="Annual fees stated on the issuer page, including a first-year fee when the issuer states one.">
+<script type="application/ld+json">${JSON.stringify(faq).replace(/</g, '\\u003c')}</script>
 <style>
   body { margin: 0; background: #f6f5f2; color: #1c1b19; font: 16px/1.45 ui-sans-serif, system-ui, sans-serif; }
   main { max-width: 720px; margin: 0 auto; padding: 32px 20px 64px; }
