@@ -151,6 +151,18 @@ export function billingViews(pages: readonly PricePage[]): BillingView[] {
 }
 
 /** "billed monthly $X" and "billed yearly $Y/mo" only when that figure is stored. */
+/** One sentence a reader can quote without the rest of the page. */
+export function planSentence(view: BillingView): string {
+  const costs: string[] = [];
+  if (view.monthly !== undefined) costs.push(`${moneyText(view.monthly)}/month billed monthly`);
+  if (view.yearlyPerMonth !== undefined) costs.push(`${moneyText(view.yearlyPerMonth)}/month billed yearly`);
+  else if (view.yearlyTotal !== undefined) costs.push(`${moneyText(view.yearlyTotal)} billed yearly`);
+  if (view.once !== undefined && costs.length === 0) costs.push(moneyText(view.once));
+  const name = `${view.product} ${view.plan}`.trim();
+  if (!costs.length) return `${name}, checked ${checkedLabel(view.checked)}`;
+  return `${name} costs ${costs.join(', ')}, checked ${checkedLabel(view.checked)}`;
+}
+
 export function basisLines(view: BillingView): string[] {
   const lines: string[] = [];
   if (view.monthly !== undefined) lines.push(`billed monthly ${moneyText(view.monthly)}`);

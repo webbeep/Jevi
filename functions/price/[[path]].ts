@@ -1,4 +1,4 @@
-import { basisLines, billingViews, heroLine, priceJsonLd, priceMarkdown, pricePhrase, checkedLabel } from '../../shared/pricePage';
+import { billingViews, planSentence, priceJsonLd, priceMarkdown, pricePhrase, checkedLabel } from '../../shared/pricePage';
 import { plainVendorUrl, vendorClickScript, vendorHost } from '../../shared/vendorLink';
 import { isGonePrice, listPricePages, loadPricePage } from '../../server/pricePages';
 import { vendorsNamed } from '../../server/vendorCatalog';
@@ -41,15 +41,18 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env, params })
       headers: { 'cache-control': 'public, max-age=300', 'x-robots-tag': 'noindex' },
     });
   }
+  const pages = await listPricePages(env);
+  const view = billingViews(pages).find((item) => item.slugs.includes(page.slug));
+  const sentence = view ? planSentence(view) : `${pricePhrase(page)}, checked ${checkedLabel(page.checked)}`;
   if (markdown) {
-    return new Response(priceMarkdown(page), {
+    const body = view
+      ? `# ${view.product} ${view.plan}\n\n${sentence}\n\nVendor: ${page.vendorUrl}\n`
+      : priceMarkdown(page);
+    return new Response(body, {
       headers: { 'content-type': 'text/markdown; charset=utf-8', 'cache-control': 'public, max-age=600' },
     });
   }
-  const pages = await listPricePages(env);
-  const view = billingViews(pages).find((item) => item.slugs.includes(page.slug));
-  const fields = (view ? basisLines(view) : [pricePhrase(page)]).map((line) => `<p>${escapeHtml(line)}</p>`).join('\n  ');
-  const line = `${fields}\n  <p><a href="${escapeHtml(page.vendorUrl)}">vendor page</a>, checked ${escapeHtml(checkedLabel(page.checked))}</p>`;
+  const line = `<p>${escapeHtml(sentence)}</p>\n  <p><a href="${escapeHtml(page.vendorUrl)}">vendor page</a></p>`;
   const title = `${page.product} ${page.plan}`;
   const html = `<!doctype html>
 <html lang="en">
@@ -57,7 +60,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env, params })
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(title)}</title>
-<meta name="description" content="${escapeHtml(heroLine(page))}">
+<meta name="description" content="${escapeHtml(sentence)}">
 <link rel="canonical" href="${origin}/price/${escapeHtml(page.slug)}">
 <script type="application/ld+json">${priceJsonLd(page)}</script>
 <style>
@@ -72,10 +75,9 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env, params })
 </head>
 <body>
 <main>
-  <p>${escapeHtml(page.product)} ${escapeHtml(page.plan)}</p>
   ${line}
   ${vendorGo(page.slug, page.vendorUrl)}
-  <p class="foot">${cancelLink(page.product)}<a href="/data">Price data</a> · <a href="/check">Check a price</a></p>
+  <p class="foot">${cancelLink(page.product)}<a href="/changes">Price changes</a> · <a href="/data">Price data</a> · <a href="/check">Check a price</a></p>
 </main>
 </body>
 </html>`;
@@ -105,7 +107,7 @@ async function index(origin: string, env: Env): Promise<Response> {
 <main>
   <h1>Prices</h1>
   <ul>${rows}</ul>
-  <p class="foot"><a href="/data">Price data</a> · <a href="/check">Check a price</a></p>
+  <p class="foot"><a href="/changes">Price changes</a> · <a href="/data">Price data</a> · <a href="/check">Check a price</a></p>
 </main>
 </body>
 </html>`;
