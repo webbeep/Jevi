@@ -13,15 +13,29 @@ function hostLabel(url: string): string {
   }
 }
 
+function hasAsk(text: string, ask: string): boolean {
+  const words = ask.toLowerCase().split(/\s+/).filter(Boolean);
+  const tokens = text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  for (let i = 0; i <= tokens.length - words.length; i += 1) {
+    const matched = words.every((word, j) => {
+      const token = tokens[i + j] ?? '';
+      if (token === word) return true;
+      const extra = token.startsWith(word) ? token.slice(word.length) : '';
+      return word.length >= 3 && (extra === 's' || extra === 'es');
+    });
+    if (matched) return true;
+  }
+  return false;
+}
+
 /** The proved limit or billing-basis row this question is asking about. */
 export function factReply(query: string, changes: readonly PriceChange[]): PriceChange | undefined {
   const named = vendorsNamed(query);
   if (named.length !== 1) return undefined;
   const product = (named[0]?.names[0] ?? '').toLowerCase();
-  const text = query.toLowerCase();
   const hits = changes.filter((change) => {
     if (change.kind === 'amount' || change.product.toLowerCase() !== product || change.asks.length === 0) return false;
-    return change.asks.every((ask) => text.includes(ask.toLowerCase()));
+    return change.asks.every((ask) => hasAsk(query, ask));
   });
   if (hits.length !== 1) return undefined;
   return hits[0];

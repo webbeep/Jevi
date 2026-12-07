@@ -46,4 +46,12 @@ test('a limit question hits one row, and a plain price question does not', () =>
     factReply('Acuity Scheduling lists Premium at $55 and $69. Which is billed monthly?', changes)?.hero,
     '$69 is billed monthly',
   );
+  assert.equal(
+    factReply('How many AI tasks per week does Twenty list for the Organization plan?', changes)?.hero,
+    'about 500 AI tasks/week per member',
+  );
+  assert.equal(
+    factReply('How many workflow credits per user does the Twenty Organization plan include?', changes)?.hero,
+    '4 credits/user/month',
+  );
 });
