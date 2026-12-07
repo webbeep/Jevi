@@ -2,9 +2,10 @@ import { listPublicAnswers } from '../server/publicAnswer';
 import { listPricePages } from '../server/pricePages';
 import { OFFICIAL_DECK } from '../server/officialDeckData';
 import { vendorsNamed } from '../server/vendorCatalog';
+import { billingViews, splitViews, trapSlug } from '../shared/pricePage';
 import type { Env } from '../server/util';
 
-const PAGES = ['/', '/about', '/vs', '/price', '/changes', '/changes/feed.xml', '/changes/feed.json', '/check', '/data', '/data/prices.json', '/llms.txt', '/free-ai-search/', '/google-ai-mode-alternative/', '/privacy', '/terms'];
+const PAGES = ['/', '/about', '/vs', '/price', '/changes', '/changes/feed.xml', '/changes/feed.json', '/traps', '/check', '/data', '/data/prices.json', '/llms.txt', '/free-ai-search/', '/google-ai-mode-alternative/', '/privacy', '/terms'];
 
 export const onRequestGet: PagesFunction<Env> = async ({ env, request }) => {
   const origin = new URL(request.url).origin;
@@ -14,6 +15,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ env, request }) => {
     ...PAGES.map((path) => `${origin}${path}`),
     ...answers.map((row) => `${origin}/a/${row.slug}`),
     ...prices.flatMap((page) => [`${origin}/price/${page.slug}`, `${origin}/price/${page.slug}.md`]),
+    ...splitViews(billingViews(prices)).map((view) => `${origin}/traps/${trapSlug(view)}`),
     ...[...new Set(prices.flatMap((page) => vendorsNamed(page.product).map((vendor) => vendor.id)))].map((id) => `${origin}/cancel/${id}`),
     ...OFFICIAL_DECK.map((card) => `${origin}/how/${card.product}-${card.procedure}`),
   ];

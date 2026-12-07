@@ -4,7 +4,7 @@ import type { VendorPage } from '../server/vendorCatalog.ts';
 import { priceReply } from '../server/priceAnswer.ts';
 import { pagesFromVendor } from '../server/pricePages.ts';
 import { creditPromos, hubspotPages, isFeeAmount, surferSplits, yearlyRegulars } from '../server/priceSplit.ts';
-import { billingViews, planSentence } from '../shared/pricePage.ts';
+import { billingViews, planSentence, priceJsonLd, priceOffers, priceValidThrough } from '../shared/pricePage.ts';
 
 const surfer: VendorPage = { id: 'surfer', names: ['Surfer'], url: 'https://surfer.ai/pricing/', hosts: ['surfer.ai'] };
 const clickup: VendorPage = { id: 'clickup', names: ['ClickUp'], url: 'https://clickup.com/pricing', hosts: ['clickup.com'] };
@@ -106,4 +106,29 @@ test('HubSpot states the seat price and the list price, and not the onboarding f
   const revenue = planSentence(billingViews(pages).find((view) => view.plan === 'Revenue Hub Professional')!);
   assert.match(revenue, /\$57\/seat\/month billed yearly/);
   assert.match(revenue, /previous price of \$95\/seat\/month/);
+});
+
+test('the schema and the sentence name the same figures, and a fee is not an offer', () => {
+  const surfer = billingViews([{
+    slug: 'surfer-standard-annual', product: 'Surfer', plan: 'Standard annual', amount: 119, period: 'month',
+    vendorUrl: 'https://surfer.ai/pricing/', checked: '2026-12-07',
+    extra: ['The first year is $99/month.', 'Cyber Week is $83.16/month.'],
+  }])[0]!;
+  const sentence = planSentence(surfer);
+  const schema = JSON.parse(priceJsonLd(surfer)) as { '@graph': { '@type': string; offers?: { price: string; validThrough?: string }[]; mainEntity?: { acceptedAnswer: { text: string } }[] }[] };
+  const faq = schema['@graph'].find((node) => node['@type'] === 'FAQPage');
+  assert.equal(faq?.mainEntity?.[0]?.acceptedAnswer.text, sentence);
+  const prices = schema['@graph'].find((node) => node['@type'] === 'Product')?.offers?.map((offer) => offer.price).sort();
+  assert.deepEqual(prices, ['119', '83.16', '99'].sort());
+  assert.equal(schema['@graph'].find((node) => node['@type'] === 'Product')?.offers?.some((offer) => offer.validThrough), false);
+  assert.equal(priceValidThrough(['The offer ends December 8.']), undefined);
+  assert.equal(priceValidThrough(['The offer ends December 8, 2026.']), '2026-12-08');
+  assert.equal(priceValidThrough(['AI credits are 300 per month until Dec 31, 2026.']), undefined);
+  const keap = billingViews([{
+    slug: 'keap-starting', product: 'Keap', plan: 'starting', amount: 320, period: 'month',
+    vendorUrl: 'https://keap.com/pricing', checked: '2026-12-07',
+    extra: ['$299 is an early termination fee, not the plan price.'],
+  }])[0]!;
+  assert.deepEqual(priceOffers(keap).map((offer) => offer.price), ['320']);
+  assert.match(planSentence(keap), /\$299 is an early termination fee/);
 });

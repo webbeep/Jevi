@@ -239,28 +239,103 @@ export function priceMarkdown(page: PricePage): string {
   return `# ${page.product} ${page.plan}\n\n${pricePhrase(page)}\n\nVendor: ${page.vendorUrl}\n\nChecked: ${page.checked.slice(0, 10)}\n`;
 }
 
-export function priceJsonLd(page: PricePage): string {
-  const name = `${page.product} ${page.plan}`;
+const SPLIT_WORD = /first year|cyber week|regular price|list price|struck-through|previous price|free months|early termination|\bfee\b/i;
+const FEE_LINE = /early termination|\bonboarding\b|\bfee\b/i;
+const CREDIT_LINE = /\bcredits?\b/i;
+const MONTH_NAME = '(?:January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)';
+const MONTH_NUMBER: Record<string, number> = {
+  january: 1, jan: 1, february: 2, feb: 2, march: 3, mar: 3, april: 4, apr: 4,
+  may: 5, june: 6, jun: 6, july: 7, jul: 7, august: 8, aug: 8,
+  september: 9, sep: 9, sept: 9, october: 10, oct: 10, november: 11, nov: 11, december: 12, dec: 12,
+};
+
+/** A full calendar date on a price line. A month and day with no year is not a date. A credit line is not a price. */
+export function priceValidThrough(lines: readonly string[]): string | undefined {
+  const re = new RegExp(`\\b(${MONTH_NAME})\\s+(\\d{1,2}),\\s+(20\\d{2})\\b`, 'i');
+  for (const line of lines) {
+    if (CREDIT_LINE.test(line) || FEE_LINE.test(line)) continue;
+    const match = line.match(re);
+    if (!match) continue;
+    const month = MONTH_NUMBER[match[1]!.toLowerCase()];
+    const day = Number(match[2]);
+    if (!month || day < 1 || day > 31) continue;
+    return `${match[3]}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  }
+  return undefined;
+}
+
+export interface PriceOffer {
+  name: string;
+  price: string;
+  validThrough?: string;
+}
+
+function offerPrice(amount: number): string {
+  const rounded = Math.round(amount * 100) / 100;
+  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2);
+}
+
+/** Every non-fee figure on the view. A fee is never an offer price. */
+export function priceOffers(view: BillingView): PriceOffer[] {
+  if (FEE_LINE.test(view.plan)) return [];
+  const end = priceValidThrough(view.extra ?? []);
+  const offers: PriceOffer[] = [];
+  const push = (name: string, amount: number) => {
+    const price = offerPrice(amount);
+    if (offers.some((offer) => offer.name === name && offer.price === price)) return;
+    offers.push({ name, price, ...(end ? { validThrough: end } : {}) });
+  };
+  if (view.monthly !== undefined) push('billed monthly', view.monthly);
+  if (view.yearlyPerMonth !== undefined) push('billed yearly', view.yearlyPerMonth);
+  else if (view.yearlyTotal !== undefined) push('billed yearly', view.yearlyTotal);
+  if (view.once !== undefined && offers.length === 0) push('once', view.once);
+  for (const line of view.extra ?? []) {
+    if (CREDIT_LINE.test(line) || FEE_LINE.test(line)) continue;
+    const label = line.match(/first year|cyber week|regular price|list price|struck-through price|previous price/i)?.[0];
+    const amount = line.match(/\$(\d+(?:,\d{3})*(?:\.\d{2})?)/);
+    if (!label || !amount) continue;
+    push(label, Number(amount[1]!.replace(/,/g, '')));
+  }
+  return offers;
+}
+
+/** True when the vendor page states a second figure, a promo, or a fee beside the plan price. */
+export function isSplitView(view: BillingView): boolean {
+  return SPLIT_WORD.test((view.extra ?? []).join(' '));
+}
+
+export function splitViews(views: readonly BillingView[]): BillingView[] {
+  return views.filter(isSplitView);
+}
+
+export function trapSlug(view: BillingView): string {
+  return priceSlug(view.product, view.plan);
+}
+
+export function priceJsonLd(view: BillingView): string {
+  const name = `${view.product} ${view.plan}`;
+  const sentence = planSentence(view);
+  const offers = priceOffers(view).map((offer) => ({
+    '@type': 'Offer',
+    name: offer.name,
+    price: offer.price,
+    priceCurrency: 'USD',
+    url: view.vendorUrl,
+    ...(offer.validThrough ? { validThrough: offer.validThrough } : {}),
+  }));
+  const product: Record<string, unknown> = { '@type': 'Product', name };
+  if (offers.length) product.offers = offers;
   const graph = {
     '@context': 'https://schema.org',
     '@graph': [
-      {
-        '@type': 'Product',
-        name,
-        offers: {
-          '@type': 'Offer',
-          price: String(Math.round(page.amount * 100) / 100),
-          priceCurrency: 'USD',
-          url: page.vendorUrl,
-        },
-      },
+      product,
       {
         '@type': 'FAQPage',
         mainEntity: [
           {
             '@type': 'Question',
             name: `What does ${name} cost?`,
-            acceptedAnswer: { '@type': 'Answer', text: heroLine(page) },
+            acceptedAnswer: { '@type': 'Answer', text: sentence },
           },
         ],
       },

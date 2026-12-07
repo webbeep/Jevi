@@ -298,6 +298,11 @@ export function annotateSplits(pages: PricePage[], raw: string, product: string,
       if (page) pushLine(page, line);
     }
   }
+  const fee = plainText(raw).match(/\$\s?(\d+(?:,\d{3})*(?:\.\d{2})?)\s+early termination fee/i);
+  if (fee) {
+    const host = next.find((page) => /start/i.test(page.plan)) ?? next[0];
+    if (host) pushLine(host, `$${fee[1]} is an early termination fee, not the plan price.`);
+  }
   for (const row of dropboxStruck(raw)) {
     add(row.plan, row.current, false, row.each);
     const page = findPage(next, row.plan, false);

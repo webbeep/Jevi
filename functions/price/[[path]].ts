@@ -1,4 +1,4 @@
-import { billingViews, planSentence, priceJsonLd, priceMarkdown, pricePhrase, checkedLabel } from '../../shared/pricePage';
+import { billingViews, planSentence, priceJsonLd, priceMarkdown, pricePhrase, checkedLabel, type BillingView, type PricePage } from '../../shared/pricePage';
 import { plainVendorUrl, vendorClickScript, vendorHost } from '../../shared/vendorLink';
 import { isGonePrice, listPricePages, loadPricePage } from '../../server/pricePages';
 import { vendorsNamed } from '../../server/vendorCatalog';
@@ -62,7 +62,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env, params })
 <title>${escapeHtml(title)}</title>
 <meta name="description" content="${escapeHtml(sentence)}">
 <link rel="canonical" href="${origin}/price/${escapeHtml(page.slug)}">
-<script type="application/ld+json">${priceJsonLd(page)}</script>
+<script type="application/ld+json">${priceJsonLd(view ?? viewFor(page))}</script>
 <style>
   body { margin: 0; background: #f6f5f2; color: #1c1b19; font: 17px/1.45 ui-sans-serif, system-ui, sans-serif; }
   main { max-width: 720px; margin: 0 auto; padding: 48px 20px; }
@@ -77,7 +77,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env, params })
 <main>
   ${line}
   ${vendorGo(page.slug, page.vendorUrl)}
-  <p class="foot">${cancelLink(page.product)}<a href="/changes">Price changes</a> · <a href="/data">Price data</a> · <a href="/check">Check a price</a></p>
+  <p class="foot">${cancelLink(page.product)}<a href="/traps">Price traps</a> · <a href="/changes">Price changes</a> · <a href="/data">Price data</a> · <a href="/check">Check a price</a></p>
 </main>
 </body>
 </html>`;
@@ -86,9 +86,27 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env, params })
   });
 };
 
+function viewFor(page: PricePage): BillingView {
+  const annual = /\bannual\b/i.test(page.plan);
+  return {
+    product: page.product,
+    plan: page.plan.replace(/\s+annual$/i, '').trim(),
+    vendorUrl: page.vendorUrl,
+    checked: page.checked,
+    changed: page.changed,
+    each: page.each,
+    extra: page.extra,
+    slugs: [page.slug],
+    ...(page.period === 'month' && annual ? { yearlyPerMonth: page.amount } : {}),
+    ...(page.period === 'month' && !annual ? { monthly: page.amount } : {}),
+    ...(page.period === 'year' ? { yearlyTotal: page.amount } : {}),
+    ...(page.period === 'once' ? { once: page.amount } : {}),
+  };
+}
+
 async function index(origin: string, env: Env): Promise<Response> {
   const pages = await listPricePages(env);
-  const rows = pages.map((page) => `<li><a href="${origin}/price/${escapeHtml(page.slug)}">${escapeHtml(page.product)} ${escapeHtml(page.plan)}</a></li>`).join('\n');
+  const rows = billingViews(pages).map((view) => `<li><a href="${origin}/price/${escapeHtml(view.slugs[0] ?? '')}">${escapeHtml(planSentence(view))}</a></li>`).join('\n');
   const html = `<!doctype html>
 <html lang="en">
 <head>
@@ -107,7 +125,7 @@ async function index(origin: string, env: Env): Promise<Response> {
 <main>
   <h1>Prices</h1>
   <ul>${rows}</ul>
-  <p class="foot"><a href="/changes">Price changes</a> · <a href="/data">Price data</a> · <a href="/check">Check a price</a></p>
+  <p class="foot"><a href="/traps">Price traps</a> · <a href="/changes">Price changes</a> · <a href="/data">Price data</a> · <a href="/check">Check a price</a></p>
 </main>
 </body>
 </html>`;

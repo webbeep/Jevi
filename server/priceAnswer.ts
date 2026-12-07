@@ -135,7 +135,7 @@ function emitPrice(send: Send, query: string, reply: PriceReply): void {
   }
 }
 
-const SPLIT_VENDORS = new Set(['surfer', 'learnworlds', 'clickup', 'dropbox', 'hubspot']);
+const SPLIT_VENDORS = new Set(['surfer', 'learnworlds', 'clickup', 'dropbox', 'hubspot', 'keap']);
 
 function needsSplitRefresh(vendorId: string, pages: readonly PricePage[], product: string): boolean {
   if (!SPLIT_VENDORS.has(vendorId)) return false;

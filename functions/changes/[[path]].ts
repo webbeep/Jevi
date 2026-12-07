@@ -48,7 +48,7 @@ function page(origin: string, changes: PriceChange[]): Response {
   <h1>Price changes</h1>
   <p class="lead">One sentence per change. The old figure is an archived page. The new figure is the vendor page.</p>
   ${rows}
-  <p class="foot"><a href="/changes/feed.xml">RSS</a> · <a href="/changes/feed.json">JSON</a> · <a href="/price">Prices</a></p>
+  <p class="foot"><a href="/changes/feed.xml">RSS</a> · <a href="/changes/feed.json">JSON</a> · <a href="/price">Prices</a> · <a href="/traps">Price traps</a></p>
 </main>
 </body>
 </html>`;
