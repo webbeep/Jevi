@@ -38,6 +38,8 @@ export interface CardFeeMeta {
   closed?: string;
   /** The issuer did not state a dollar. The amount column is not the fee. */
   unpriced?: boolean;
+  /** Foreign-transaction fee from the pricing disclosure. Not an offer price. */
+  foreign?: { phrase: string; url: string };
 }
 
 export function priceSlug(product: string, plan: string): string {
@@ -332,7 +334,36 @@ export function cardFeeSentence(view: BillingView): string | undefined {
   for (const addon of card.addons ?? []) parts.push(`${moneyText(addon.amount)} ${addon.label}`);
   for (const note of card.notes ?? []) parts.push(note);
   if (card.closed) parts.push(card.closed.replace(/\.$/, ''));
-  return `${view.product} annual fee is ${parts.join(', ')}, checked ${checked}`;
+  const annual = `${view.product} annual fee is ${parts.join(', ')}, checked ${checked}`;
+  const foreign = foreignSentence(view);
+  return foreign ? `${annual}. ${foreign}` : annual;
+}
+
+/** The foreign-transaction sentence. It is a fee, and it is not an offer price. */
+export function foreignSentence(view: BillingView): string | undefined {
+  const foreign = view.card?.foreign;
+  if (!foreign || view.card?.unpriced) return undefined;
+  return `Foreign transaction fee is ${foreign.phrase}, from ${foreign.url}, checked ${checkedLabel(view.checked)}.`;
+}
+
+const SIBLING_PRODUCTS: readonly (readonly string[])[] = [
+  ['Chase Freedom Flex', 'Chase Freedom Unlimited', 'Chase Slate Credit Card'],
+  ['Blue Cash Everyday', 'Blue Cash Preferred', 'American Express Gold Card', 'The Platinum Card'],
+  ['Wells Fargo Active Cash'],
+];
+
+/** Dated sentences for the foreign-transaction fees that differ inside a family. */
+export function siblingForeignSentences(views: readonly BillingView[]): string[] {
+  const lines: string[] = [];
+  for (const group of SIBLING_PRODUCTS) {
+    for (const product of group) {
+      const view = views.find((item) => item.product === product);
+      const foreign = view ? foreignSentence(view) : undefined;
+      if (!view || !foreign) continue;
+      lines.push(`${view.product} ${foreign[0]!.toLowerCase()}${foreign.slice(1)}`);
+    }
+  }
+  return lines;
 }
 
 /** Every non-fee figure on the view. A fee is never an offer price. A card's own annual fee is. */

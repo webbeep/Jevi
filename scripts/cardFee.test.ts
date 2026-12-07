@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { agreementAnnualFee, pageFromCardFee, parseCardFee } from '../server/cardFee.ts';
+import { agreementAnnualFee, pageFromCardFee, parseCardFee, parseForeignFee } from '../server/cardFee.ts';
 import { ISSUER_CARDS } from '../server/issuerCatalog.ts';
 import { annualFeeNear } from '../server/issuerFee.ts';
-import { billingViews, planSentence, priceJsonLd, priceOffers, priceValidThrough } from '../shared/pricePage.ts';
+import { billingViews, planSentence, priceJsonLd, priceOffers, priceValidThrough, siblingForeignSentences } from '../shared/pricePage.ts';
 
 test('a category link is not the card fee', () => {
   assert.equal(annualFeeNear('Credit Cards with No Annual Fee. Low Intro APR.'), undefined);
@@ -73,6 +73,40 @@ test('a waived first year stays beside the regular fee', () => {
   assert.match(planSentence(view), /\$0 introductory annual fee for the first 12 months, then \$99 a year/);
   assert.deepEqual(priceOffers(view).map((offer) => `${offer.name}:${offer.price}`), ['introductory annual fee:0', 'annual fee:99']);
   assert.equal(priceJsonLd(view).includes('validThrough'), false);
+});
+
+test('a pricing table states the foreign transaction fee and a category link does not', () => {
+  assert.equal(parseForeignFee('No Foreign Transaction Fee (32) Opens No Foreign Transaction Fee page.')?.phrase, undefined);
+  assert.equal(parseForeignFee('Low Intro APR Credit Cards No Foreign Transaction Fee Credit Cards Credit Cards with No Annual Fee')?.phrase, undefined);
+  assert.equal(parseForeignFee('Fee for foreign purchases - <span></span>% of the U.S. dollar amount of each purchase.')?.phrase, undefined);
+  assert.equal(parseForeignFee('Foreign Transactions None Penalty Fees')?.phrase, 'none');
+  assert.equal(parseForeignFee('Foreign Transactions 3% of the amount of each transaction in U.S. dollars. Penalty Fees')?.phrase, '3% of the amount of each transaction in U.S. dollars');
+  const balance = 'Foreign Transaction Either $5 or 3% of the amount of each transfer. Foreign Transaction: 2.7% of the converted U.S. dollar amount.';
+  assert.equal(parseForeignFee(balance)?.phrase, '2.7% of the converted U.S. dollar amount');
+});
+
+test('the rates page wins when the product page does not state the same fee', () => {
+  const flex = ISSUER_CARDS.find((item) => item.id === 'freedom-flex')!;
+  const unlimited = ISSUER_CARDS.find((item) => item.id === 'freedom-unlimited')!;
+  const flexPage = pageFromCardFee(flex, 'Now enjoy all this with no foreign transaction fee. $0 annual fee', '2026-12-07', undefined, 'Foreign Transactions None Penalty Fees');
+  const unlimitedPage = pageFromCardFee(unlimited, 'No Foreign Transaction Fee (32) Opens No Foreign Transaction Fee page. $0 annual fee', '2026-12-07', undefined, 'Foreign Transactions 3% of the amount of each transaction in U.S. dollars.');
+  const flexView = billingViews([flexPage!])[0]!;
+  const unlimitedView = billingViews([unlimitedPage!])[0]!;
+  assert.match(planSentence(flexView), /annual fee is \$0 a year, checked Dec 7, 2026\. Foreign transaction fee is none, from https:\/\/sites\.chase\.com\/services\/creatives\/pricingandterms\.html\/content\/dam\/pricingandterms\/LGC60938\.html, checked Dec 7, 2026\./);
+  assert.match(planSentence(unlimitedView), /Foreign transaction fee is 3% of the amount of each transaction in U\.S\. dollars/);
+  assert.equal(priceOffers(unlimitedView).some((offer) => offer.price === '3'), false);
+  assert.equal(priceJsonLd(flexView).includes(planSentence(flexView)), true);
+  const lines = siblingForeignSentences([flexView, unlimitedView]);
+  assert.equal(lines.length, 2);
+  assert.match(lines[0] ?? '', /^Chase Freedom Flex foreign transaction fee is none/);
+  assert.match(lines[1] ?? '', /^Chase Freedom Unlimited foreign transaction fee is 3%/);
+});
+
+test('a benefit on a card outside the confirmed set is not published', () => {
+  const card = ISSUER_CARDS.find((item) => item.id === 'aadvantage-platinum')!;
+  const page = pageFromCardFee(card, 'No foreign transaction fees with your Citi AAdvantage Platinum Select card. The annual fee for this credit card is $99. However, this fee is waived for the first 12 months of account opening.', '2026-12-07');
+  assert.equal(page?.card?.foreign, undefined);
+  assert.equal(page?.amount, 99);
 });
 
 test('another card intro on the same page is not this card', () => {

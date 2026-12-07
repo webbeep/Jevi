@@ -208,8 +208,52 @@ export function parseCardFee(raw: string, names: readonly string[]): ParsedCardF
   return undefined;
 }
 
+export interface ForeignFee {
+  /** Words that follow "foreign transaction fee is". */
+  phrase: string;
+}
+
+function cleanIssuerUrl(url: string): string {
+  const parsed = new URL(url);
+  parsed.search = '';
+  parsed.hash = '';
+  return parsed.toString();
+}
+
+/**
+ * The foreign-transaction fee a pricing table or product sentence states.
+ * A category link such as "No Foreign Transaction Fee (32)" is not this fee.
+ * An empty percentage span is not a percent.
+ */
+export function parseForeignFee(raw: string): ForeignFee | undefined {
+  const text = visible(raw);
+  const chase = text.match(/Foreign Transactions\s+(None|\d+(?:\.\d+)?%\s+of the amount of each transaction in U\.S\. dollars)/i);
+  if (chase?.[1]) {
+    return { phrase: /^none$/i.test(chase[1]) ? 'none' : chase[1].replace(/\s+/g, ' ') };
+  }
+  const amexAgreement = text.match(/Foreign Transaction:\s*(\d+(?:\.\d+)?)%\s+of the converted U\.S\. dollar amount/i);
+  if (amexAgreement?.[1]) return { phrase: `${amexAgreement[1]}% of the converted U.S. dollar amount` };
+  const wellsTerms = text.match(/Foreign Transaction\s+(\d+(?:\.\d+)?)%\s+of each transaction converted to U\.S\. dollars/i);
+  if (wellsTerms?.[1]) return { phrase: `${wellsTerms[1]}% of each transaction converted to U.S. dollars` };
+  const amexFaq = text.match(/charges a foreign transaction fee of (\d+(?:\.\d+)?)%\s+on each transaction after conversion to U\.S\. dollars/i);
+  if (amexFaq?.[1]) return { phrase: `${amexFaq[1]}% on each transaction after conversion to U.S. dollars` };
+  const wellsFaq = text.match(/There is a (\d+(?:\.\d+)?)% fee for each foreign transaction amount converted to U\.S\. dollars/i);
+  if (wellsFaq?.[1]) return { phrase: `${wellsFaq[1]}% for each foreign transaction amount converted to U.S. dollars` };
+  if (/Fee for foreign purchases\s*[-–—]\s*None\b/i.test(text)) return { phrase: 'none' };
+  const loose = /no foreign transaction fees?/gi;
+  for (const match of text.matchAll(loose)) {
+    const at = match.index ?? 0;
+    const before = text.slice(Math.max(0, at - 48), at);
+    const after = text.slice(at, at + match[0].length + 24);
+    const around = `${before} ${after}`;
+    if (/\bopens\b/i.test(before) || /\(\d+\)/.test(after) || /\bcredit cards\b/i.test(around)) continue;
+    return { phrase: 'none' };
+  }
+  return undefined;
+}
+
 /** A price page for one card. Nothing is stored when the issuer did not state the fee. */
-export function pageFromCardFee(card: IssuerCard, html: string, checked: string, agreement?: string): PricePage | undefined {
+export function pageFromCardFee(card: IssuerCard, html: string, checked: string, agreement?: string, rates?: string): PricePage | undefined {
   if (card.retired) return undefined;
   const parsed = parseCardFee(html, card.names);
   let regular = parsed?.regular;
@@ -222,6 +266,9 @@ export function pageFromCardFee(card: IssuerCard, html: string, checked: string,
     meta = parsed?.meta.closed ? { closed: parsed.meta.closed } : {};
     url = card.disclosure;
   }
+  const foreignSource = card.rates ? rates : card.ftf ? html : undefined;
+  const foreign = foreignSource ? parseForeignFee(foreignSource) : undefined;
+  if (foreign) meta.foreign = { phrase: foreign.phrase, url: cleanIssuerUrl(card.rates ?? card.url) };
   if (regular === undefined && meta.closed) {
     const slug = priceSlug(card.names[0] ?? card.id, 'annual fee');
     if (!slug) return undefined;

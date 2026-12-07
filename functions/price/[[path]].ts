@@ -80,7 +80,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env, params })
 <main>
   ${line}
   ${vendorGo(page.slug, page.vendorUrl, Boolean(page.card))}
-  <p class="foot">${cancelLink(page.product)}<a href="/cards">Card fees</a> · <a href="/traps">Price traps</a> · <a href="/changes">Price changes</a> · <a href="/data">Price data</a> · <a href="/check">Check a price</a></p>
+  <p class="foot">${cancelLink(page.product)}<a href="/cards">Card fees</a> · <a href="/cards#foreign-transaction-fees">Foreign transaction fees</a> · <a href="/traps">Price traps</a> · <a href="/changes">Price changes</a> · <a href="/data">Price data</a> · <a href="/check">Check a price</a></p>
 </main>
 </body>
 </html>`;
@@ -100,6 +100,7 @@ function viewFor(page: PricePage): BillingView {
     each: page.each,
     extra: page.extra,
     slugs: [page.slug],
+    card: page.card,
     ...(page.period === 'month' && annual ? { yearlyPerMonth: page.amount } : {}),
     ...(page.period === 'month' && !annual ? { monthly: page.amount } : {}),
     ...(page.period === 'year' ? { yearlyTotal: page.amount } : {}),
@@ -128,7 +129,7 @@ async function index(origin: string, env: Env): Promise<Response> {
 <main>
   <h1>Prices</h1>
   <ul>${rows}</ul>
-  <p class="foot"><a href="/cards">Card fees</a> · <a href="/traps">Price traps</a> · <a href="/changes">Price changes</a> · <a href="/data">Price data</a> · <a href="/check">Check a price</a></p>
+  <p class="foot"><a href="/cards">Card fees</a> · <a href="/cards#foreign-transaction-fees">Foreign transaction fees</a> · <a href="/traps">Price traps</a> · <a href="/changes">Price changes</a> · <a href="/data">Price data</a> · <a href="/check">Check a price</a></p>
 </main>
 </body>
 </html>`;

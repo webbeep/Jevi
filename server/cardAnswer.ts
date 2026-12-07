@@ -5,7 +5,7 @@
 
 import type { SearchResponse } from '../shared/types';
 import { billingViews, moneyText, planSentence, type PricePage } from '../shared/pricePage';
-import { cardsNamed, feeAsk } from './issuerCatalog';
+import { cardsNamed, feeAsk, ftfAsk } from './issuerCatalog';
 import { listPricePages } from './pricePages';
 import type { Send } from './sse';
 import type { Env } from './util';
@@ -20,6 +20,13 @@ function hostLabel(url: string): string {
 
 function heroFor(query: string, page: PricePage): string | undefined {
   if (page.card?.unpriced) return undefined;
+  if (ftfAsk(query)) {
+    const phrase = page.card?.foreign?.phrase;
+    if (!phrase) return undefined;
+    if (/^none$/i.test(phrase)) return 'None';
+    const percent = phrase.match(/^(\d+(?:\.\d+)?)%/);
+    return percent ? `${percent[1]}%` : phrase;
+  }
   const introAsk = /\b(?:introductory|intro|first[- ]year)\b/i.test(query) && !/\b(?:then|after|regular)\b/i.test(query);
   if (introAsk && page.card?.intro !== undefined) return moneyText(page.card.intro);
   const addons = page.card?.addons ?? [];
@@ -45,24 +52,27 @@ export async function serveCardFee(send: Send, env: Env, query: string, started:
   const card = named[0]!;
   const page = (await listPricePages(env)).find((item) => item.card && card.names.some((name) => name.toLowerCase() === item.product.toLowerCase()));
   if (!page?.card) return false;
+  const foreignAsk = ftfAsk(query);
+  if (foreignAsk && !page.card.foreign) return false;
   const view = billingViews([page])[0];
   if (!view) return false;
   const sentence = planSentence(view);
-  const source = hostLabel(page.vendorUrl);
+  const cited = foreignAsk && page.card.foreign ? page.card.foreign.url : page.vendorUrl;
+  const source = hostLabel(cited);
   const search: SearchResponse = {
     query,
     freshness: 'any',
-    results: [{ title: page.product, url: page.vendorUrl, snippet: sentence, domain: source, engines: ['web'] }],
+    results: [{ title: page.product, url: cited, snippet: sentence, domain: source, engines: ['web'] }],
     images: [],
     discussions: [],
     engines: [],
   };
   send('search', search);
-  send('head', { title: `${page.product} annual fee` });
+  send('head', { title: `${page.product} ${foreignAsk ? 'foreign transaction fee' : 'annual fee'}` });
   const hero = heroFor(query, page);
   let index = 0;
   if (hero) {
-    send('node', { index, node: { type: 'hero', value: hero, label: 'Annual fee', caption: sentence } });
+    send('node', { index, node: { type: 'hero', value: hero, label: foreignAsk ? 'Foreign transaction fee' : 'Annual fee', caption: sentence } });
     index += 1;
   }
   send('node', { index, node: { type: 'text', text: `${sentence} [1]` } });

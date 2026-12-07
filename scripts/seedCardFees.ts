@@ -81,13 +81,21 @@ async function main(): Promise<void> {
         console.error(`pdf ${card.id} ${String(err).slice(0, 160)}`);
       }
     }
-    const page = pageFromCardFee(card, html, checked, agreement);
+    let rates = '';
+    if (card.rates) {
+      try {
+        rates = card.rates.toLowerCase().endsWith('.pdf') ? pdfText(card.rates) : (await readUrl(card.rates)).body;
+      } catch (err) {
+        console.error(`rates ${card.id} ${String(err).slice(0, 160)}`);
+      }
+    }
+    const page = pageFromCardFee(card, html, checked, agreement, rates || undefined);
     if (!page) {
       console.error(`none ${card.id}`);
       continue;
     }
     pages.push(page);
-    console.error(`ok ${card.id} ${page.amount} ${page.card?.unpriced ? 'unpriced' : ''} ${page.slug}`);
+    console.error(`ok ${card.id} ${page.amount} ${page.card?.unpriced ? 'unpriced' : ''} ftf=${page.card?.foreign?.phrase ?? '-'} ${page.slug}`);
   }
   const goneSql = GONE.map((slug) => `INSERT INTO price_gone (slug) VALUES (${sqlString(slug)}) ON CONFLICT(slug) DO NOTHING;\nDELETE FROM price_pages WHERE slug = ${sqlString(slug)};`).join('\n');
   const sql = `${pages.map(rowSql).join('\n')}\n${goneSql}\n`;

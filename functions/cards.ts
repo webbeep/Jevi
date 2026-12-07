@@ -1,4 +1,4 @@
-import { billingViews, planSentence, type BillingView } from '../shared/pricePage';
+import { billingViews, planSentence, siblingForeignSentences, type BillingView } from '../shared/pricePage';
 import { listPricePages } from '../server/pricePages';
 import { issuerClickScript, plainVendorUrl, vendorHost } from '../shared/vendorLink';
 import type { Env } from '../server/util';
@@ -33,14 +33,28 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   <p class="src"><a href="${origin}/price/${escapeHtml(slug)}">permalink</a> · ${issuerLink(view)}</p>
 </article>`;
   }).join('\n');
+  const siblings = siblingForeignSentences(views);
+  const siblingHtml = siblings.length
+    ? `<section id="foreign-transaction-fees">
+  <h2>Foreign transaction fees</h2>
+  ${siblings.map((line) => `<p>${escapeHtml(line)}</p>`).join('\n  ')}
+</section>`
+    : '';
   const faq = {
     '@context': 'https://schema.org',
     '@type': 'FAQPage',
-    mainEntity: views.map((view) => ({
-      '@type': 'Question',
-      name: `What does ${view.product} annual fee cost?`,
-      acceptedAnswer: { '@type': 'Answer', text: planSentence(view) },
-    })),
+    mainEntity: [
+      ...views.map((view) => ({
+        '@type': 'Question',
+        name: `What does ${view.product} annual fee cost?`,
+        acceptedAnswer: { '@type': 'Answer', text: planSentence(view) },
+      })),
+      ...siblings.map((line) => ({
+        '@type': 'Question',
+        name: `What is the foreign transaction fee for ${line.split(' foreign transaction fee')[0] ?? ''}?`,
+        acceptedAnswer: { '@type': 'Answer', text: line },
+      })),
+    ],
   };
   const html = `<!doctype html>
 <html lang="en">
@@ -68,6 +82,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   <h1>Card annual fees</h1>
   <p class="lead">One sentence per card. The figures are the ones on the issuer page.</p>
   ${rows}
+  ${siblingHtml}
   <p class="foot"><a href="/price">Prices</a> · <a href="/data">Price data</a></p>
   ${issuerClickScript()}
 </main>
