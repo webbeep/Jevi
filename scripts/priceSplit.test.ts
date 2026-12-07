@@ -4,7 +4,7 @@ import type { VendorPage } from '../server/vendorCatalog.ts';
 import { priceReply } from '../server/priceAnswer.ts';
 import { pagesFromVendor } from '../server/pricePages.ts';
 import { creditPromos, hubspotPages, isFeeAmount, surferSplits, yearlyRegulars } from '../server/priceSplit.ts';
-import { billingViews, planSentence, priceJsonLd, priceOffers, priceValidThrough } from '../shared/pricePage.ts';
+import { billingViews, isSplitView, planSentence, priceJsonLd, priceOffers, priceValidThrough } from '../shared/pricePage.ts';
 
 const surfer: VendorPage = { id: 'surfer', names: ['Surfer'], url: 'https://surfer.ai/pricing/', hosts: ['surfer.ai'] };
 const clickup: VendorPage = { id: 'clickup', names: ['ClickUp'], url: 'https://clickup.com/pricing', hosts: ['clickup.com'] };
@@ -131,4 +131,12 @@ test('the schema and the sentence name the same figures, and a fee is not an off
   }])[0]!;
   assert.deepEqual(priceOffers(keap).map((offer) => offer.price), ['320']);
   assert.match(planSentence(keap), /\$299 is an early termination fee/);
+  assert.equal(isSplitView(keap), true);
+  const credits = billingViews([{
+    slug: 'learnworlds-starter', product: 'LearnWorlds', plan: 'Starter', amount: 49, period: 'month',
+    vendorUrl: 'https://www.learnworlds.com/pricing/', checked: '2026-12-07',
+    extra: ['AI credits are 300 per month, and 3,000 per month until Dec 31, 2026.'],
+  }])[0]!;
+  assert.equal(isSplitView(credits), true);
+  assert.deepEqual(priceOffers(credits).map((offer) => offer.price), ['49']);
 });

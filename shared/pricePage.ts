@@ -239,7 +239,7 @@ export function priceMarkdown(page: PricePage): string {
   return `# ${page.product} ${page.plan}\n\n${pricePhrase(page)}\n\nVendor: ${page.vendorUrl}\n\nChecked: ${page.checked.slice(0, 10)}\n`;
 }
 
-const SPLIT_WORD = /first year|cyber week|regular price|list price|struck-through|previous price|free months|early termination|\bfee\b/i;
+const SPLIT_WORD = /first year|cyber week|regular price|list price|struck-through|previous price|free months|early termination|\bfee\b|\buntil\b/i;
 const FEE_LINE = /early termination|\bonboarding\b|\bfee\b/i;
 const CREDIT_LINE = /\bcredits?\b/i;
 const MONTH_NAME = '(?:January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)';
