@@ -12,6 +12,8 @@ export interface PricePage {
   period: PricePeriod;
   vendorUrl: string;
   checked: string;
+  /** Day the vendor's own page said the plans changed, when that day is inside 90 days. */
+  changed?: string;
 }
 
 export function priceSlug(product: string, plan: string): string {
@@ -100,6 +102,107 @@ export function checkedLabel(iso: string): string {
   const date = new Date(`${day}T00:00:00Z`);
   if (Number.isNaN(date.getTime())) return day;
   return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+}
+
+export interface BillingView {
+  product: string;
+  plan: string;
+  monthly?: number;
+  /** Per-month price when the vendor bills yearly. Not a yearly total. */
+  yearlyPerMonth?: number;
+  /** A once-a-year total, such as an annual fee. */
+  yearlyTotal?: number;
+  once?: number;
+  vendorUrl: string;
+  checked: string;
+  changed?: string;
+  slugs: string[];
+}
+
+/** The plan name without a billing-period suffix. */
+export function planBase(plan: string): string {
+  return plan.replace(/\s+annual$/i, '').trim();
+}
+
+/** One view per product and plan. Monthly and yearly stay separate fields. */
+export function billingViews(pages: readonly PricePage[]): BillingView[] {
+  const groups = new Map<string, BillingView>();
+  for (const page of pages) {
+    const plan = planBase(page.plan);
+    const key = `${page.product.toLowerCase()}|${plan.toLowerCase()}`;
+    const view = groups.get(key) ?? {
+      product: page.product,
+      plan,
+      vendorUrl: page.vendorUrl,
+      checked: page.checked,
+      slugs: [],
+    };
+    view.slugs.push(page.slug);
+    if (page.checked > view.checked) view.checked = page.checked;
+    if (page.changed && (!view.changed || page.changed > view.changed)) view.changed = page.changed;
+    const yearlyName = /\bannual\b/i.test(page.plan);
+    if (yearlyName && page.period === 'month') view.yearlyPerMonth = page.amount;
+    else if (page.period === 'month') view.monthly = page.amount;
+    else if (page.period === 'year') view.yearlyTotal = page.amount;
+    else view.once = page.amount;
+    groups.set(key, view);
+  }
+  return [...groups.values()];
+}
+
+/** "billed monthly $X" and "billed yearly $Y/mo" only when that figure is stored. */
+export function basisLines(view: BillingView): string[] {
+  const lines: string[] = [];
+  if (view.monthly !== undefined) lines.push(`billed monthly ${moneyText(view.monthly)}`);
+  if (view.yearlyPerMonth !== undefined) lines.push(`billed yearly ${moneyText(view.yearlyPerMonth)}/mo`);
+  if (view.yearlyTotal !== undefined) lines.push(`billed yearly ${moneyText(view.yearlyTotal)}`);
+  if (view.once !== undefined && view.monthly === undefined && view.yearlyPerMonth === undefined && view.yearlyTotal === undefined) {
+    lines.push(moneyText(view.once));
+  }
+  if (view.changed) lines.push(`plans changed ${checkedLabel(view.changed)}`);
+  return lines;
+}
+
+const CHANGE_WORD = /takes effect|launches new plans|plans? (?:were |are )?chang(?:ed|ing)/i;
+const MONTH_INDEX: Record<string, number> = {
+  january: 1, february: 2, march: 3, april: 4, may: 5, june: 6,
+  july: 7, august: 8, september: 9, october: 10, november: 11, december: 12,
+};
+
+/**
+ * A date the vendor page states next to a pricing change, when that date is inside 90 days.
+ * A date with no change words, or an older date, is not a change line.
+ */
+export function plansChangedOn(raw: string, now = new Date()): string | undefined {
+  const text = raw.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  const re = /(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2}),?\s+(20\d{2})/gi;
+  let found: string | undefined;
+  for (const match of text.matchAll(re)) {
+    const at = match.index ?? 0;
+    const window = text.slice(Math.max(0, at - 140), at + match[0].length + 140);
+    if (!CHANGE_WORD.test(window)) continue;
+    const month = MONTH_INDEX[match[1]!.toLowerCase()];
+    const day = Number(match[2]);
+    const year = Number(match[3]);
+    if (!month || day < 1 || day > 31) continue;
+    const iso = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    const when = Date.parse(`${iso}T00:00:00Z`);
+    if (!Number.isFinite(when)) continue;
+    const age = now.getTime() - when;
+    if (age < 0 || age > 90 * 86400000) continue;
+    if (!found || iso > found) found = iso;
+  }
+  return found;
+}
+
+/** The URL host is one of the vendor's own hosts. */
+export function ownHost(url: string, hosts: readonly string[]): boolean {
+  try {
+    const host = new URL(url).hostname.replace(/^www\./, '').toLowerCase();
+    return hosts.some((item) => host === item || host.endsWith(`.${item}`));
+  } catch {
+    return false;
+  }
 }
 
 /** "<Product> <plan>: $X / month — vendor page, checked <date>" */

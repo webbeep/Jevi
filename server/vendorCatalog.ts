@@ -12,10 +12,14 @@ export interface VendorPage {
   hosts: string[];
   /** When set, the path has to include this. Keeps one company's products apart. */
   path?: string;
+  /** A same-host page that announces a pricing change. Prices are not taken from anywhere else. */
+  announce?: string;
+  /** Help-only products are not quoted as prices. */
+  quote?: boolean;
 }
 
-function page(id: string, names: string[], url: string, hosts: string[], path?: string): VendorPage {
-  return { id, names, url, hosts, path };
+function page(id: string, names: string[], url: string, hosts: string[], path?: string, announce?: string): VendorPage {
+  return { id, names, url, hosts, path, announce };
 }
 
 export const VENDOR_PAGES: readonly VendorPage[] = [
@@ -74,6 +78,13 @@ export const VENDOR_PAGES: readonly VendorPage[] = [
   page('cloudflare', ['Cloudflare'], 'https://www.cloudflare.com/plans/', ['cloudflare.com'], '/plans'),
   page('sentry', ['Sentry'], 'https://sentry.io/pricing/', ['sentry.io'], '/pricing'),
   page('datadog', ['Datadog'], 'https://www.datadoghq.com/pricing/', ['datadoghq.com'], '/pricing'),
+  page('beehiiv', ['beehiiv'], 'https://www.beehiiv.com/pricing', ['beehiiv.com'], '/pricing', 'https://www.beehiiv.com/blog/beehiiv-pricing-2026'),
+  page('kit', ['Kit', 'ConvertKit'], 'https://help.kit.com/en/articles/4494683-creator-vs-pro-choose-the-right-plan', ['kit.com', 'help.kit.com'], '/creator-vs-pro'),
+  page('turso', ['Turso'], 'https://turso.tech/pricing', ['turso.tech'], '/pricing'),
+  page('simpleanalytics', ['Simple Analytics'], 'https://www.simpleanalytics.com/pricing', ['simpleanalytics.com'], '/pricing'),
+  { ...page('ghost', ['Ghost'], 'https://ghost.org/help/manage-your-subscription/', ['ghost.org'], '/manage-your-subscription'), quote: false },
+  { ...page('framer', ['Framer'], 'https://www.framer.com/help/articles/subscriptions-and-charges/', ['framer.com'], '/subscriptions-and-charges'), quote: false },
+  { ...page('linkedin', ['LinkedIn'], 'https://www.linkedin.com/help/linkedin/answer/a545578', ['linkedin.com'], '/answer/a545578'), quote: false },
 ];
 
 const NAMES = VENDOR_PAGES

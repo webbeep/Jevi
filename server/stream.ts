@@ -61,8 +61,9 @@ import { keepPictures, reviewCard, reviewComponents, type Review } from './revie
 import { permitted } from './images';
 import { hasLlm } from './llm';
 import { BROWSER_UA, collectPages, directPageText, ogImageOf, pageText } from './pages';
-import { softwarePriceAsk } from './vendorCatalog';
+import { softwarePriceAsk, vendorsNamed } from './vendorCatalog';
 import { askedPrice, askedTerm, citeAskedNode, fitAskedNodes, moneyText, pickRate, ratesIn } from './askedTerm';
+import { checkedLabel, ownHost, plansChangedOn } from '../shared/pricePage';
 import { agreeCard } from './heroText';
 import { attachPhoneSources, citePhoneNode, discontinuedCard, phoneDirect } from './phonePrice';
 import { annualFeeNear, attachIssuerSources, citeFeeNode, issuerDirect } from './issuerFee';
@@ -85,6 +86,7 @@ import { acceptProductPhoto, appendAskedFact, comparisonRepair, comparisonTitle,
 import { cardGaps, citeForGap, gapSearchQuery, isLifeLabel, makerPageToRead, makerPlaybackCite, settleGap, type PieceGap } from './gapFill';
 import { howSources, shapeHowTo } from './howTo';
 import { serveCachedHow } from './officialDeck';
+import { serveVerifiedPrice } from './priceAnswer';
 import { isOfficialHow, officialHowCard, pickOfficialResult } from './officialSteps';
 import { keepChoices, keptChoices } from './stableChoices';
 import { factsElsewhere, quoteCorpus, withinSources, withoutRepeatedFacts, withoutShells, withVerbatimQuotes } from '../shared/shells';
@@ -480,18 +482,32 @@ type Publish = (index: number, node: CardNode) => void;
 /** A slot whose component was dropped. The client draws nothing for it. */
 const EMPTY_STACK: CardNode = { type: 'stack', children: [] };
 
+function vendorPriceText(query: string, results: readonly SearchResult[]): string {
+  const named = vendorsNamed(query);
+  const rows = named.length
+    ? results.filter((row) => named.some((vendor) => ownHost(row.url, vendor.hosts)))
+    : [...results];
+  if (named.length && rows.length === 0) return '';
+  return rows.map((row) => `${row.snippet ?? ''}\n${row.content ?? ''}`).join('\n');
+}
+
 function openingPrice(query: string, results: readonly SearchResult[]): Extract<CardNode, { type: 'hero' }> | undefined {
   if (askedPrice(query)) {
     const term = askedTerm(query);
-    const text = results.map((row) => `${row.snippet ?? ''}\n${row.content ?? ''}`).join('\n');
-    if (!/billed (?:monthly|annually)/i.test(text)) return undefined;
+    const text = vendorPriceText(query, results);
+    if (!text || !/billed (?:monthly|annually)/i.test(text)) return undefined;
     const rates = ratesIn(text);
     const amount = pickRate(term, rates);
     if (amount === undefined) return undefined;
-    const annual = term.period === 'year' ? undefined : rates.find((rate) => rate.period === 'year'
-      && (!term.plan || !rate.plan || rate.plan.toLowerCase() === term.plan.toLowerCase())
-      && Math.round(rate.amount * 100) !== Math.round(amount * 100));
-    return { type: 'hero', value: moneyText(amount), label: term.plan ?? 'Price', caption: annual ? `Billed annually, ${moneyText(annual.amount)}` : undefined };
+    const samePlan = (rate: { plan?: string }) => !term.plan || !rate.plan || rate.plan.toLowerCase() === term.plan.toLowerCase();
+    const month = rates.find((rate) => rate.period === 'month' && samePlan(rate));
+    const year = rates.find((rate) => rate.period === 'year' && samePlan(rate) && (month === undefined || Math.round(rate.amount * 100) !== Math.round(month.amount * 100)));
+    const parts: string[] = [];
+    if (month) parts.push(`billed monthly ${moneyText(month.amount)}`);
+    if (year) parts.push(`billed yearly ${moneyText(year.amount)}/mo`);
+    const changed = plansChangedOn(text);
+    if (changed) parts.push(`plans changed ${checkedLabel(changed)}`);
+    return { type: 'hero', value: moneyText(amount), label: term.plan ?? 'Price', caption: parts.length ? parts.join(' · ') : undefined };
   }
   if (phonePriceAsk(query)) {
     const row = results.find((item) => (item.snippet ?? '').startsWith('Unlocked MSRP'));
@@ -3006,6 +3022,7 @@ export async function runStream(raw: StreamRequest, env: Env, rawSend: Send, opt
         case 'search':
           if (opts?.typed && opts.typed !== req.query) send('rewrite', { query: req.query });
           if (await serveCachedHow(send, req.query, started)) return;
+          if (await serveVerifiedPrice(send, env, req.query, started)) return;
           await searchAndDesign(send, env, req.query, req.freshness, req.context, started, scope);
           return;
         case 'design':

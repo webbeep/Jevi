@@ -15,7 +15,8 @@ import { deviceHash } from './auth/device';
 import type { Env } from './util';
 import type { AnswerCard, CardNode } from '../shared/card';
 import { citedFigure } from '../shared/citedFigure';
-import { amountAppears, junkSlug, priceSlug, questionTitle, settlePrices, type PricePage, type PricePeriod } from '../shared/pricePage';
+import { amountAppears, junkSlug, ownHost, plansChangedOn, priceSlug, questionTitle, settlePrices, type PricePage, type PricePeriod } from '../shared/pricePage';
+import { vendorsNamed } from './vendorCatalog';
 
 export const PRICE_CAP = 300;
 const BATCH = 8;
@@ -105,8 +106,21 @@ export async function pagesFromVendor(vendor: VendorPage, html: string, checked:
     }
     keep(draft(product, planLabel(product, pair.plan, false), pair.amount, 'month', vendor.url, html, checked));
   }
+  for (const basis of basisFromPage(html)) {
+    if (basis.monthly !== undefined) {
+      named.add(basis.plan.toLowerCase());
+      keep(draft(product, planLabel(product, basis.plan, false), basis.monthly, 'month', vendor.url, html, checked));
+    }
+    if (basis.yearly !== undefined) {
+      named.add(basis.plan.toLowerCase());
+      named.add(`${basis.plan.toLowerCase()} annual`);
+      keep(draft(product, planLabel(product, basis.plan, true), basis.yearly, 'month', vendor.url, html, checked));
+    }
+  }
+  const yearlyAmounts = new Set(out.filter((page) => /\bannual$/i.test(page.plan)).map((page) => page.amount));
   for (const pair of monthPairs(html)) {
     if (named.has(pair.plan.toLowerCase())) continue;
+    if (yearlyAmounts.has(pair.amount)) continue;
     named.add(pair.plan.toLowerCase());
     if (pair.annual !== undefined && pair.annual !== pair.amount) {
       keep(draft(product, planLabel(product, pair.plan, true), pair.annual, 'month', vendor.url, html, checked));
@@ -169,6 +183,101 @@ export function regularMonthly(raw: string): { plan: string; amount: number; ann
   return out;
 }
 
+export interface BasisRate {
+  plan: string;
+  monthly?: number;
+  yearly?: number;
+}
+
+/**
+ * Monthly and yearly figures the vendor page states as different fields.
+ * A yearly toggle's shown per-month price is the yearly field, not the monthly one.
+ */
+export function basisFromPage(raw: string): BasisRate[] {
+  const out: BasisRate[] = [];
+  const seen = new Set<string>();
+  const keep = (plan: string, monthly?: number, yearly?: number) => {
+    const name = cleanPlan(plan);
+    if (!name) return;
+    const key = name.toLowerCase();
+    if (seen.has(key)) return;
+    const month = monthly !== undefined && (monthly > 0 || (monthly === 0 && /^free$/i.test(name))) ? monthly : undefined;
+    const year = yearly !== undefined && yearly > 0 ? yearly : undefined;
+    if (month === undefined && year === undefined) return;
+    seen.add(key);
+    out.push({ plan: name, monthly: month, yearly: year });
+  };
+  const glance = /\*\*([A-Z][A-Za-z0-9+]{1,24})\*\*[^\n]{0,180}?\*\*\$(\d+(?:\.\d{2})?)\/mo\*\*\s+billed annually[^\n]{0,90}?\(or\s+\*\*\$(\d+(?:\.\d{2})?)\/mo\*\*\s+monthly\)/gi;
+  for (const match of raw.matchAll(glance)) keep(match[1]!, Number(match[3]), Number(match[2]));
+  const toggle = (word: string) => new RegExp(`aria-checked="true"[^>]{0,240}>\\s*(?:<span[^>]*>)?\\s*${word}`, 'i').test(raw);
+  const yearlyOn = toggle('Yearly') && !toggle('Monthly');
+  const monthlyOn = toggle('Monthly') && !toggle('Yearly');
+  const cards = /<h3[^>]*>\s*([^<]+?)\s*<\/h3>\s*<p[^>]*>\s*\$(\d+(?:\.\d{2})?)\s*\/\s*month\s*<\/p>/gi;
+  for (const match of raw.matchAll(cards)) {
+    const amount = Number(match[2]);
+    if (yearlyOn && !monthlyOn) keep(match[1]!, undefined, amount);
+    else if (monthlyOn && !yearlyOn) keep(match[1]!, amount, undefined);
+  }
+  const yearlyLabel = /<h2[^>]*>\s*([^<]+?)\s*<\/h2>[\s\S]{0,500}?\$(\d+(?:\.\d{2})?)\s*<\/p>\s*<p[^>]*>\s*\/mo\s*<\/p>[\s\S]{0,160}?Yearly billing/gi;
+  for (const match of raw.matchAll(yearlyLabel)) keep(match[1]!, undefined, Number(match[2]));
+  if (monthlyOn && !yearlyOn && /Self-serve/i.test(raw)) {
+    const self = raw.match(/Self-serve[\s\S]{0,2500}?[^+\d]\$(\d+(?:\.\d{2})?)\s*<\/span>\s*<span[^>]*>\s*\/month/i);
+    if (self) keep('Self-serve', Number(self[1]), undefined);
+  }
+  const starting = /([A-Z][A-Za-z0-9+]{2,24})\s+([A-Z][A-Za-z0-9+]{2,24})\s+Starting price\s+\(up to [\d,]+ subscribers\)\s+\$(\d+(?:\.\d{2})?)\s*\/\s*month\s+\$(\d+(?:\.\d{2})?)\s*\/\s*month/i;
+  const plain = raw.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  const start = plain.match(starting);
+  if (start) {
+    keep(start[1]!, Number(start[3]), undefined);
+    keep(start[2]!, Number(start[4]), undefined);
+  }
+  const extra = plain.match(/\+\$(\d+(?:\.\d{2})?)\s*\/\s*mo(?:nth)?\s+per extra user/i);
+  if (extra) keep('Extra user', Number(extra[1]), undefined);
+  const freeLine = raw.match(/\*\*Free\*\*[^\n]{0,160}?\*\*\$0\*\*/);
+  if (freeLine) keep('Free', 0, undefined);
+  readTierTable(raw, keep);
+  return out;
+}
+
+/** A markdown table that names monthly and annual-per-month columns for each plan. */
+function readTierTable(raw: string, keep: (plan: string, monthly?: number, yearly?: number) => void): void {
+  const lines = raw.split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    const header = lines[i]!.split('|').slice(1, -1).map((cell) => cell.trim());
+    if (header.length < 4) continue;
+    const cols = header.map((cell) => cell.toLowerCase());
+    const monthly = cols.some((cell) => cell.includes('monthly'));
+    const perMonth = cols.some((cell) => cell.includes('annual') && (cell.includes('/mo') || cell.includes('per mo')));
+    if (!monthly || !perMonth) continue;
+    const fields: { index: number; plan: string; kind: 'month' | 'year' }[] = [];
+    cols.forEach((cell, index) => {
+      const plan = header[index]!.split(/[—–-]/)[0]!.trim();
+      if (!plan || plan.length < 3) return;
+      if (cell.includes('monthly') && !cell.includes('annual')) fields.push({ index, plan, kind: 'month' });
+      else if (cell.includes('annual') && (cell.includes('/mo') || cell.includes('per mo'))) fields.push({ index, plan, kind: 'year' });
+    });
+    if (!fields.length) continue;
+    for (let row = i + 1; row < lines.length; row++) {
+      if (!lines[row]!.includes('|')) break;
+      if (/^\s*\|?\s*-+/.test(lines[row]!)) continue;
+      const cells = lines[row]!.split('|').slice(1, -1).map((cell) => cell.trim());
+      const bucket = cells[0]?.replace(/\s+/g, ' ') ?? '';
+      if (!bucket || /^-+$/.test(bucket)) continue;
+      const grouped = new Map<string, { monthly?: number; yearly?: number }>();
+      for (const field of fields) {
+        const dollars = cells[field.index]?.match(/\$(\d+(?:\.\d{2})?)/);
+        if (!dollars) continue;
+        const slot = grouped.get(field.plan) ?? {};
+        if (field.kind === 'month') slot.monthly = Number(dollars[1]);
+        else slot.yearly = Number(dollars[1]);
+        grouped.set(field.plan, slot);
+      }
+      for (const [plan, slot] of grouped) keep(`${plan}, ${bucket}`, slot.monthly, slot.yearly);
+    }
+    return;
+  }
+}
+
 /** "$29 /mo $39 /mo" beside a plan name. The higher figure is the monthly price. */
 export function monthPairs(raw: string): { plan: string; amount: number; annual?: number }[] {
   const plain = raw.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
@@ -221,6 +330,11 @@ async function ready(env: Env): Promise<boolean> {
   await db.prepare(LANDINGS).bind().run();
   await db.prepare(CRAWLERS).bind().run();
   await db.prepare(GONE).bind().run();
+  try {
+    await db.prepare(`ALTER TABLE price_pages ADD COLUMN changed TEXT`).bind().run();
+  } catch {
+    /* the column is already there */
+  }
   return true;
 }
 
@@ -229,8 +343,8 @@ export async function listPricePages(env: Env): Promise<PricePage[]> {
   if (!db) return [];
   try {
     const rows = await db.prepare(
-      `SELECT slug, product, plan, amount, period, vendor_url, checked FROM price_pages ORDER BY product, plan LIMIT ?1`,
-    ).bind(PRICE_CAP).all<PricePage & { vendor_url: string }>();
+      `SELECT slug, product, plan, amount, period, vendor_url, checked, changed FROM price_pages ORDER BY product, plan LIMIT ?1`,
+    ).bind(PRICE_CAP).all<PricePage & { vendor_url: string; changed?: string | null }>();
     return (rows.results ?? []).map((row) => ({
       slug: row.slug,
       product: row.product,
@@ -239,6 +353,7 @@ export async function listPricePages(env: Env): Promise<PricePage[]> {
       period: row.period === 'year' || row.period === 'once' ? row.period : 'month',
       vendorUrl: row.vendor_url,
       checked: row.checked,
+      changed: row.changed || undefined,
     }));
   } catch {
     return [];
@@ -269,12 +384,13 @@ async function savePages(env: Env, pages: PricePage[]): Promise<void> {
   const slugs = new Set(kept.map((page) => page.slug));
   for (const page of kept) {
     await db.prepare(
-      `INSERT INTO price_pages (slug, product, plan, amount, period, vendor_url, checked)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+      `INSERT INTO price_pages (slug, product, plan, amount, period, vendor_url, checked, changed)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
        ON CONFLICT(slug) DO UPDATE SET
          product = excluded.product, plan = excluded.plan, amount = excluded.amount,
-         period = excluded.period, vendor_url = excluded.vendor_url, checked = excluded.checked`,
-    ).bind(page.slug, page.product, page.plan, page.amount, page.period, page.vendorUrl, page.checked).run();
+         period = excluded.period, vendor_url = excluded.vendor_url, checked = excluded.checked,
+         changed = excluded.changed`,
+    ).bind(page.slug, page.product, page.plan, page.amount, page.period, page.vendorUrl, page.checked, page.changed ?? null).run();
   }
   const existing = await listPricePages(env);
   for (const page of existing) {
@@ -357,6 +473,8 @@ export function citedOffer(card: AnswerCard, results: readonly { url?: string }[
  */
 export function pageFromCited(product: string, figure: string, url: string, html: string, checked: string): PricePage | undefined {
   if (questionTitle(product) || /\bprice\b/i.test(product)) return undefined;
+  const named = vendorsNamed(product);
+  if (named.length && !named.some((vendor) => ownHost(url, vendor.hosts))) return undefined;
   const match = figure.match(/\$\s?(\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?)/);
   if (!match?.[1] || !/^https?:\/\//i.test(url)) return undefined;
   const amount = Number(match[1].replace(/,/g, ''));
@@ -435,9 +553,27 @@ export async function collectPricePages(checked: string): Promise<PricePage[]> {
   const jobs: (() => Promise<void>)[] = [];
   for (const vendor of VENDOR_PAGES) {
     jobs.push(async () => {
+      if (vendor.quote === false) return;
       try {
         const html = await readHtml(vendor.url);
-        for (const page of await pagesFromVendor(vendor, html, checked)) keep(page);
+        let mirror = '';
+        if (!vendor.url.endsWith('.md')) {
+          try { mirror = await readHtml(`${vendor.url}.md`); } catch { /* no markdown mirror */ }
+        }
+        let announced = '';
+        if (vendor.announce && ownHost(vendor.announce, vendor.hosts)) {
+          try { announced = await readHtml(vendor.announce); } catch { /* no announcement */ }
+        }
+        const changed = plansChangedOn(`${html}\n${mirror}\n${announced}`);
+        for (const page of await pagesFromVendor(vendor, `${html}\n${mirror}`, checked)) {
+          if (changed) page.changed = changed;
+          const onPage = amountAppears(html, page.amount);
+          const onMirror = Boolean(mirror) && amountAppears(mirror, page.amount);
+          if (!onPage && onMirror && !vendor.url.endsWith('.md')) page.vendorUrl = `${vendor.url}.md`;
+          if (!onPage && !onMirror) continue;
+          if (!ownHost(page.vendorUrl, vendor.hosts)) continue;
+          keep(page);
+        }
       } catch {
         /* unverifiable */
       }

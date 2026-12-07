@@ -1,4 +1,4 @@
-import { heroLine, priceJsonLd, priceMarkdown, pricePhrase, checkedLabel } from '../../shared/pricePage';
+import { basisLines, billingViews, heroLine, priceJsonLd, priceMarkdown, pricePhrase, checkedLabel } from '../../shared/pricePage';
 import { plainVendorUrl, vendorClickScript, vendorHost } from '../../shared/vendorLink';
 import { isGonePrice, listPricePages, loadPricePage } from '../../server/pricePages';
 import { vendorsNamed } from '../../server/vendorCatalog';
@@ -46,7 +46,10 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env, params })
       headers: { 'content-type': 'text/markdown; charset=utf-8', 'cache-control': 'public, max-age=600' },
     });
   }
-  const line = `${escapeHtml(page.product)} ${escapeHtml(page.plan)}: ${escapeHtml(pricePhrase(page))} — <a href="${escapeHtml(page.vendorUrl)}">vendor page</a>, checked ${escapeHtml(checkedLabel(page.checked))}`;
+  const pages = await listPricePages(env);
+  const view = billingViews(pages).find((item) => item.slugs.includes(page.slug));
+  const fields = (view ? basisLines(view) : [pricePhrase(page)]).map((line) => `<p>${escapeHtml(line)}</p>`).join('\n  ');
+  const line = `${fields}\n  <p><a href="${escapeHtml(page.vendorUrl)}">vendor page</a>, checked ${escapeHtml(checkedLabel(page.checked))}</p>`;
   const title = `${page.product} ${page.plan}`;
   const html = `<!doctype html>
 <html lang="en">
@@ -60,7 +63,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env, params })
 <style>
   body { margin: 0; background: #f6f5f2; color: #1c1b19; font: 17px/1.45 ui-sans-serif, system-ui, sans-serif; }
   main { max-width: 720px; margin: 0 auto; padding: 48px 20px; }
-  p { margin: 0; }
+  p { margin: 0 0 8px; }
   a { color: inherit; }
   .go { margin-top: 28px; font-size: 13px; }
   .go a { color: #6b6862; }
@@ -69,9 +72,10 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env, params })
 </head>
 <body>
 <main>
-  <p>${line}</p>
+  <p>${escapeHtml(page.product)} ${escapeHtml(page.plan)}</p>
+  ${line}
   ${vendorGo(page.slug, page.vendorUrl)}
-  <p class="foot">${cancelLink(page.product)}<a href="/data">Price data</a></p>
+  <p class="foot">${cancelLink(page.product)}<a href="/data">Price data</a> · <a href="/check">Check a price</a></p>
 </main>
 </body>
 </html>`;
@@ -101,7 +105,7 @@ async function index(origin: string, env: Env): Promise<Response> {
 <main>
   <h1>Prices</h1>
   <ul>${rows}</ul>
-  <p class="foot"><a href="/data">Price data</a></p>
+  <p class="foot"><a href="/data">Price data</a> · <a href="/check">Check a price</a></p>
 </main>
 </body>
 </html>`;

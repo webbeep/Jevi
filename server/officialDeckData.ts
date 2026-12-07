@@ -1184,11 +1184,11 @@ export const OFFICIAL_DECK: DeckCard[] = [
           {
             "steps": [
               "Click your profile icon and choose \"Account & billing\" or \"Account\", depending on your user type.",
-              "Click the \"Settings\" drop-down and choose \"Manage my plan\".",
-              "In the \"Temporarily pause my Marketing plan\" section, click \"Pause my plan\".",
-              "Review your options and the changes that will happen in your account.",
-              "Use the radio buttons to choose to pause your plan for \"3 months\" or \"6 months\".",
-              "Click \"Pause Marketing plan\"."
+              "Click the \"Settings\" drop-down, and choose \"Manage my plan\".",
+              "Click \"Delete my account\".",
+              "click \"Continue to delete\".",
+              "Confirm your password and enter DELETE in the confirmation fields.",
+              "Click \"Permanently delete\" to delete your Mailchimp account."
             ]
           }
         ]
@@ -1974,6 +1974,175 @@ export const OFFICIAL_DECK: DeckCard[] = [
               "Access the Manage Subscription Page - Navigate to the Manage Subscription section in the product you wanted to cancel the subscription for.",
               "Click Change Plan - Click on the change plan option to view the plan page.",
               "Click Cancel Subscription - Scroll to the bottom of the page and select the Cancel Subscription button."
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "product": "ghost",
+    "procedure": "cancel",
+    "name": "Ghost",
+    "title": "Cancel Ghost",
+    "read": "2026-12-07",
+    "sources": [
+      {
+        "url": "https://ghost.org/help/manage-your-subscription/",
+        "title": "Manage your subscription",
+        "label": "Ghost help",
+        "groups": [
+          {
+            "steps": [
+              "To cancel your subscription, log in to Ghost Admin as the site owner and go to Ghost(Pro) → Billing.",
+              "From there, click the red Cancel account link at the bottom of your billing settings."
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "product": "framer",
+    "procedure": "cancel",
+    "name": "Framer",
+    "title": "Cancel Framer",
+    "read": "2026-12-07",
+    "sources": [
+      {
+        "url": "https://www.framer.com/help/articles/subscriptions-and-charges/",
+        "title": "Subscriptions and charges",
+        "label": "Framer help",
+        "groups": [
+          {
+            "steps": [
+              "To cancel a Site plan: Open the project.",
+              "Go to Settings.",
+              "Open the Plans tab.",
+              "Select Cancel Plan."
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "product": "beehiiv",
+    "procedure": "cancel",
+    "name": "beehiiv",
+    "title": "Cancel beehiiv",
+    "read": "2026-12-07",
+    "sources": [
+      {
+        "url": "https://www.beehiiv.com/support/article/32057514798231-how-to-delete-your-beehiiv-account",
+        "title": "How to delete your beehiiv account",
+        "label": "beehiiv help",
+        "groups": [
+          {
+            "steps": [
+              "If you are on a paid plan, as an alternative to deleting your account, you always have the option to downgrade your account to our free plan.",
+              "Click on your profile icon in the top-right corner of your account, then select your account name.",
+              "On the Settings page, select Account security from the left-hand menu.",
+              "Once all workspaces have been deleted or transferred, the Account Profile Deletion prompt will give you the option to click Delete Account."
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "product": "zoom",
+    "procedure": "cancel",
+    "name": "Zoom",
+    "title": "Cancel Zoom",
+    "read": "2026-12-07",
+    "sources": [
+      {
+        "url": "https://support.zoom.com/hc/en/article?id=zm_kb&sysparm_article=KB0066687",
+        "title": "Canceling your Zoom subscription",
+        "label": "Zoom help",
+        "groups": [
+          {
+            "steps": [
+              "Sign in to the Zoom web portal as an account owner, admin, or user that has a custom role with billing privileges.",
+              "In the top-right corner, click your profile picture or initials, then click Plans and billing.",
+              "Locate the plan you want to cancel, then click Cancel Plan.",
+              "Confirm the cancellation."
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "product": "webflow",
+    "procedure": "cancel",
+    "name": "Webflow",
+    "title": "Cancel Webflow",
+    "read": "2026-12-07",
+    "sources": [
+      {
+        "url": "https://help.webflow.com/hc/en-us/articles/33961220482707-Downgrade-or-cancel-your-Site-plan",
+        "title": "Downgrade or cancel your Site plan",
+        "label": "Webflow help",
+        "groups": [
+          {
+            "steps": [
+              "To cancel at the end of your current billing period:",
+              "Go to Site settings Plans Website tab",
+              "Choose Downgrade to Starter",
+              "Click Downgrade to Starter"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "product": "canva",
+    "procedure": "cancel",
+    "name": "Canva",
+    "title": "Cancel Canva",
+    "read": "2026-12-07",
+    "sources": [
+      {
+        "url": "https://www.canva.com/help/cancel-canva-plan/",
+        "title": "Cancel a Canva plan",
+        "label": "Canva help",
+        "groups": [
+          {
+            "steps": [
+              "From the homepage, select your account profile to open the menu.",
+              "Select Settings.",
+              "Select Billing.",
+              "Under your plan, select Cancel plan.",
+              "Follow the on-screen prompts to confirm your cancellation."
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "product": "linkedin",
+    "procedure": "cancel",
+    "name": "LinkedIn",
+    "title": "Cancel LinkedIn Premium",
+    "read": "2026-12-07",
+    "sources": [
+      {
+        "url": "https://www.linkedin.com/help/linkedin/answer/a545578",
+        "title": "Cancel LinkedIn Premium subscription",
+        "label": "LinkedIn help",
+        "groups": [
+          {
+            "steps": [
+              "Click the Me icon at the top of your LinkedIn homepage.",
+              "Select Premium features from the dropdown.",
+              "Click Manage subscription on the left pane under Plan Details.",
+              "Click Purchases on the left pane.",
+              "Select your Active subscription.",
+              "Click Confirm cancel to cancel your subscription."
             ]
           }
         ]

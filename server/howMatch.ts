@@ -36,12 +36,12 @@ function procedureOf(query: string): string | undefined {
   if (/\bdowngrade\b/i.test(query)) return 'downgrade';
   if (/\brefund\b/i.test(query)) return 'refund';
   if (/\b(?:cancel|unsubscribe)\b/i.test(query)) return 'cancel';
-  if (/\b(?:end|stop|quit|leave)\b/i.test(query) && /\b(?:subscription|membership|plan|premium|account)\b/i.test(query)) return 'cancel';
+  if (/\b(?:end|stop|quit|leave|close)\b/i.test(query) && /\b(?:subscription|membership|plan|premium|account)\b/i.test(query)) return 'cancel';
   return undefined;
 }
 
 function productOf(query: string): string | undefined {
-  const vendors = vendorsNamed(query);
+  const vendors = vendorsNamed(query.replace(/\bclose my\b/ig, ' '));
   if (vendors.length > 1) return undefined;
   if (vendors[0]) return vendors[0].id;
   if (/\bchrome\b/i.test(query)) return 'chrome';

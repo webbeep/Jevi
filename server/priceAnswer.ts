@@ -1,0 +1,134 @@
+/**
+ * A buying answer from prices already read on the vendor's own site.
+ * A plan the current page does not list gets no dollar from anywhere else.
+ */
+
+import type { SearchResponse } from '../shared/types';
+import type { PricePage } from '../shared/pricePage';
+import { basisLines, billingViews, checkedLabel, planBase, type BillingView } from '../shared/pricePage';
+import { moneyText } from './askedTerm';
+import { listPricePages } from './pricePages';
+import type { Send } from './sse';
+import type { Env } from './util';
+import { vendorsNamed } from './vendorCatalog';
+
+const STOP = new Set(['what', 'whats', 'how', 'much', 'does', 'the', 'price', 'plan', 'plans', 'cost', 'costs', 'per', 'month', 'monthly', 'year', 'yearly', 'annual', 'annually', 'billed', 'billing', 'when', 'for', 'and', 'with', 'up', 'subscribers', 'subscriber', 'starting', 'user', 'users', 'extra', 'charge', 'free', 'paid']);
+
+export interface PriceReply {
+  product: string;
+  plan: string;
+  /** A dollar only when the vendor page states it for this plan. */
+  hero?: string;
+  caption: string;
+  /** Set when the named plan is not on the vendor page. No dollar. */
+  missing?: string;
+  url: string;
+  source: string;
+}
+
+function digits(text: string): number[] {
+  return [...text.matchAll(/\b(\d{1,3}(?:,\d{3})+|\d{4,6})\b/g)].map((match) => Number(match[1]!.replace(/,/g, '')));
+}
+
+function shortName(plan: string): string {
+  return planBase(plan).split(',')[0]!.trim();
+}
+
+/** The verified card for this question, or nothing when no catalog vendor is named. */
+export function priceReply(query: string, pages: readonly PricePage[]): PriceReply | undefined {
+  const named = vendorsNamed(query);
+  if (named.length !== 1) return undefined;
+  const vendor = named[0]!;
+  const mine = pages.filter((page) => page.product.toLowerCase() === (vendor.names[0] ?? vendor.id).toLowerCase());
+  if (!mine.length) return undefined;
+  const views = billingViews(mine);
+  const known = new Set(views.flatMap((view) => shortName(view.plan).toLowerCase().split(/[^a-z0-9+]+/)).filter((word) => word.length > 2));
+  let rest = query;
+  for (const name of [...vendor.names].sort((a, b) => b.length - a.length)) rest = rest.replace(new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'), ' ');
+  const unknown = [...rest.matchAll(/\b[A-Z][A-Za-z0-9+]{2,}\b/g)].map((match) => match[0]!).filter((word) => {
+    const lower = word.toLowerCase();
+    return !known.has(lower) && !STOP.has(lower) && !vendor.names.some((name) => name.toLowerCase().split(/\s+/).includes(lower));
+  });
+  const mentioned = views.filter((view) => new RegExp(`\\b${shortName(view.plan).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(query) || (shortName(view.plan).toLowerCase() === 'extra user' && /\bextra user\b/i.test(query)) || (shortName(view.plan).toLowerCase() === 'self-serve' && /\bself[-\s]?serve\b/i.test(query)));
+  if (unknown.length && mentioned.length === 0) {
+    const page = mine.find((item) => !item.vendorUrl.endsWith('.md')) ?? mine[0]!;
+    const changed = views.find((view) => view.changed)?.changed;
+    const when = changed ? ` plans changed ${checkedLabel(changed)}.` : '';
+    return {
+      product: vendor.names[0] ?? vendor.id,
+      plan: unknown[0]!,
+      caption: '',
+      missing: `${unknown[0]} is not on the ${vendor.names[0] ?? vendor.id} pricing page.${when}`,
+      url: page.vendorUrl,
+      source: hostLabel(page.vendorUrl),
+    };
+  }
+  const pool = mentioned.length ? mentioned : [];
+  if (!pool.length) return undefined;
+  const asked = digits(query);
+  const bucket = asked.length ? pool.filter((view) => digits(view.plan).some((n) => asked.includes(n))) : [];
+  const chosen = bucket.length ? bucket : pool.filter((view) => !view.plan.includes(','));
+  const view = (chosen[0] ?? pool[0])!;
+  return replyFrom(query, view);
+}
+
+function replyFrom(query: string, view: BillingView): PriceReply {
+  const lines = basisLines(view);
+  const yearly = /\b(?:yearly|annually|annual)\b/i.test(query);
+  const monthly = /\bmonthly\b/i.test(query) || /\beach month\b/i.test(query);
+  let hero: string | undefined;
+  if (yearly && !monthly && view.yearlyPerMonth !== undefined) hero = moneyText(view.yearlyPerMonth);
+  else if (yearly && !monthly && view.yearlyTotal !== undefined) hero = moneyText(view.yearlyTotal);
+  else if (view.monthly !== undefined && (monthly || !yearly)) hero = moneyText(view.monthly);
+  else if (view.yearlyPerMonth !== undefined) hero = moneyText(view.yearlyPerMonth);
+  else if (view.yearlyTotal !== undefined) hero = moneyText(view.yearlyTotal);
+  return {
+    product: view.product,
+    plan: view.plan,
+    hero,
+    caption: lines.join(' · '),
+    url: view.vendorUrl,
+    source: hostLabel(view.vendorUrl),
+  };
+}
+
+/** A catalog vendor and a price question. Other questions skip the price table. */
+export function mayBeVendorPrice(query: string): boolean {
+  return vendorsNamed(query).length === 1 && /\b(?:price|cost|costs|how much|per month|a month|\/mo)\b/i.test(query);
+}
+
+/** Sends the verified price card. A miss leaves the live path to run. */
+export async function serveVerifiedPrice(send: Send, env: Env, query: string, started: number): Promise<boolean> {
+  if (!mayBeVendorPrice(query)) return false;
+  const pages = await listPricePages(env);
+  const reply = priceReply(query, pages);
+  if (!reply || (!reply.missing && !reply.hero)) return false;
+  const search: SearchResponse = {
+    query,
+    freshness: 'any',
+    results: [{ title: reply.source, url: reply.url, snippet: reply.caption || reply.missing || reply.product, domain: reply.source, engines: ['web'] }],
+    images: [],
+    discussions: [],
+    engines: [],
+  };
+  send('search', search);
+  send('head', { title: `${reply.product} ${reply.plan}` });
+  if (reply.missing) {
+    send('node', { index: 0, node: { type: 'text', text: `${reply.missing} [1]` } });
+  } else {
+    send('node', { index: 0, node: { type: 'hero', value: reply.hero, label: reply.plan, caption: reply.caption } });
+    send('node', { index: 1, node: { type: 'text', text: `${reply.caption} [1]` } });
+  }
+  send('node', { index: 2, node: { type: 'links', items: [{ source: 1, label: reply.source }] } });
+  send('node', { index: 3, node: { type: 'citations', refs: [1] } });
+  send('done', { engine: 'composed', removed: 0, pagesRead: 1, ms: Date.now() - started });
+  return true;
+}
+
+function hostLabel(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return url;
+  }
+}

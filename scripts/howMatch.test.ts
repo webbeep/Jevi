@@ -24,4 +24,5 @@ test('a paraphrase hits the same card, and a different product does not', () => 
   assert.deepEqual(howKey('Steps to make Chrome the default browser'), { product: 'chrome', procedure: 'default-browser' });
   assert.equal(howKey('What is the Slack Pro price per user per month?'), undefined);
   assert.equal(howKey('How do I cancel my subscription?'), undefined);
+  assert.deepEqual(howKey('Close my Klaviyo account'), { product: 'klaviyo', procedure: 'cancel' });
 });
