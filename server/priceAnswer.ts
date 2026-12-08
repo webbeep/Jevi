@@ -161,8 +161,34 @@ export function seatPriceReply(query: string, pages: readonly PricePage[]): Pric
   const view = people && basis && period ? chosenView(query, pages) : undefined;
   if (!view || !people || !basis || !period) return undefined;
   const total = seatTotal(view, people, basis, period);
-  if (!total) return undefined;
+  if (!total) {
+    const plan = displayPlan(view);
+    return {
+      product: view.product,
+      plan,
+      caption: '',
+      missing: `${view.product} ${plan} does not state that seat total on its pricing page.`,
+      url: view.vendorUrl,
+      source: hostLabel(view.vendorUrl),
+    };
+  }
   return seatPrice(view, total);
+}
+
+/** A seat question with no stored total. No dollar, and the model does not answer it. */
+function seatUnstated(query: string, pages: readonly PricePage[]): PriceReply {
+  const vendor = vendorsNamed(query)[0];
+  const name = vendor?.names[0] ?? 'This vendor';
+  const page = pages.find((item) => item.product.toLowerCase() === name.toLowerCase());
+  const url = page?.vendorUrl ?? '';
+  return {
+    product: name,
+    plan: '',
+    caption: '',
+    missing: `${name} does not state that seat total on its pricing page.`,
+    url,
+    source: url ? hostLabel(url) : name,
+  };
 }
 
 function seatPrice(view: BillingView, total: SeatTotal): PriceReply {
@@ -243,9 +269,9 @@ export async function serveVerifiedPrice(
   const pages = await listPricePages(env);
   const team = seatPriceReply(query, pages);
   if (seatAsk(query)) {
-    if (!team) return false;
-    emitPrice(send, query, team);
-    finish(send, team, started, false);
+    const reply = team ?? seatUnstated(query, pages);
+    emitPrice(send, query, reply);
+    finish(send, reply, started, false);
     return true;
   }
   const stored = priceReply(query, pages);

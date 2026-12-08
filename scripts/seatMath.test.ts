@@ -78,7 +78,13 @@ test('team totals use the billed seat count and the yearly rate', () => {
   assert.match(monday?.caption ?? '', /support.monday.com/);
   const slack = seatPriceReply('6 people on Slack Pro billed yearly, total per year?', pages);
   assert.equal(slack?.hero, '$522');
-  assert.equal(seatPriceReply('6 people on Monday Basic billed monthly, total per month?', pages), undefined);
+  const monthly = seatPriceReply('6 people on Monday Basic billed monthly, total per month?', pages);
+  assert.equal(monthly?.hero, undefined);
+  assert.match(monthly?.missing ?? '', /does not state/);
+  assert.equal(/\$\d/.test(monthly?.missing ?? ''), false);
+  const blended = seatPriceReply('6 people on Slack Pro billed monthly, total per year?', pages);
+  assert.equal(blended?.hero, undefined);
+  assert.match(blended?.missing ?? '', /does not state/);
   const month = seatPriceReply('6 people on Slack Pro billed monthly, total per month?', pages);
   assert.equal(month?.hero, '$52.50');
   assert.match(month?.caption ?? '', /\$26\.28 for the first 3 months/);
