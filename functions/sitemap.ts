@@ -15,7 +15,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ env, request }) => {
   const urls = [
     ...PAGES.map((path) => `${origin}${path}`),
     ...seatVendors().flatMap((vendor) => [`${origin}/seats/${vendor.slug}`, `${origin}/seats/${vendor.slug}.md`]),
-    ...answers.map((row) => `${origin}/a/${row.slug}`),
+    ...answers.flatMap((row) => [`${origin}/a/${row.slug}`, `${origin}/a/${row.slug}.md`]),
     ...prices.flatMap((page) => [`${origin}/price/${page.slug}`, `${origin}/price/${page.slug}.md`]),
     ...splitViews(billingViews(prices)).map((view) => `${origin}/traps/${trapSlug(view)}`),
     ...[...new Set(prices.flatMap((page) => vendorsNamed(page.product).map((vendor) => vendor.id)))].map((id) => `${origin}/cancel/${id}`),

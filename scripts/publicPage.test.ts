@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { answerSlug, publicAnswerFromFrames, renderAnswerHtml, shareCardFromFrames, shareView } from '../shared/publicPage.ts';
+import { answerSlug, publicAnswerFromFrames, renderAnswerHtml, renderAnswerMarkdown, shareCardFromFrames, shareView } from '../shared/publicPage.ts';
 import { shareDocument } from '../shared/crawler.ts';
 import { cardPng, shareCardRgb } from '../server/ogPng.ts';
 
@@ -21,15 +21,41 @@ test('a finished card becomes indexable HTML with its title, description, and bo
   const html = renderAnswerHtml(page, 'https://zo2.pages.dev');
   assert.match(html, /<title>Kindle and Kobo<\/title>/);
   assert.match(html, /name="robots" content="index, follow"/);
-  assert.match(html, /property="og:title" content="zo"/);
-  assert.match(html, /name="twitter:title" content="zo"/);
+  assert.match(html, /property="og:title" content="Kindle and Kobo"/);
+  assert.match(html, /name="twitter:title" content="Kindle and Kobo"/);
+  assert.doesNotMatch(html, /property="og:title" content="zo"/);
   assert.doesNotMatch(html, /Good search should be free/);
-  assert.match(html, /name="description" content="A side by side look"/);
+  assert.match(html, /name="description" content="Kindle is lighter\. Kobo has more formats\."/);
+  assert.match(html, /"text":"Kindle is lighter\. Kobo has more formats\."/);
   assert.match(html, /rel="canonical" href="https:\/\/zo2\.pages\.dev\/a\/kindle-vs-kobo-[a-f0-9]{8}"/);
   assert.match(html, /name="robots" content="index, follow"/);
   assert.doesNotMatch(html, /noindex/);
   assert.match(html, /Kindle is lighter\. Kobo has more formats\./);
   assert.match(html, /property="og:image" content="https:\/\/zo2\.pages\.dev\/og\/kindle-vs-kobo-[a-f0-9]{8}\.png"/);
+});
+
+test('a repeated caption is one sentence, with the source URL left whole', () => {
+  const sentence = 'The transfer price you pay for .ai at Namecheap is $99.98. The regular transfer is $99.98. Namecheap does not add the $0.20 ICANN fee to this extension. From https://www.namecheap.com/domains/, checked Dec 8, 2026.';
+  const page = {
+    slug: 'ai-transfer-abcd1234',
+    query: 'What is the listed transfer price of .ai at Namecheap?',
+    title: '.ai transfer',
+    description: '$99.98 transfer The transfer price…',
+    body: ['$99.98', 'transfer', sentence, `${sentence} [1]`, 'namecheap.com'].join('\n'),
+  };
+  const html = renderAnswerHtml(page, 'https://zo.fyi');
+  const paragraphs = html.match(/<p>(.*?)<\/p>/gs) ?? [];
+  assert.equal(paragraphs.filter((line) => line.includes(sentence)).length, 1);
+  assert.doesNotMatch(html, / \[1\]/);
+  assert.match(html, /name="description" content="The transfer price you pay for \.ai at Namecheap is \$99\.98\./);
+  assert.match(html, /From https:\/\/www\.namecheap\.com\/domains\/, checked Dec 8, 2026\./);
+  assert.doesNotMatch(html, /content="[^"]*…/);
+  assert.match(html, /rel="canonical" href="https:\/\/zo\.fyi\/a\/ai-transfer-abcd1234"/);
+  const data = JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/)?.[1] ?? '{}') as { mainEntity: { acceptedAnswer: { text: string } }[] };
+  assert.equal(data.mainEntity[0]?.acceptedAnswer.text, sentence);
+  const markdown = renderAnswerMarkdown(page);
+  assert.equal(markdown.split(sentence).length - 1, 1);
+  assert.match(markdown, /^# \.ai transfer/m);
 });
 
 test('a picker, an empty shell, and a degraded answer are not published', () => {

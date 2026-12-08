@@ -3,17 +3,20 @@ import { domainCompareLines, domainPageLines } from '../shared/domainPrice';
 import { registrarPageLines } from '../shared/registrarPrice';
 import { seatPageLines, seatVendors } from '../shared/seatMath';
 import { listPricePages } from '../server/pricePages';
+import { listPublicAnswers } from '../server/publicAnswer';
 import type { Env } from '../server/util';
 
 export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   const origin = new URL(request.url).origin;
   const views = billingViews(await listPricePages(env));
+  const answers = await listPublicAnswers(env).catch(() => []);
+  const answerLinks = answers.map((row) => `- [${row.title.replace(/[\[\]]/g, '')}](${origin}/a/${row.slug}.md)`);
   const lines = views.map((view) => `- [${view.product} ${view.plan}](${origin}/price/${view.slugs[0] ?? ''}.md): ${planSentence(view)}`);
   const traps = splitViews(views).map((view) => `- [${view.product} ${view.plan}](${origin}/traps/${trapSlug(view)}): ${planSentence(view)}`);
   const cards = views.filter((view) => view.card).map((view) => `- [${view.product} ${view.plan}](${origin}/price/${view.slugs[0] ?? ''}): ${planSentence(view)}`);
   const siblings = siblingForeignSentences(views).map((line) => `- ${line}`);
   const intros = siblingIntroSentences(views).map((line) => `- ${line}`);
-  const body = `# ZO\n\n> Prices checked on the vendor page.\n\n- [Price data](${origin}/data): Verified SaaS and subscription prices. Free JSON at ${origin}/data/prices.json. Attribute zo.fyi.\n\n- [Price traps](${origin}/traps): Promo, first-year, struck, and fee figures beside the plan price.\n\n- [Card annual fees](${origin}/cards): Annual fees stated on the issuer page.\n\n- [Foreign transaction fees](${origin}/cards#foreign-transaction-fees): Foreign transaction fees that differ inside a card family.\n\n- [Purchase intro APR](${origin}/cards#purchase-intro-apr): Purchase intro lengths that differ inside a card family.\n\n- [Real team cost](${origin}/seats): Seat floors, blocks, and the yearly cost at 1, 6, 11, and 31 people.\n\n- [Domain renewal](${origin}/domains): Porkbun first-year registration and renewal, and the 2-year and 5-year totals.\n\n${seatVendors().map((vendor) => `- [${vendor.product} team cost](${origin}/seats/${vendor.slug}): The seat floor, blocks, or user cap ${vendor.product} states.`).join('\n')}\n\n${lines.join('\n')}\n\n${traps.join('\n')}\n\n${cards.join('\n')}\n\n${siblings.join('\n')}\n\n${intros.join('\n')}\n\n${seatPageLines(views).map((line) => `- ${line}`).join('\n')}\n\n${domainPageLines().map((line) => `- ${line}`).join('\n')}\n\n${domainCompareLines().map((line) => `- ${line}`).join('\n')}\n\n${registrarPageLines().map((line) => `- ${line}`).join('\n')}\n`;
+  const body = `# ZO\n\n> Prices checked on the vendor page.\n\n- [Price data](${origin}/data): Verified SaaS and subscription prices. Free JSON at ${origin}/data/prices.json. Attribute zo.fyi.\n\n- [Price traps](${origin}/traps): Promo, first-year, struck, and fee figures beside the plan price.\n\n- [Card annual fees](${origin}/cards): Annual fees stated on the issuer page.\n\n- [Foreign transaction fees](${origin}/cards#foreign-transaction-fees): Foreign transaction fees that differ inside a card family.\n\n- [Purchase intro APR](${origin}/cards#purchase-intro-apr): Purchase intro lengths that differ inside a card family.\n\n- [Real team cost](${origin}/seats): Seat floors, blocks, and the yearly cost at 1, 6, 11, and 31 people.\n\n- [Domain renewal](${origin}/domains): Porkbun first-year registration and renewal, and the 2-year and 5-year totals.\n\n${seatVendors().map((vendor) => `- [${vendor.product} team cost](${origin}/seats/${vendor.slug}): The seat floor, blocks, or user cap ${vendor.product} states.`).join('\n')}\n\n${lines.join('\n')}\n\n${traps.join('\n')}\n\n${cards.join('\n')}\n\n${siblings.join('\n')}\n\n${intros.join('\n')}\n\n${seatPageLines(views).map((line) => `- ${line}`).join('\n')}\n\n${domainPageLines().map((line) => `- ${line}`).join('\n')}\n\n${domainCompareLines().map((line) => `- ${line}`).join('\n')}\n\n${registrarPageLines().map((line) => `- ${line}`).join('\n')}\n\n# Published answers\n\n${answerLinks.join('\n')}\n`;
   return new Response(body, {
     headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=600' },
   });
