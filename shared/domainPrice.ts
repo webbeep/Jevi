@@ -9,6 +9,18 @@ import { PORKBUN_CHECKED, PORKBUN_PAGE, PORKBUN_TLDS, type PorkbunTld } from './
 
 export const PORKBUN_URL = PORKBUN_PAGE;
 export const DOMAIN_CONTROLS = ['com', 'net', 'ai'] as const;
+/** The .ai TLD page states this term. The transfer figure is not a one-year price. */
+export const AI_PAGE = 'https://porkbun.com/tld/ai';
+export const AI_TRANSFER_CENTS = 16509;
+
+/** Popular extensions compared on the domains page. */
+export const DOMAIN_POPULAR = ['ai', 'app', 'biz', 'blog', 'co', 'com', 'dev', 'info', 'io', 'me', 'net', 'online', 'org', 'pro', 'shop', 'site', 'store', 'tech', 'us', 'xyz'] as const;
+
+/**
+ * TLD pages opened on 2026-12-08. Only .ai stated a minimum term.
+ * com.ai, org.ai, and net.ai did not.
+ */
+const MIN_TERM_READ = new Set<string>(['com', 'net', 'org', 'io', 'co', 'xyz', 'shop', 'online', 'store', 'dev', 'app', 'tech', 'site', 'info', 'me', 'blog', 'pro', 'us', 'biz', 'ai', 'com.ai', 'org.ai', 'net.ai']);
 
 export type DomainRole = 'registration' | 'renewal' | 'transfer' | 'total';
 
@@ -41,7 +53,7 @@ export function tldAsked(query: string): string | undefined {
 }
 
 export function yearsAsked(query: string): number | undefined {
-  const match = query.match(/\bfor (\d{1,2}) years?\b/i) ?? query.match(/\b(\d{1,2})-year\b/i);
+  const match = query.match(/\b(?:for|over) (\d{1,2}) years?\b/i) ?? query.match(/\b(\d{1,2})-year\b/i);
   if (!match) return undefined;
   const years = Number(match[1]);
   return years >= 1 && years <= 10 ? years : undefined;
@@ -153,8 +165,204 @@ export function domainPageLine(tld: string): string | undefined {
   const two = moneyText(dollars(yearsTotal(row, 2)));
   const five = moneyText(dollars(yearsTotal(row, 5)));
   const from = `From ${PORKBUN_URL}, checked ${checkedLabel(PORKBUN_CHECKED)}.`;
-  if (row.registration === row.renewal) {
-    return `.${tld} at Porkbun is the same price: the first year and renewal are both ${first} a year. Two years is ${two}. Five years is ${five}. ${from}`;
+  const base = row.registration === row.renewal
+    ? `.${tld} at Porkbun is the same price: the first year and renewal are both ${first} a year. Two years is ${two}. Five years is ${five}.`
+    : `.${tld} at Porkbun: the first year is ${first} and renewal is ${renew} a year. Two years is ${two}. Five years is ${five}.`;
+  if (tld !== 'ai') return `${base} ${from}`;
+  const minimum = moneyText(dollars(row.registration * 2));
+  const transfer = moneyText(dollars(AI_TRANSFER_CENTS));
+  return `${base} Porkbun requires a minimum term of 2 years for .ai registration and renewals, so the minimum to register is ${minimum}. A .ai transfer is ${transfer} and includes a 2-year renewal, which is not a one-year price. ${from} The minimum term is stated at ${AI_PAGE}.`;
+}
+
+const EXTENSION = /\.[a-z0-9-]+(?:\.[a-z0-9-]+)*/g;
+
+/** Extensions named in the question. porkbun.com does not count as .com. */
+export function extensionTokens(query: string): string[] {
+  const found: string[] = [];
+  const lower = query.toLowerCase();
+  for (const match of lower.matchAll(EXTENSION)) {
+    const index = match.index ?? 0;
+    if (lower.slice(Math.max(0, index - 8), index).endsWith('porkbun')) continue;
+    const name = match[0].slice(1);
+    if (!found.includes(name)) found.push(name);
   }
-  return `.${tld} at Porkbun: the first year is ${first} and renewal is ${renew} a year. Two years is ${two}. Five years is ${five}. ${from}`;
+  return found;
+}
+
+export type CompareYears = 2 | 3 | 5;
+
+export interface DomainCompare {
+  years: CompareYears;
+  left: string;
+  right: string;
+  leftTotal: number;
+  rightTotal: number;
+  leftFirst: number;
+  rightFirst: number;
+  leftRenewal: number;
+  rightRenewal: number;
+  cheaper: string | null;
+  firstCheaper: string | null;
+  mode: 'winner' | 'gap';
+}
+
+function compareYears(query: string): CompareYears | undefined {
+  const years = yearsAsked(query);
+  if (years === 2 || years === 3 || years === 5) return years;
+  return undefined;
+}
+
+/** Two Porkbun extensions over 2, 3, or 5 years, or a comparison that cannot be scored. */
+export function compareAsk(query: string): boolean {
+  if (!/\bporkbun\b/i.test(query)) return false;
+  if (extensionTokens(query).length < 2) return false;
+  return /\b(?:cheaper|compare|versus|vs)\b/i.test(query) || (/\bmore\b/i.test(query) && /\bthan\b/i.test(query));
+}
+
+export function compareQuote(query: string): DomainCompare | undefined {
+  if (!compareAsk(query)) return undefined;
+  const tokens = extensionTokens(query);
+  const years = compareYears(query);
+  if (tokens.length !== 2 || !years) return undefined;
+  const left = tokens[0]!;
+  const right = tokens[1]!;
+  const a = PORKBUN_TLDS[left];
+  const b = PORKBUN_TLDS[right];
+  if (!a || !b) return undefined;
+  const leftTotal = yearsTotal(a, years);
+  const rightTotal = yearsTotal(b, years);
+  const mode = /\bmore\b/i.test(query) && /\bthan\b/i.test(query) ? 'gap' : 'winner';
+  return {
+    years,
+    left,
+    right,
+    leftTotal,
+    rightTotal,
+    leftFirst: a.registration,
+    rightFirst: b.registration,
+    leftRenewal: a.renewal,
+    rightRenewal: b.renewal,
+    cheaper: leftTotal === rightTotal ? null : leftTotal < rightTotal ? left : right,
+    firstCheaper: a.registration === b.registration ? null : a.registration < b.registration ? left : right,
+    mode,
+  };
+}
+
+export function compareHeroCents(quote: DomainCompare): number {
+  if (quote.mode === 'gap') return Math.abs(quote.leftTotal - quote.rightTotal);
+  if (quote.cheaper === quote.right) return quote.rightTotal;
+  return quote.leftTotal;
+}
+
+function renewalCount(years: number): string {
+  const rest = years - 1;
+  return rest === 1 ? '1 renewal' : `${rest} renewals`;
+}
+
+export function compareSentence(quote: DomainCompare): string {
+  const left = `.${quote.left}`;
+  const right = `.${quote.right}`;
+  const leftTotal = moneyText(dollars(quote.leftTotal));
+  const rightTotal = moneyText(dollars(quote.rightTotal));
+  const rest = quote.years - 1;
+  const formula = `${quote.years} years is the first year plus ${renewalCount(quote.years)}: ${left} is ${moneyText(dollars(quote.leftFirst))} plus ${rest} times ${moneyText(dollars(quote.leftRenewal))}, and ${right} is ${moneyText(dollars(quote.rightFirst))} plus ${rest} times ${moneyText(dollars(quote.rightRenewal))}.`;
+  const tail = `From ${PORKBUN_URL}, checked ${checkedLabel(PORKBUN_CHECKED)}.`;
+  const first = quote.firstCheaper ? `In the first year, .${quote.firstCheaper} is cheaper.` : 'In the first year, they cost the same.';
+  if (quote.mode === 'gap') {
+    const gap = Math.abs(quote.leftTotal - quote.rightTotal);
+    if (gap === 0) return `Over ${quote.years} years at Porkbun, ${left} and ${right} cost the same, ${leftTotal}. ${formula} ${tail}`;
+    const more = moneyText(dollars(gap));
+    const word = quote.leftTotal > quote.rightTotal ? 'more' : 'less';
+    return `Over ${quote.years} years at Porkbun, ${left} costs ${more} ${word} than ${right}. ${left} is ${leftTotal} and ${right} is ${rightTotal}. ${formula} ${tail}`;
+  }
+  if (!quote.cheaper) return `Over ${quote.years} years at Porkbun, ${left} and ${right} cost the same, ${leftTotal}. ${first} ${formula} ${tail}`;
+  const other = quote.cheaper === quote.left ? quote.right : quote.left;
+  const cheapTotal = quote.cheaper === quote.left ? leftTotal : rightTotal;
+  const otherTotal = quote.cheaper === quote.left ? rightTotal : leftTotal;
+  return `Over ${quote.years} years at Porkbun, .${quote.cheaper} is cheaper than .${other}. .${quote.cheaper} is ${cheapTotal} and .${other} is ${otherTotal}. ${first} ${formula} ${tail}`;
+}
+
+export function compareMissing(query: string): string {
+  const tokens = extensionTokens(query);
+  if (tokens.length !== 2) return 'Name two extensions. There is no winner.';
+  const missing = tokens.filter((tld) => !PORKBUN_TLDS[tld]);
+  if (missing.length === 1) return `.${missing[0]} is not in the checked Porkbun list. There is no winner.`;
+  if (missing.length > 1) return `${missing.map((tld) => `.${tld}`).join(' and ')} are not in the checked Porkbun list. There is no winner.`;
+  return 'The checked comparison is for 2, 3, or 5 years. There is no winner.';
+}
+
+/** One sentence for a 5-year pair whose first-year winner flips. */
+export function comparePageLine(quote: DomainCompare): string | undefined {
+  if (!quote.cheaper || !quote.firstCheaper || quote.cheaper === quote.firstCheaper) return undefined;
+  const left = `.${quote.left}`;
+  const right = `.${quote.right}`;
+  const winner = `.${quote.cheaper}`;
+  const loser = quote.cheaper === quote.left ? right : left;
+  const winnerTotal = moneyText(dollars(quote.cheaper === quote.left ? quote.leftTotal : quote.rightTotal));
+  const loserTotal = moneyText(dollars(quote.cheaper === quote.left ? quote.rightTotal : quote.leftTotal));
+  const firstName = `.${quote.firstCheaper}`;
+  const firstMoney = moneyText(dollars(quote.firstCheaper === quote.left ? quote.leftFirst : quote.rightFirst));
+  const otherFirst = moneyText(dollars(quote.firstCheaper === quote.left ? quote.rightFirst : quote.leftFirst));
+  const rest = quote.years - 1;
+  return `Over ${quote.years} years at Porkbun, ${winner} is cheaper than ${loser}: ${winner} is ${winnerTotal} and ${loser} is ${loserTotal}, ${firstName} is cheaper in the first year at ${firstMoney} versus ${otherFirst}, and ${quote.years} years is the first year plus ${rest} renewals (${left} is ${moneyText(dollars(quote.leftFirst))} plus ${rest} times ${moneyText(dollars(quote.leftRenewal))}, and ${right} is ${moneyText(dollars(quote.rightFirst))} plus ${rest} times ${moneyText(dollars(quote.rightRenewal))}), from ${PORKBUN_URL}, checked ${checkedLabel(PORKBUN_CHECKED)}.`;
+}
+
+export function domainCompareLines(): string[] {
+  const lines: string[] = [];
+  for (let i = 0; i < DOMAIN_POPULAR.length; i++) {
+    for (let j = i + 1; j < DOMAIN_POPULAR.length; j++) {
+      const quote = compareQuote(`which is cheaper over 5 years at Porkbun, .${DOMAIN_POPULAR[i]} or .${DOMAIN_POPULAR[j]}?`);
+      const line = quote ? comparePageLine(quote) : undefined;
+      if (line) lines.push(line);
+    }
+  }
+  return lines;
+}
+
+export type AiTerm = { kind: 'minimum'; cents: number } | { kind: 'transfer'; cents: number } | { kind: 'unstated'; tld: string };
+
+/** A minimum term, or the .ai transfer that includes two years. */
+export function aiTermAsk(query: string): boolean {
+  if (!/\bporkbun\b/i.test(query)) return false;
+  const tokens = extensionTokens(query);
+  if (tokens.length !== 1) return false;
+  if (tokens[0] === 'ai' && /\btransfer\b/i.test(query)) return true;
+  return /\bminimum\b/i.test(query) && /\b(?:term|register|registration)\b/i.test(query);
+}
+
+export function aiTermQuote(query: string): AiTerm | undefined {
+  if (!aiTermAsk(query)) return undefined;
+  const tld = extensionTokens(query)[0];
+  if (!tld || !PORKBUN_TLDS[tld]) return undefined;
+  if (tld === 'ai' && /\btransfer\b/i.test(query)) return { kind: 'transfer', cents: AI_TRANSFER_CENTS };
+  if (tld === 'ai') {
+    const row = PORKBUN_TLDS.ai;
+    if (!row) return undefined;
+    return { kind: 'minimum', cents: row.registration * 2 };
+  }
+  if (!MIN_TERM_READ.has(tld)) return undefined;
+  return { kind: 'unstated', tld };
+}
+
+export function aiTermSentence(quote: AiTerm): string {
+  const checked = checkedLabel(PORKBUN_CHECKED);
+  const yearly = PORKBUN_TLDS.ai ? moneyText(dollars(PORKBUN_TLDS.ai.registration)) : '';
+  switch (quote.kind) {
+    case 'minimum':
+      return `The minimum term to register .ai at Porkbun is 2 years, which is ${moneyText(dollars(quote.cents))}. That is 2 times the ${yearly} yearly price. Porkbun requires a minimum term of 2 years for .ai registration and renewals. From ${AI_PAGE}, checked ${checked}.`;
+    case 'transfer':
+      return `The transfer price of .ai at Porkbun is ${moneyText(dollars(quote.cents))}. It includes a 2-year renewal, and it is not a one-year price. The yearly registration and renewal are ${yearly}. From ${AI_PAGE}, checked ${checked}.`;
+    case 'unstated':
+      return `Porkbun does not state a minimum term for .${quote.tld} on its TLD page.`;
+    default: {
+      const unreachable: never = quote;
+      return unreachable;
+    }
+  }
+}
+
+export function aiTermMissing(query: string): string {
+  const tld = extensionTokens(query)[0];
+  const name = tld ? `.${tld}` : 'that extension';
+  return `${name} is not in the checked Porkbun list. There is no winner.`;
 }

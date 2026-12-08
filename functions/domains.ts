@@ -1,4 +1,4 @@
-import { domainPageLines, PORKBUN_URL } from '../shared/domainPrice';
+import { domainCompareLines, domainPageLines, PORKBUN_URL } from '../shared/domainPrice';
 import { plainVendorUrl } from '../shared/vendorLink';
 
 function escapeHtml(value: string): string {
@@ -12,7 +12,7 @@ function escapeHtml(value: string): string {
 /** First-year and renewal prices Porkbun states, plus the 2-year and 5-year totals. */
 export const onRequestGet: PagesFunction = async ({ request }) => {
   const origin = new URL(request.url).origin;
-  const lines = domainPageLines();
+  const lines = [...domainPageLines(), ...domainCompareLines()];
   const href = plainVendorUrl(PORKBUN_URL) ?? PORKBUN_URL;
   const faq = {
     '@context': 'https://schema.org',
@@ -48,7 +48,7 @@ export const onRequestGet: PagesFunction = async ({ request }) => {
 <body>
 <main>
   <h1>Domain renewal</h1>
-  <p class="lead">Porkbun states these first-year and renewal prices for a non-premium single-year registration. Two years is the first year plus one renewal. Five years is the first year plus four renewals. A same-price line is a control.</p>
+  <p class="lead">Porkbun states these first-year and renewal prices for a non-premium single-year registration. Two years is the first year plus one renewal. Five years is the first year plus four renewals. A same-price line is a control. A comparison line is a pair whose cheaper first year is not the cheaper 5-year total.</p>
   ${articles}
   <p class="foot"><a href="${escapeHtml(href)}" rel="nofollow noopener" target="_blank">porkbun.com</a> · <a href="/domains.md">Markdown</a> · <a href="/llms.txt">llms.txt</a></p>
 </main>

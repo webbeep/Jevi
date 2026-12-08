@@ -6,7 +6,7 @@
 import type { SearchResponse } from '../shared/types';
 import type { PricePage } from '../shared/pricePage';
 import { billingViews, checkedLabel, moneyText as groupedMoney, planBase, planSentence, type BillingView } from '../shared/pricePage';
-import { domainAsk, domainMissing, domainQuote, domainSentence } from '../shared/domainPrice';
+import { aiTermAsk, aiTermMissing, aiTermQuote, aiTermSentence, compareAsk, compareHeroCents, compareMissing, compareQuote, compareSentence, domainAsk, domainMissing, domainQuote, domainSentence, AI_PAGE, PORKBUN_URL } from '../shared/domainPrice';
 import { basisAsked, displayPlan, growthAsk, growthSentence, peopleAsked, periodAsked, seatAsk, seatGrowth, seatSentence, seatTotal, type SeatTotal } from '../shared/seatMath';
 import { moneyText } from './askedTerm';
 import { forgetPriceSlugs, listPricePages, rememberPricePages, vendorPagesNow } from './pricePages';
@@ -288,6 +288,52 @@ export async function serveVerifiedPrice(
   started: number,
   waitUntil?: (promise: Promise<unknown>) => void,
 ): Promise<boolean> {
+  if (compareAsk(query)) {
+    const quote = compareQuote(query);
+    const reply: PriceReply = quote
+      ? {
+          product: `.${quote.mode === 'gap' ? quote.left : (quote.cheaper ?? quote.left)}`,
+          plan: quote.mode === 'gap' ? `${quote.leftTotal >= quote.rightTotal ? 'more' : 'less'} over ${quote.years} years` : `${quote.years} years`,
+          hero: groupedMoney(compareHeroCents(quote) / 100),
+          caption: compareSentence(quote),
+          url: PORKBUN_URL,
+          source: 'porkbun.com',
+        }
+      : {
+          product: 'Porkbun',
+          plan: '',
+          caption: '',
+          missing: compareMissing(query),
+          url: PORKBUN_URL,
+          source: 'porkbun.com',
+        };
+    emitPrice(send, query, reply);
+    finish(send, reply, started, false);
+    return true;
+  }
+  if (aiTermAsk(query)) {
+    const quote = aiTermQuote(query);
+    const reply: PriceReply = quote && quote.kind !== 'unstated'
+      ? {
+          product: '.ai',
+          plan: quote.kind === 'minimum' ? '2 years' : 'transfer',
+          hero: groupedMoney(quote.cents / 100),
+          caption: aiTermSentence(quote),
+          url: AI_PAGE,
+          source: 'porkbun.com',
+        }
+      : {
+          product: 'Porkbun',
+          plan: '',
+          caption: '',
+          missing: quote ? aiTermSentence(quote) : aiTermMissing(query),
+          url: AI_PAGE,
+          source: 'porkbun.com',
+        };
+    emitPrice(send, query, reply);
+    finish(send, reply, started, false);
+    return true;
+  }
   if (domainAsk(query)) {
     const quote = domainQuote(query);
     const reply: PriceReply = quote

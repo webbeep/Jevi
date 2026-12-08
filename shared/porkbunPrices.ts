@@ -159,7 +159,7 @@ export const PORKBUN_TLDS: Readonly<Record<string, PorkbunTld>> = {
   'creditcard': { registration: 566, renewal: 12925, transfer: 12925 },
   'cricket': { registration: 2109, renewal: 2109, transfer: 2109 },
   'cruises': { registration: 824, renewal: 4995, transfer: 4995 },
-  'cv': { registration: 803, renewal: 803, transfer: 803 },
+  'cv': { registration: 236, renewal: 803 },
   'cx': { registration: 1653, renewal: 1653, transfer: 1653 },
   'cymru': { registration: 1041, renewal: 1041, transfer: 1041 },
   'cyou': { registration: 180, renewal: 1596, transfer: 1596 },
