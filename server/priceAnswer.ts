@@ -6,6 +6,7 @@
 import type { SearchResponse } from '../shared/types';
 import type { PricePage } from '../shared/pricePage';
 import { billingViews, checkedLabel, moneyText as groupedMoney, planBase, planSentence, type BillingView } from '../shared/pricePage';
+import { domainAsk, domainMissing, domainQuote, domainSentence } from '../shared/domainPrice';
 import { basisAsked, displayPlan, growthAsk, growthSentence, peopleAsked, periodAsked, seatAsk, seatGrowth, seatSentence, seatTotal, type SeatTotal } from '../shared/seatMath';
 import { moneyText } from './askedTerm';
 import { forgetPriceSlugs, listPricePages, rememberPricePages, vendorPagesNow } from './pricePages';
@@ -287,6 +288,29 @@ export async function serveVerifiedPrice(
   started: number,
   waitUntil?: (promise: Promise<unknown>) => void,
 ): Promise<boolean> {
+  if (domainAsk(query)) {
+    const quote = domainQuote(query);
+    const reply: PriceReply = quote
+      ? {
+          product: `.${quote.tld}`,
+          plan: quote.role === 'total' ? `${quote.years} years` : quote.role,
+          hero: groupedMoney(quote.cents / 100),
+          caption: domainSentence(quote),
+          url: 'https://porkbun.com/products/domains',
+          source: 'porkbun.com',
+        }
+      : {
+          product: 'Porkbun',
+          plan: '',
+          caption: '',
+          missing: domainMissing(query),
+          url: 'https://porkbun.com/products/domains',
+          source: 'porkbun.com',
+        };
+    emitPrice(send, query, reply);
+    finish(send, reply, started, false);
+    return true;
+  }
   if (!mayBeVendorPrice(query)) return false;
   const pages = await listPricePages(env);
   const team = seatPriceReply(query, pages);

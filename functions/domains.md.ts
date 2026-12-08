@@ -1,0 +1,7 @@
+import { domainPageLines } from '../shared/domainPrice';
+
+/** The same sentences as /domains. */
+export const onRequestGet: PagesFunction = async () => {
+  const body = `# Domain renewal\n\n${domainPageLines().map((line) => `${line}\n`).join('\n')}`;
+  return new Response(body, { headers: { 'content-type': 'text/markdown; charset=utf-8', 'cache-control': 'public, max-age=600' } });
+};
