@@ -7,11 +7,12 @@ test('a bare how much is the holiday price and names the window', () => {
   assert.ok(quote);
   assert.equal(quote.kind, 'holiday');
   assert.equal(quote.heroCents, 1390);
+  assert.match(quote.sentence, /retail/);
   assert.match(quote.sentence, /\$13\.90/);
   assert.match(quote.sentence, /Oct 4, 2026 – Jan 17, 2027/);
   assert.match(quote.sentence, /\$12\.90/);
   assert.equal(quote.url, HOLIDAY_PAGE);
-  assert.doesNotMatch(quote.sentence, /commercial/i);
+  assert.match(quote.sentence, /The current retail price/);
 });
 
 test('regular and after January 17 use the July 12 list', () => {
@@ -59,21 +60,38 @@ test('an N-piece total and the holiday difference are labeled computed', () => {
   assert.equal(ground?.heroCents, 50);
 });
 
-test('the page states both retail figures and does not store a commercial price', () => {
+test('commercial and zone cells stay on the cell that was read', () => {
   const lines = postagePageLines();
-  assert.equal(lines.length, 14);
   const fre = lines.find((line) => line.startsWith('Priority Mail Flat Rate Envelope:'));
-  assert.match(fre!, /\$13\.90/);
-  assert.match(fre!, /\$12\.90/);
-  assert.match(fre!, /Oct 4, 2026 – Jan 17, 2027/);
-  assert.match(fre!, /July 12, 2026 list/);
+  assert.match(fre!, /retail holiday price \(Oct 4, 2026 – Jan 17, 2027\) is \$13\.90/);
+  assert.match(fre!, /retail regular price \(July 12, 2026 list\) is \$12\.90/);
+  assert.match(fre!, /commercial holiday price is \$11\.97/);
+  assert.match(fre!, /commercial regular price is \$11\.12/);
   assert.match(fre!, new RegExp(HOLIDAY_PAGE.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   assert.match(fre!, new RegExp(REGULAR_PAGE.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   const letter = lines.find((line) => line.startsWith('1 oz stamped letter:'));
   assert.match(letter!, /\$0\.82/);
   assert.match(letter!, /same retail price/);
+  assert.doesNotMatch(letter!, /commercial holiday/);
   const commercial = postageQuote('What is the commercial price of a Priority Mail flat rate envelope?');
-  assert.equal(commercial, undefined);
-  const zone = postageQuote('How much is Priority Mail 2 lb zone 8?');
-  assert.equal(zone, undefined);
+  assert.equal(commercial?.hero, '$11.97');
+  assert.match(commercial!.sentence, /commercial holiday price/);
+  assert.doesNotMatch(commercial!.sentence, /current retail price is \$11\.97/);
+  const zone5 = postageQuote('How much is Ground Advantage 4 oz zone 5?');
+  assert.equal(zone5?.hero, '$9.35');
+  assert.match(zone5!.sentence, /Zone 5/);
+  const zone1 = postageQuote('How much is Ground Advantage 4 oz zone 1?');
+  assert.equal(zone1?.hero, '$8.40');
+  const cheaper = postageQuote('How much cheaper is Click-N-Ship than the post office for a Priority Mail flat rate envelope?');
+  assert.equal(cheaper?.kind, 'role');
+  assert.equal(cheaper?.hero, '$1.93');
+  assert.match(cheaper!.sentence, /^Computed: retail \$13\.90 − commercial \$11\.97 = \$1\.93/);
+  const regularZone = postageQuote('What is the regular Ground Advantage 4 oz zone 8 price after January 17?');
+  assert.equal(regularZone?.hero, '$9.45');
+  const pound = postageQuote('How much is Priority Mail 1 lb zone 5?');
+  assert.equal(pound?.hero, '$14.05');
+  const missing = postageQuote('How much is Priority Mail 2 lb zone 8?');
+  assert.equal(missing, undefined);
+  const express = postageQuote('What is the commercial price of a Priority Mail Express flat rate envelope?');
+  assert.equal(express?.hero, '$33.46');
 });

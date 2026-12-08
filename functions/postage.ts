@@ -50,7 +50,7 @@ export const onRequestGet: PagesFunction = async ({ request }) => {
 <body>
 <main>
   <h1>Postage</h1>
-  <p class="lead">Retail prices from Notice 123. The holiday price is the October 4, 2026 list, in effect from 12 a.m. CT that day until 12 a.m. CT on January 17, 2027. The regular price is the July 12, 2026 list. A difference or an N-piece total is computed from those retail figures. A commercial price is not listed.</p>
+  <p class="lead">Retail and commercial prices from Notice 123. The holiday price is the October 4, 2026 list, in effect from 12 a.m. CT that day until 12 a.m. CT on January 17, 2027. The regular price is the July 12, 2026 list. Commercial is the commercial cell, not the retail cell. A difference or an N-piece total is computed from those figures.</p>
   ${articles}
   <p class="foot"><a href="${escapeHtml(holidayHref)}" rel="nofollow noopener" target="_blank">pe.usps.com</a> · <a href="${escapeHtml(regularHref)}" rel="nofollow noopener" target="_blank">July 12, 2026 list</a> · <a href="${escapeHtml(newsHref)}" rel="nofollow noopener" target="_blank">usps.com newsroom</a> · <a href="/postage.md">Markdown</a> · <a href="/llms.txt">llms.txt</a></p>
 </main>
