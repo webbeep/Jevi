@@ -66,6 +66,8 @@ export interface PostageQuote {
   id: PostageId | 'letters';
   kind: PostageKind;
   heroCents: number;
+  /** Two decimals, including a whole-dollar retail price such as $15.00. */
+  hero: string;
   plan: string;
   sentence: string;
   url: string;
@@ -106,7 +108,7 @@ export function postagePageLines(): string[] {
 
 /** A USPS retail postage question, including one this list does not store. */
 export function postageAsk(query: string): boolean {
-  return /\b(?:usps|postage|stamp|stamped|metered|postcard|flat rate|priority mail|ground advantage|nonmachinable|first-class)\b/i.test(query);
+  return /\b(?:usps|postage|stamps?|stamped|metered|postcard|flat rate|priority mail|ground advantage|nonmachinable|first-class|forever stamp|additional ounce|extra ounce)\b/i.test(query);
 }
 
 function wantsRegular(query: string): boolean {
@@ -211,6 +213,7 @@ export function postageQuote(query: string): PostageQuote | undefined {
       id: 'letters',
       kind: 'letters',
       heroCents: stampedCents,
+      hero: money(stampedCents),
       plan: 'stamped and metered',
       sentence: `The 1 oz stamped letter is ${money(stampedCents)}. The 1 oz metered letter is ${money(meteredCents)}. They are stated separately. Both figures are the ${list}. ${sources(which)}`,
       url: which === 'holiday' ? HOLIDAY_PAGE : REGULAR_PAGE,
@@ -227,6 +230,7 @@ export function postageQuote(query: string): PostageQuote | undefined {
       id: row.id,
       kind: 'change',
       heroCents: row.holiday,
+      hero: money(row.holiday),
       plan: changed ? 'changed' : 'unchanged',
       sentence: changed
         ? `Yes. The ${row.name} holiday price (${HOLIDAY_WINDOW}) is ${money(row.holiday)}. The regular price (${REGULAR_LIST}) is ${money(row.regular)}. ${sources('both')}`
@@ -240,6 +244,7 @@ export function postageQuote(query: string): PostageQuote | undefined {
       id: row.id,
       kind: 'total',
       heroCents: gap,
+      hero: money(gap),
       plan: `${count} pieces`,
       sentence: `Computed: ${count} × ${money(row.holiday - row.regular)} = ${money(gap)}. That is the holiday price minus the regular price for a ${row.name}, ${count} ${count === 1 ? 'time' : 'times'}. ${sources('both')}`,
       url: HOLIDAY_PAGE,
@@ -251,6 +256,7 @@ export function postageQuote(query: string): PostageQuote | undefined {
       id: row.id,
       kind: 'total',
       heroCents: total,
+      hero: money(total),
       plan: `${count} pieces`,
       sentence: `Computed: ${count} × ${money(unit)} = ${money(total)}. Each ${row.name} is ${money(unit)}, the ${which === 'holiday' ? `holiday price (${HOLIDAY_WINDOW})` : `regular price (${REGULAR_LIST})`}. ${sources(which)}`,
       url: which === 'holiday' ? HOLIDAY_PAGE : REGULAR_PAGE,
@@ -262,6 +268,7 @@ export function postageQuote(query: string): PostageQuote | undefined {
       id: row.id,
       kind: 'diff',
       heroCents: gap,
+      hero: money(gap),
       plan: 'holiday minus regular',
       sentence: `Computed: ${money(row.holiday)} − ${money(row.regular)} = ${money(gap)}. The holiday price (${HOLIDAY_WINDOW}) of a ${row.name} minus the regular price (${REGULAR_LIST}). ${sources('both')}`,
       url: HOLIDAY_PAGE,
@@ -271,6 +278,7 @@ export function postageQuote(query: string): PostageQuote | undefined {
     id: row.id,
     kind: which,
     heroCents: unit,
+    hero: money(unit),
     plan: which === 'holiday' ? 'holiday price' : 'regular price',
     sentence: rowSentence(row, which),
     url: which === 'holiday' ? HOLIDAY_PAGE : REGULAR_PAGE,

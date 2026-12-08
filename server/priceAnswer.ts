@@ -296,7 +296,7 @@ export async function serveVerifiedPrice(
       ? {
           product: 'Postage',
           plan: quote.plan,
-          hero: groupedMoney(quote.heroCents / 100),
+          hero: quote.hero,
           caption: quote.sentence,
           url: quote.url,
           source: 'pe.usps.com',

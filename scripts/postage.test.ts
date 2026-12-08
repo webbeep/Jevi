@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { HOLIDAY_PAGE, postagePageLines, postageQuote, REGULAR_PAGE } from '../shared/postage.ts';
+import { HOLIDAY_PAGE, postageAsk, postagePageLines, postageQuote, REGULAR_PAGE } from '../shared/postage.ts';
 
 test('a bare how much is the holiday price and names the window', () => {
   const quote = postageQuote('How much is a Priority Mail flat rate envelope?');
@@ -39,8 +39,12 @@ test('stamped and metered letters stay separate, and the stamp did not change', 
 
 test('an N-piece total and the holiday difference are labeled computed', () => {
   const total = postageQuote('How much do 10 one-ounce stamps cost?');
+  assert.equal(postageAsk('How much do 10 one-ounce stamps cost?'), true);
   assert.equal(total?.kind, 'total');
   assert.equal(total?.heroCents, 820);
+  assert.equal(total?.hero, '$8.20');
+  const padded = postageQuote('How much is a Priority Mail padded flat rate envelope?');
+  assert.equal(padded?.hero, '$15.00');
   assert.match(total!.sentence, /^Computed: 10 × \$0\.82 = \$8\.20/);
   const gap = postageQuote('What is the holiday difference for a Priority Mail large flat rate box?');
   assert.equal(gap?.kind, 'diff');
