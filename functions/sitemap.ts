@@ -5,7 +5,7 @@ import { vendorsNamed } from '../server/vendorCatalog';
 import { billingViews, splitViews, trapSlug } from '../shared/pricePage';
 import type { Env } from '../server/util';
 
-const PAGES = ['/', '/about', '/vs', '/price', '/cards', '/changes', '/changes/feed.xml', '/changes/feed.json', '/traps', '/check', '/data', '/data/prices.json', '/llms.txt', '/free-ai-search/', '/google-ai-mode-alternative/', '/privacy', '/terms'];
+const PAGES = ['/', '/about', '/vs', '/price', '/cards', '/seats', '/changes', '/changes/feed.xml', '/changes/feed.json', '/traps', '/check', '/data', '/data/prices.json', '/llms.txt', '/free-ai-search/', '/google-ai-mode-alternative/', '/privacy', '/terms'];
 
 export const onRequestGet: PagesFunction<Env> = async ({ env, request }) => {
   const origin = new URL(request.url).origin;

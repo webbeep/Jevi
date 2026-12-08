@@ -5,7 +5,8 @@
 
 import type { SearchResponse } from '../shared/types';
 import type { PricePage } from '../shared/pricePage';
-import { billingViews, checkedLabel, planBase, planSentence, type BillingView } from '../shared/pricePage';
+import { billingViews, checkedLabel, moneyText as groupedMoney, planBase, planSentence, type BillingView } from '../shared/pricePage';
+import { basisAsked, displayPlan, peopleAsked, periodAsked, seatAsk, seatSentence, seatTotal, type SeatTotal } from '../shared/seatMath';
 import { moneyText } from './askedTerm';
 import { forgetPriceSlugs, listPricePages, rememberPricePages, vendorPagesNow } from './pricePages';
 import type { Send } from './sse';
@@ -59,7 +60,7 @@ export function priceReply(query: string, pages: readonly PricePage[]): PriceRep
     if (known.has(lower) || STOP.has(lower)) return false;
     return ![...known].some((name) => name.startsWith(`${lower}+`));
   });
-  const mentioned = views.filter((view) => planMentioned(query, view.plan));
+  const mentioned = views.filter((view) => planMentioned(query, view.plan) || (displayPlan(view) !== planBase(view.plan) && planMentioned(query, displayPlan(view))));
   if (unknown.length && mentioned.length === 0) {
     const page = mine.find((item) => !item.vendorUrl.endsWith('.md')) ?? mine[0]!;
     const changed = views.find((view) => view.changed)?.changed;
@@ -133,7 +134,47 @@ function replyFrom(query: string, view: BillingView): PriceReply {
 
 /** A catalog vendor and a price question. Other questions skip the price table. */
 export function mayBeVendorPrice(query: string): boolean {
-  return vendorsNamed(query).length === 1 && /\b(?:price|cost|costs|how much|per month|a month|\/mo)\b/i.test(query);
+  if (vendorsNamed(query).length !== 1) return false;
+  if (seatAsk(query)) return true;
+  return /\b(?:price|cost|costs|how much|per month|a month|\/mo)\b/i.test(query);
+}
+
+function chosenView(query: string, pages: readonly PricePage[]): BillingView | undefined {
+  const named = vendorsNamed(query);
+  if (named.length !== 1) return undefined;
+  const vendor = named[0]!;
+  const mine = pages.filter((page) => page.product.toLowerCase() === (vendor.names[0] ?? vendor.id).toLowerCase());
+  const views = billingViews(mine);
+  const mentioned = views.filter((view) => planMentioned(query, view.plan) || (displayPlan(view) !== planBase(view.plan) && planMentioned(query, displayPlan(view))));
+  const pool = mentioned.sort((a, b) => shortName(b.plan).length - shortName(a.plan).length);
+  if (!pool.length) return undefined;
+  const chosen = pool.filter((view) => !view.plan.includes(','));
+  return (chosen[0] ?? pool[0])!;
+}
+
+/** A team-size total. No answer when the vendor page does not state the seat rule or the rate. */
+export function seatPriceReply(query: string, pages: readonly PricePage[]): PriceReply | undefined {
+  if (!seatAsk(query)) return undefined;
+  const people = peopleAsked(query);
+  const basis = basisAsked(query);
+  const period = periodAsked(query);
+  const view = people && basis && period ? chosenView(query, pages) : undefined;
+  if (!view || !people || !basis || !period) return undefined;
+  const total = seatTotal(view, people, basis, period);
+  if (!total) return undefined;
+  return seatPrice(view, total);
+}
+
+function seatPrice(view: BillingView, total: SeatTotal): PriceReply {
+  const caption = seatSentence(view, total, checkedLabel(view.checked));
+  return {
+    product: view.product,
+    plan: displayPlan(view),
+    hero: groupedMoney(total.total),
+    caption,
+    url: total.rule.url,
+    source: hostLabel(total.rule.url),
+  };
 }
 
 function emitPrice(send: Send, query: string, reply: PriceReply): void {
@@ -200,6 +241,13 @@ export async function serveVerifiedPrice(
 ): Promise<boolean> {
   if (!mayBeVendorPrice(query)) return false;
   const pages = await listPricePages(env);
+  const team = seatPriceReply(query, pages);
+  if (seatAsk(query)) {
+    if (!team) return false;
+    emitPrice(send, query, team);
+    finish(send, team, started, false);
+    return true;
+  }
   const stored = priceReply(query, pages);
   const vendor = vendorsNamed(query)[0];
   const canRead = Boolean(vendor && vendor.quote !== false);
