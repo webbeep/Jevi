@@ -130,10 +130,10 @@ function wantsDiff(query: string): boolean {
 }
 
 function piecesAsked(query: string): number | undefined {
-  const match = query.match(/\b(\d{1,3})\s+(?:of\s+)?(?:one-ounce\s+|1-ounce\s+|1\s*oz\s+)?(?:stamps|stamped letters|metered letters|postcards|flat rate envelopes|envelopes|boxes|pieces|surcharges)\b/i);
+  const match = query.match(/\b(\d{1,3})(?!\s*(?:oz|ounce|ounces|lb|lbs|pound|pounds|zone)\b)(?:\s+[a-z0-9/-]+){0,8}?\s+(?:stamps|stamped letters|metered letters|postcards|flat rate envelopes|envelopes|boxes|pieces|surcharges)\b/i);
   if (!match) return undefined;
   const count = Number(match[1]);
-  return count >= 1 && count <= 100 ? count : undefined;
+  return count >= 2 && count <= 100 ? count : undefined;
 }
 
 function otherWeight(query: string, id: PostageId): boolean {

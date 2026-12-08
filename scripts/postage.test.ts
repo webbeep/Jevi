@@ -46,6 +46,11 @@ test('an N-piece total and the holiday difference are labeled computed', () => {
   const padded = postageQuote('How much is a Priority Mail padded flat rate envelope?');
   assert.equal(padded?.hero, '$15.00');
   assert.match(total!.sentence, /^Computed: 10 × \$0\.82 = \$8\.20/);
+  const envelopes = postageQuote('What is the total for 4 Priority Mail flat rate envelopes at the holiday price?');
+  assert.equal(envelopes?.kind, 'total');
+  assert.equal(envelopes?.hero, '$55.60');
+  const boxes = postageQuote('How much do 3 large Priority Mail flat rate boxes cost at the current holiday price?');
+  assert.equal(boxes?.hero, '$108.30');
   const gap = postageQuote('What is the holiday difference for a Priority Mail large flat rate box?');
   assert.equal(gap?.kind, 'diff');
   assert.equal(gap?.heroCents, 210);
