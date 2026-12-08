@@ -4,8 +4,8 @@
  */
 
 import type { SearchResponse } from '../shared/types';
-import { billingViews, moneyText, planSentence, type PricePage } from '../shared/pricePage';
-import { cardsNamed, feeAsk, ftfAsk } from './issuerCatalog';
+import { aprHero, aprTitle, billingViews, moneyText, planSentence, type PricePage } from '../shared/pricePage';
+import { aprAsk, cardsNamed, feeAsk, ftfAsk } from './issuerCatalog';
 import { listPricePages } from './pricePages';
 import type { Send } from './sse';
 import type { Env } from './util';
@@ -53,12 +53,20 @@ export async function serveCardFee(send: Send, env: Env, query: string, started:
   const page = (await listPricePages(env)).find((item) => item.card && card.names.some((name) => name.toLowerCase() === item.product.toLowerCase()));
   if (!page?.card) return false;
   const foreignAsk = ftfAsk(query);
+  const roleAsk = aprAsk(query);
   if (foreignAsk && !page.card.foreign) return false;
+  if (roleAsk && !page.card.apr) return false;
   const view = billingViews([page])[0];
   if (!view) return false;
   const sentence = planSentence(view);
-  const cited = foreignAsk && page.card.foreign ? page.card.foreign.url : page.vendorUrl;
+  const role = roleAsk && page.card.apr ? aprHero(query, page.card.apr) : undefined;
+  const cited = roleAsk && page.card.apr
+    ? page.card.apr.url
+    : foreignAsk && page.card.foreign
+      ? page.card.foreign.url
+      : page.vendorUrl;
   const source = hostLabel(cited);
+  const label = role?.label ?? (roleAsk ? aprTitle(query) : foreignAsk ? 'Foreign transaction fee' : 'Annual fee');
   const search: SearchResponse = {
     query,
     freshness: 'any',
@@ -68,11 +76,11 @@ export async function serveCardFee(send: Send, env: Env, query: string, started:
     engines: [],
   };
   send('search', search);
-  send('head', { title: `${page.product} ${foreignAsk ? 'foreign transaction fee' : 'annual fee'}` });
-  const hero = heroFor(query, page);
+  send('head', { title: `${page.product} ${label}` });
+  const hero = role?.value ?? (roleAsk ? undefined : heroFor(query, page));
   let index = 0;
   if (hero) {
-    send('node', { index, node: { type: 'hero', value: hero, label: foreignAsk ? 'Foreign transaction fee' : 'Annual fee', caption: sentence } });
+    send('node', { index, node: { type: 'hero', value: hero, label, caption: sentence } });
     index += 1;
   }
   send('node', { index, node: { type: 'text', text: `${sentence} [1]` } });

@@ -1,4 +1,4 @@
-import { billingViews, planSentence, siblingForeignSentences, type BillingView } from '../shared/pricePage';
+import { billingViews, planSentence, siblingForeignSentences, siblingIntroSentences, type BillingView } from '../shared/pricePage';
 import { listPricePages } from '../server/pricePages';
 import { issuerClickScript, plainVendorUrl, vendorHost } from '../shared/vendorLink';
 import type { Env } from '../server/util';
@@ -34,10 +34,17 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
 </article>`;
   }).join('\n');
   const siblings = siblingForeignSentences(views);
+  const intros = siblingIntroSentences(views);
   const siblingHtml = siblings.length
     ? `<section id="foreign-transaction-fees">
   <h2>Foreign transaction fees</h2>
   ${siblings.map((line) => `<p>${escapeHtml(line)}</p>`).join('\n  ')}
+</section>`
+    : '';
+  const introHtml = intros.length
+    ? `<section id="purchase-intro-apr">
+  <h2>Purchase intro APR</h2>
+  ${intros.map((line) => `<p>${escapeHtml(line)}</p>`).join('\n  ')}
 </section>`
     : '';
   const faq = {
@@ -52,6 +59,11 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
       ...siblings.map((line) => ({
         '@type': 'Question',
         name: `What is the foreign transaction fee for ${line.split(' foreign transaction fee')[0] ?? ''}?`,
+        acceptedAnswer: { '@type': 'Answer', text: line },
+      })),
+      ...intros.map((line) => ({
+        '@type': 'Question',
+        name: `How long is the purchase intro APR for ${line.split(' purchase intro APR')[0] ?? ''}?`,
         acceptedAnswer: { '@type': 'Answer', text: line },
       })),
     ],
@@ -83,6 +95,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   <p class="lead">One sentence per card. The figures are the ones on the issuer page.</p>
   ${rows}
   ${siblingHtml}
+  ${introHtml}
   <p class="foot"><a href="/price">Prices</a> · <a href="/data">Price data</a></p>
   ${issuerClickScript()}
 </main>

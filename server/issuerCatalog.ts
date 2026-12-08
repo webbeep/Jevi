@@ -27,7 +27,7 @@ export const ISSUER_CARDS: readonly IssuerCard[] = [
   card('sapphire-reserve', ['Chase Sapphire Reserve', 'Sapphire Reserve'], 'https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve', ['chase.com'], { rates: 'https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC64842.html' }),
   card('freedom-unlimited', ['Chase Freedom Unlimited', 'Freedom Unlimited'], 'https://creditcards.chase.com/cash-back-credit-cards/freedom/unlimited', ['chase.com'], { rates: 'https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65873.html' }),
   card('freedom-flex', ['Chase Freedom Flex', 'Freedom Flex'], 'https://creditcards.chase.com/cash-back-credit-cards/freedom/flex', ['chase.com'], { rates: 'https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC60938.html' }),
-  card('slate', ['Chase Slate Credit Card', 'Chase Slate'], 'https://creditcards.chase.com/balance-transfer-credit-cards/slate', ['chase.com'], { rates: 'https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65339.html' }),
+  card('slate', ['Chase Slate Credit Card', 'Chase Slate'], 'https://creditcards.chase.com/balance-transfer-credit-cards/slate', ['chase.com'], { rates: 'https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC63300.html' }),
   card('ink-preferred', ['Ink Business Preferred'], 'https://creditcards.chase.com/business-credit-cards/ink/business-preferred', ['chase.com'], { rates: 'https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65943.html' }),
   card('aeroplan', ['Air Canada Aeroplan Card', 'Chase Air Canada Aeroplan Card'], 'https://creditcards.chase.com/travel-credit-cards/aircanada/aeroplan', ['chase.com'], { rates: 'https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65930.html' }),
   card('ihg-premier-select', ['IHG One Rewards Premier Select Credit Card', 'IHG One Rewards Premier Select'], 'https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier-select', ['chase.com'], { rates: 'https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65907.html' }),
@@ -90,9 +90,14 @@ export function ftfAsk(query: string): boolean {
   return /\bforeign[- ]transaction fees?\b/i.test(query);
 }
 
-/** An annual-fee or foreign-transaction-fee question that names a mapped card. */
+/** A purchase, cash-advance, penalty, or intro APR question. */
+export function aprAsk(query: string): boolean {
+  return /\bapr\b/i.test(query) && /\b(?:purchase|cash advance|penalty|intro)\b/i.test(query);
+}
+
+/** An annual-fee, foreign-transaction-fee, or APR-role question that names a mapped card. */
 export function feeAsk(query: string): boolean {
-  return cardsNamed(query).length > 0 && (/\bannual fee\b/i.test(query) || ftfAsk(query));
+  return cardsNamed(query).length > 0 && (/\bannual fee\b/i.test(query) || ftfAsk(query) || aprAsk(query));
 }
 
 export function issuerHostOf(url: string): string {

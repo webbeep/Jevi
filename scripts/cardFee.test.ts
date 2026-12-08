@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { agreementAnnualFee, pageFromCardFee, parseCardFee, parseForeignFee } from '../server/cardFee.ts';
-import { ISSUER_CARDS } from '../server/issuerCatalog.ts';
+import { agreementAnnualFee, pageFromCardFee, parseApr, parseCardFee, parseForeignFee, pricingTermsHref } from '../server/cardFee.ts';
+import { aprAsk, feeAsk, ISSUER_CARDS } from '../server/issuerCatalog.ts';
 import { annualFeeNear } from '../server/issuerFee.ts';
-import { billingViews, planSentence, priceJsonLd, priceOffers, priceValidThrough, siblingForeignSentences } from '../shared/pricePage.ts';
+import { aprHero, billingViews, planSentence, priceJsonLd, priceOffers, priceValidThrough, siblingForeignSentences, siblingIntroSentences } from '../shared/pricePage.ts';
 
 test('a category link is not the card fee', () => {
   assert.equal(annualFeeNear('Credit Cards with No Annual Fee. Low Intro APR.'), undefined);
@@ -107,6 +107,52 @@ test('a benefit on a card outside the confirmed set is not published', () => {
   const page = pageFromCardFee(card, 'No foreign transaction fees with your Citi AAdvantage Platinum Select card. The annual fee for this credit card is $99. However, this fee is waived for the first 12 months of account opening.', '2026-12-07');
   assert.equal(page?.card?.foreign, undefined);
   assert.equal(page?.amount, 99);
+});
+
+const FLEX_RATES = 'Purchase Annual Percentage Rate (APR) 0% Intro APR for the first 15 months that your Account is open. After that, 18.49% to 27.99% , based on your creditworthiness. Balance Transfer APR 0% Intro APR for the first 15 months that your Account is open. After that, 18.49% to 27.99%. Cash Advance APR 28.74% . This APR will vary with the market based on the Prime Rate. Penalty APR and When It Applies Up to 29.99% .';
+const SLATE_RATES = 'Purchase Annual Percentage Rate (APR) 0% Intro APR for the first 21 months that your Account is open. After that, 18.49% to 28.49% , based on your creditworthiness. Balance Transfer APR 0% Intro APR for the first 21 months. Cash Advance APR 28.74% . Penalty APR and When It Applies Up to 29.99% . Foreign Transactions 3% of the amount of each transaction in U.S. dollars.';
+const PREFERRED_RATES = 'Purchase Annual Percentage Rate (APR) 19.49% to 27.74% , based on your creditworthiness. My Chase Loan APR 19.49% to 27.74%. Balance Transfer APR 19.49% to 27.74%. Cash Advance APR 28.74% . Penalty APR and When It Applies Up to 29.99% . Foreign Transactions None';
+
+test('a pricing table separates purchase intro, the later purchase range, and cash advance', () => {
+  const flex = parseApr(FLEX_RATES);
+  const slate = parseApr(SLATE_RATES);
+  const preferred = parseApr(PREFERRED_RATES);
+  assert.equal(flex?.purchaseIntroMonths, 15);
+  assert.equal(flex?.purchaseMin, '18.49');
+  assert.equal(flex?.purchaseMax, '27.99');
+  assert.equal(flex?.cashAdvance, '28.74');
+  assert.equal(flex?.cashAdvanceIntroNone, true);
+  assert.equal(flex?.penaltyUpTo, '29.99');
+  assert.equal(slate?.purchaseIntroMonths, 21);
+  assert.equal(slate?.purchaseMax, '28.49');
+  assert.equal(preferred?.purchaseIntroNone, true);
+  assert.equal(preferred?.purchaseMin, '19.49');
+  assert.equal(preferred?.purchaseMax, '27.74');
+  assert.equal(parseApr('Cash Advances Either $10 or 5% of the amount of each transaction.')?.cashAdvance, undefined);
+  const flexCard = ISSUER_CARDS.find((item) => item.id === 'freedom-flex')!;
+  const slateCard = ISSUER_CARDS.find((item) => item.id === 'slate')!;
+  const preferredCard = ISSUER_CARDS.find((item) => item.id === 'sapphire-preferred')!;
+  const flexPage = pageFromCardFee(flexCard, '<a href="https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC60938.html">Pricing &amp; Terms</a> $0 annual fee', '2026-12-08', undefined, FLEX_RATES);
+  const slatePage = pageFromCardFee(slateCard, '<a href="https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC63300.html">Pricing &amp; Terms</a> $0 annual fee', '2026-12-08', undefined, SLATE_RATES);
+  const preferredPage = pageFromCardFee(preferredCard, '<a href="https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65222.html">Pricing &amp; Terms</a> $95 annual fee', '2026-12-08', undefined, PREFERRED_RATES);
+  const views = billingViews([flexPage!, slatePage!, preferredPage!]);
+  const flexView = views[0]!;
+  assert.match(planSentence(flexView), /Purchase APR is 0% intro for 15 months, then 18\.49% to 27\.99%\. Cash Advance APR is 28\.74%, with no intro APR\. Penalty APR is up to 29\.99%, from https:\/\/sites\.chase\.com\/services\/creatives\/pricingandterms\.html\/content\/dam\/pricingandterms\/LGC60938\.html/);
+  assert.equal(priceOffers(flexView).some((offer) => offer.price === '18.49' || offer.price === '28.74'), false);
+  assert.equal(priceJsonLd(flexView).includes(planSentence(flexView)), true);
+  const lines = siblingIntroSentences(views);
+  assert.equal(lines.length, 2);
+  assert.match(lines[0] ?? '', /Chase Freedom Flex purchase intro APR is 0% for 15 months/);
+  assert.match(lines[1] ?? '', /Chase Slate Credit Card purchase intro APR is 0% for 21 months/);
+  assert.equal(aprHero('What is the Chase Freedom Flex cash advance APR?', flexPage!.card!.apr!)?.value, '28.74%');
+  assert.equal(aprHero('What is the Chase Freedom Flex cash advance APR?', flexPage!.card!.apr!)?.label, 'Cash Advance APR');
+  assert.equal(aprHero('How many months is the Chase Slate Credit Card purchase intro APR?', slatePage!.card!.apr!)?.value, '21 months');
+  assert.equal(aprHero('What is the Chase Sapphire Preferred purchase intro APR?', preferredPage!.card!.apr!)?.value, 'None');
+  assert.equal(aprHero('What is the Chase Sapphire Preferred purchase APR?', preferredPage!.card!.apr!)?.value, '19.49% to 27.74%');
+  assert.equal(aprHero('What is the Chase Freedom Flex penalty APR?', flexPage!.card!.apr!)?.label, 'Penalty APR');
+  assert.equal(aprAsk('What is the Chase Freedom Flex annual fee?'), false);
+  assert.equal(feeAsk('What is the Chase Freedom Flex cash advance APR?'), true);
+  assert.equal(pricingTermsHref('<a href="https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC63300.html">Pricing &amp; Terms</a>'), 'https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC63300.html');
 });
 
 test('another card intro on the same page is not this card', () => {

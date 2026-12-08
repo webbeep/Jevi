@@ -40,6 +40,26 @@ export interface CardFeeMeta {
   unpriced?: boolean;
   /** Foreign-transaction fee from the pricing disclosure. Not an offer price. */
   foreign?: { phrase: string; url: string };
+  /** Purchase, cash advance, and penalty APRs from the pricing disclosure. Not an offer price. */
+  apr?: AprRoles;
+}
+
+/** APR roles from one pricing disclosure. A cash-advance figure is never a purchase figure. */
+export interface AprRoles {
+  url: string;
+  /** 0% when the purchase row states an intro APR. */
+  purchaseIntroRate?: string;
+  /** Months the purchase intro lasts, when that row states a length. */
+  purchaseIntroMonths?: number;
+  /** The purchase row states a range and no intro APR. */
+  purchaseIntroNone: boolean;
+  purchaseMin: string;
+  purchaseMax: string;
+  cashAdvance: string;
+  /** The cash-advance row states one APR and no intro APR. */
+  cashAdvanceIntroNone: boolean;
+  /** Penalty APR ceiling, labeled Penalty, when the disclosure states one. */
+  penaltyUpTo?: string;
 }
 
 export function priceSlug(product: string, plan: string): string {
@@ -335,8 +355,8 @@ export function cardFeeSentence(view: BillingView): string | undefined {
   for (const note of card.notes ?? []) parts.push(note);
   if (card.closed) parts.push(card.closed.replace(/\.$/, ''));
   const annual = `${view.product} annual fee is ${parts.join(', ')}, checked ${checked}`;
-  const foreign = foreignSentence(view);
-  return foreign ? `${annual}. ${foreign}` : annual;
+  const extra = [foreignSentence(view), aprSentence(view)].filter((line): line is string => Boolean(line));
+  return extra.length ? `${annual}. ${extra.join(' ')}` : annual;
 }
 
 /** The foreign-transaction sentence. It is a fee, and it is not an offer price. */
@@ -351,6 +371,83 @@ const SIBLING_PRODUCTS: readonly (readonly string[])[] = [
   ['Blue Cash Everyday', 'Blue Cash Preferred', 'American Express Gold Card', 'The Platinum Card'],
   ['Wells Fargo Active Cash'],
 ];
+
+/** Purchase, cash advance, and penalty APR. Each role is named. It is not an offer price. */
+export function aprSentence(view: BillingView): string | undefined {
+  const apr = view.card?.apr;
+  if (!apr || view.card?.unpriced) return undefined;
+  const checked = checkedLabel(view.checked);
+  const purchase = apr.purchaseIntroRate && apr.purchaseIntroMonths
+    ? `Purchase APR is ${apr.purchaseIntroRate} intro for ${apr.purchaseIntroMonths} months, then ${apr.purchaseMin}% to ${apr.purchaseMax}%`
+    : `Purchase APR is ${apr.purchaseMin}% to ${apr.purchaseMax}%, with no intro APR`;
+  const cash = `Cash Advance APR is ${apr.cashAdvance}%${apr.cashAdvanceIntroNone ? ', with no intro APR' : ''}`;
+  const penalty = apr.penaltyUpTo ? `Penalty APR is up to ${apr.penaltyUpTo}%` : undefined;
+  const roles = [purchase, cash, penalty].filter((line): line is string => Boolean(line));
+  return `${roles.join('. ')}, from ${apr.url}, checked ${checked}.`;
+}
+
+const INTRO_SIBLINGS = ['Chase Freedom Flex', 'Chase Freedom Unlimited', 'Chase Slate Credit Card'] as const;
+
+/** Dated sentences when Chase purchase-intro lengths disagree. */
+export function siblingIntroSentences(views: readonly BillingView[]): string[] {
+  const rows = INTRO_SIBLINGS.flatMap((product) => {
+    const view = views.find((item) => item.product === product);
+    return view ? [view] : [];
+  });
+  const months = new Set(rows.flatMap((view) => {
+    const value = view.card?.apr?.purchaseIntroMonths;
+    return value === undefined ? [] : [value];
+  }));
+  if (months.size < 2) return [];
+  return rows.flatMap((view) => {
+    const apr = view.card?.apr;
+    if (!apr?.purchaseIntroRate || !apr.purchaseIntroMonths) return [];
+    return [`${view.product} purchase intro APR is ${apr.purchaseIntroRate} for ${apr.purchaseIntroMonths} months, from ${apr.url}, checked ${checkedLabel(view.checked)}.`];
+  });
+}
+
+/** The asked APR role. Cash Advance is not labeled Purchase. */
+export function aprHero(query: string, apr: AprRoles): { value: string; label: string } | undefined {
+  const cash = /\bcash advance\b/i.test(query);
+  const purchase = /\bpurchase\b/i.test(query);
+  const penalty = /\bpenalty\b/i.test(query);
+  const intro = /\bintro/i.test(query);
+  const duration = /\b(?:how many months|how long|for how long|month duration|intro length)\b/i.test(query) || (/\bmonths?\b/i.test(query) && intro);
+  const after = /\b(?:after|thereafter|then|post[- ]intro|variable|regular)\b/i.test(query);
+  if (penalty && !cash && !purchase) {
+    if (!apr.penaltyUpTo) return undefined;
+    return { value: `Up to ${apr.penaltyUpTo}%`, label: 'Penalty APR' };
+  }
+  if (cash && !purchase) {
+    if (intro && apr.cashAdvanceIntroNone) return { value: 'None', label: 'Cash Advance intro APR' };
+    return { value: `${apr.cashAdvance}%`, label: 'Cash Advance APR' };
+  }
+  if (cash && purchase) return undefined;
+  if (!purchase && !intro) return undefined;
+  if (apr.purchaseIntroNone || (!apr.purchaseIntroMonths && !apr.purchaseIntroRate)) {
+    if (intro && !after) return { value: 'None', label: 'Purchase intro APR' };
+    return { value: `${apr.purchaseMin}% to ${apr.purchaseMax}%`, label: 'Purchase APR' };
+  }
+  if (duration && !after && apr.purchaseIntroMonths) return { value: `${apr.purchaseIntroMonths} months`, label: 'Purchase intro APR' };
+  if (intro && !after && apr.purchaseIntroRate) return { value: apr.purchaseIntroRate, label: 'Purchase intro APR' };
+  if (after) return { value: `${apr.purchaseMin}% to ${apr.purchaseMax}%`, label: 'Purchase APR' };
+  if (apr.purchaseIntroRate && apr.purchaseIntroMonths) {
+    return { value: `${apr.purchaseIntroRate} for ${apr.purchaseIntroMonths} months, then ${apr.purchaseMin}% to ${apr.purchaseMax}%`, label: 'Purchase APR' };
+  }
+  return { value: `${apr.purchaseMin}% to ${apr.purchaseMax}%`, label: 'Purchase APR' };
+}
+
+/** A title for an APR question. It never says only "APR". */
+export function aprTitle(query: string): string {
+  const cash = /\bcash advance\b/i.test(query);
+  const purchase = /\bpurchase\b/i.test(query);
+  if (/\bpenalty\b/i.test(query) && !cash && !purchase) return 'Penalty APR';
+  if (cash && purchase) return 'purchase and cash advance APR';
+  if (cash && /\bintro/i.test(query)) return 'Cash Advance intro APR';
+  if (cash) return 'Cash Advance APR';
+  if (/\bintro/i.test(query)) return 'Purchase intro APR';
+  return 'Purchase APR';
+}
 
 /** Dated sentences for the foreign-transaction fees that differ inside a family. */
 export function siblingForeignSentences(views: readonly BillingView[]): string[] {

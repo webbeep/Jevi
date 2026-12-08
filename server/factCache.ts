@@ -4,7 +4,7 @@
  * This is not Workers Cache (`cache.enabled`), which would bill every request.
  */
 
-export const FACT_CACHE_EPOCH = '19b';
+export const FACT_CACHE_EPOCH = '19c';
 
 const FACT_PATH = /^\/(?:cards|llms\.txt|traps|price\/[a-z0-9-]{4,80})$/;
 

@@ -95,7 +95,9 @@ async function main(): Promise<void> {
       continue;
     }
     pages.push(page);
-    console.error(`ok ${card.id} ${page.amount} ${page.card?.unpriced ? 'unpriced' : ''} ftf=${page.card?.foreign?.phrase ?? '-'} ${page.slug}`);
+    const apr = page.card?.apr;
+    const intro = apr?.purchaseIntroMonths ? `${apr.purchaseIntroRate}/${apr.purchaseIntroMonths}m` : apr?.purchaseIntroNone ? 'no-intro' : '-';
+    console.error(`ok ${card.id} ${page.amount} ${page.card?.unpriced ? 'unpriced' : ''} ftf=${page.card?.foreign?.phrase ?? '-'} apr=${intro} cash=${apr?.cashAdvance ?? '-'} ${page.slug}`);
   }
   const goneSql = GONE.map((slug) => `INSERT INTO price_gone (slug) VALUES (${sqlString(slug)}) ON CONFLICT(slug) DO NOTHING;\nDELETE FROM price_pages WHERE slug = ${sqlString(slug)};`).join('\n');
   const sql = `${pages.map(rowSql).join('\n')}\n${goneSql}\n`;

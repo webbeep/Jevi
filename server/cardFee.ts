@@ -252,6 +252,57 @@ export function parseForeignFee(raw: string): ForeignFee | undefined {
   return undefined;
 }
 
+export interface ParsedApr {
+  purchaseIntroRate?: string;
+  purchaseIntroMonths?: number;
+  purchaseIntroNone: boolean;
+  purchaseMin: string;
+  purchaseMax: string;
+  cashAdvance: string;
+  cashAdvanceIntroNone: boolean;
+  penaltyUpTo?: string;
+}
+
+/**
+ * Purchase, cash advance, and penalty APR from a Chase pricing-and-terms page.
+ * The purchase row stops before Balance Transfer. A cash-advance fee line is not an APR.
+ */
+export function parseApr(raw: string): ParsedApr | undefined {
+  const text = visible(raw);
+  const purchase = text.match(/Purchase Annual Percentage Rate \(APR\)\s+(?:(0%)\s+Intro APR for the first (\d+) months that your Account is open\.\s+After that,\s+)?(\d+\.\d+)%\s+to\s+(\d+\.\d+)%/i);
+  if (!purchase?.[3] || !purchase[4]) return undefined;
+  if (/Balance Transfer/i.test(purchase[0])) return undefined;
+  const introRate = purchase[1];
+  const months = purchase[2] ? Number(purchase[2]) : undefined;
+  if (Boolean(introRate) !== Boolean(months)) return undefined;
+  const cash = text.match(/Cash Advance APR\s+(\d+\.\d+)%/i);
+  if (!cash?.[1]) return undefined;
+  const cashAt = cash.index ?? 0;
+  if (/Intro APR/i.test(text.slice(cashAt, cashAt + 80))) return undefined;
+  const penalty = text.match(/Penalty APR and When It Applies Up to\s+(\d+\.\d+)%/i);
+  return {
+    purchaseIntroRate: introRate,
+    purchaseIntroMonths: months,
+    purchaseIntroNone: !introRate,
+    purchaseMin: purchase[3],
+    purchaseMax: purchase[4],
+    cashAdvance: cash[1],
+    cashAdvanceIntroNone: true,
+    penaltyUpTo: penalty?.[1],
+  };
+}
+
+/** The Pricing & Terms link on this card's page. A comparison card's file is not it. */
+export function pricingTermsHref(html: string): string | undefined {
+  const found = new Set<string>();
+  const re = /<a\b[^>]*href="(https:\/\/sites\.chase\.com\/services\/creatives\/pricingandterms\.html\/content\/dam\/pricingandterms\/LGC\d+\.html)"[^>]*>[\s\S]{0,160}?Pricing\s*(?:&amp;|&)\s*Terms/gi;
+  for (const match of html.matchAll(re)) {
+    if (match[1]) found.add(match[1]);
+  }
+  if (found.size !== 1) return undefined;
+  return [...found][0];
+}
+
 /** A price page for one card. Nothing is stored when the issuer did not state the fee. */
 export function pageFromCardFee(card: IssuerCard, html: string, checked: string, agreement?: string, rates?: string): PricePage | undefined {
   if (card.retired) return undefined;
@@ -269,6 +320,12 @@ export function pageFromCardFee(card: IssuerCard, html: string, checked: string,
   const foreignSource = card.rates ? rates : card.ftf ? html : undefined;
   const foreign = foreignSource ? parseForeignFee(foreignSource) : undefined;
   if (foreign) meta.foreign = { phrase: foreign.phrase, url: cleanIssuerUrl(card.rates ?? card.url) };
+  if (rates && card.rates) {
+    const apr = parseApr(rates);
+    const linked = pricingTermsHref(html);
+    const sameFile = !linked || cleanIssuerUrl(linked) === cleanIssuerUrl(card.rates);
+    if (apr && sameFile) meta.apr = { ...apr, url: cleanIssuerUrl(card.rates) };
+  }
   if (regular === undefined && meta.closed) {
     const slug = priceSlug(card.names[0] ?? card.id, 'annual fee');
     if (!slug) return undefined;
