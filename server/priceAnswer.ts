@@ -7,6 +7,7 @@ import type { SearchResponse } from '../shared/types';
 import type { PricePage } from '../shared/pricePage';
 import { billingViews, checkedLabel, moneyText as groupedMoney, planBase, planSentence, type BillingView } from '../shared/pricePage';
 import { aiTermAsk, aiTermMissing, aiTermQuote, aiTermSentence, compareAsk, compareHeroCents, compareMissing, compareQuote, compareSentence, domainAsk, domainMissing, domainQuote, domainSentence, AI_PAGE, PORKBUN_URL } from '../shared/domainPrice';
+import { registrarAsk, registrarMissing, registrarQuote, NAMECHEAP_DOMAINS } from '../shared/registrarPrice';
 import { basisAsked, displayPlan, growthAsk, growthSentence, peopleAsked, periodAsked, seatAsk, seatGrowth, seatSentence, seatTotal, type SeatTotal } from '../shared/seatMath';
 import { moneyText } from './askedTerm';
 import { forgetPriceSlugs, listPricePages, rememberPricePages, vendorPagesNow } from './pricePages';
@@ -288,6 +289,29 @@ export async function serveVerifiedPrice(
   started: number,
   waitUntil?: (promise: Promise<unknown>) => void,
 ): Promise<boolean> {
+  if (registrarAsk(query)) {
+    const quote = registrarQuote(query);
+    const reply: PriceReply = quote
+      ? {
+          product: `.${quote.tld}`,
+          plan: quote.plan,
+          hero: groupedMoney(quote.heroCents / 100),
+          caption: quote.sentence,
+          url: quote.url,
+          source: quote.url.includes('porkbun.com') ? 'porkbun.com' : 'namecheap.com',
+        }
+      : {
+          product: 'Namecheap',
+          plan: '',
+          caption: '',
+          missing: registrarMissing(query),
+          url: NAMECHEAP_DOMAINS,
+          source: 'namecheap.com',
+        };
+    emitPrice(send, query, reply);
+    finish(send, reply, started, false);
+    return true;
+  }
   if (compareAsk(query)) {
     const quote = compareQuote(query);
     const reply: PriceReply = quote
