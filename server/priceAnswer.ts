@@ -5,9 +5,13 @@
 
 import type { SearchResponse } from '../shared/types';
 import type { PricePage } from '../shared/pricePage';
-import { basisLines, billingViews, checkedLabel, planBase, type BillingView } from '../shared/pricePage';
+import { billingViews, checkedLabel, moneyText as groupedMoney, planBase, planSentence, type BillingView } from '../shared/pricePage';
+import { aiTermAsk, aiTermMissing, aiTermQuote, aiTermSentence, compareAsk, compareHeroCents, compareMissing, compareQuote, compareSentence, domainAsk, domainMissing, domainQuote, domainSentence, AI_PAGE, PORKBUN_URL } from '../shared/domainPrice';
+import { registrarAsk, registrarMissing, registrarQuote, NAMECHEAP_DOMAINS } from '../shared/registrarPrice';
+import { postageAsk, postageMissing, postageQuote, HOLIDAY_PAGE } from '../shared/postage';
+import { basisAsked, displayPlan, growthAsk, growthSentence, peopleAsked, periodAsked, seatAsk, seatGrowth, seatSentence, seatTotal, type SeatTotal } from '../shared/seatMath';
 import { moneyText } from './askedTerm';
-import { listPricePages, rememberPricePages, vendorPagesNow } from './pricePages';
+import { forgetPriceSlugs, listPricePages, rememberPricePages, vendorPagesNow } from './pricePages';
 import type { Send } from './sse';
 import type { Env } from './util';
 import { vendorsNamed } from './vendorCatalog';
@@ -34,6 +38,15 @@ function shortName(plan: string): string {
   return planBase(plan).split(',')[0]!.trim();
 }
 
+/** A plan name matches even when it ends in + , which is not a word boundary. */
+function planMentioned(query: string, plan: string): boolean {
+  const name = shortName(plan);
+  if (name.toLowerCase() === 'extra user' && /\bextra user\b/i.test(query)) return true;
+  if (name.toLowerCase() === 'self-serve' && /\bself[-\s]?serve\b/i.test(query)) return true;
+  const body = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(?:^|[^A-Za-z0-9])${body}(?:$|[^A-Za-z0-9])`, 'i').test(query);
+}
+
 /** The verified card for this question, or nothing when no catalog vendor is named. */
 export function priceReply(query: string, pages: readonly PricePage[]): PriceReply | undefined {
   const named = vendorsNamed(query);
@@ -47,9 +60,10 @@ export function priceReply(query: string, pages: readonly PricePage[]): PriceRep
   for (const name of [...vendor.names].sort((a, b) => b.length - a.length)) rest = rest.replace(new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'), ' ');
   const unknown = [...rest.matchAll(/\b[A-Z][A-Za-z0-9+]{2,}\b/g)].map((match) => match[0]!).filter((word) => {
     const lower = word.toLowerCase();
-    return !known.has(lower) && !STOP.has(lower);
+    if (known.has(lower) || STOP.has(lower)) return false;
+    return ![...known].some((name) => name.startsWith(`${lower}+`));
   });
-  const mentioned = views.filter((view) => new RegExp(`\\b${shortName(view.plan).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(query) || (shortName(view.plan).toLowerCase() === 'extra user' && /\bextra user\b/i.test(query)) || (shortName(view.plan).toLowerCase() === 'self-serve' && /\bself[-\s]?serve\b/i.test(query)));
+  const mentioned = views.filter((view) => planMentioned(query, view.plan) || (displayPlan(view) !== planBase(view.plan) && planMentioned(query, displayPlan(view))));
   if (unknown.length && mentioned.length === 0) {
     const page = mine.find((item) => !item.vendorUrl.endsWith('.md')) ?? mine[0]!;
     const changed = views.find((view) => view.changed)?.changed;
@@ -63,7 +77,7 @@ export function priceReply(query: string, pages: readonly PricePage[]): PriceRep
       source: hostLabel(page.vendorUrl),
     };
   }
-  const pool = mentioned.length ? mentioned : [];
+  const pool = mentioned.sort((a, b) => shortName(b.plan).length - shortName(a.plan).length);
   if (!pool.length) return undefined;
   const asked = digits(query);
   const bucket = asked.length ? pool.filter((view) => digits(view.plan).some((n) => asked.includes(n))) : [];
@@ -72,21 +86,50 @@ export function priceReply(query: string, pages: readonly PricePage[]): PriceRep
   return replyFrom(query, view);
 }
 
+function askedAside(query: string, view: BillingView): number | undefined {
+  const lines = (view.extra ?? []).join(' ');
+  const first = lines.match(/first year is \$(\d+(?:,\d{3})*(?:\.\d{2})?)/i);
+  const three = lines.match(/first 3 months are \$(\d+(?:,\d{3})*(?:\.\d{2})?)/i);
+  const introMonth = lines.match(/first month is \$(\d+(?:,\d{3})*(?:\.\d{2})?)/i);
+  const cyber = lines.match(/Cyber Week is \$(\d+(?:,\d{3})*(?:\.\d{2})?)/i);
+  const holiday = lines.match(/holiday price is \$(\d+(?:,\d{3})*(?:\.\d{2})?)/i);
+  const total = lines.match(/yearly total is \$(\d+(?:,\d{3})*(?:\.\d{2})?)/i);
+  const yearlyPrice = lines.match(/yearly price is \$(\d+(?:,\d{3})*(?:\.\d{2})?)/i);
+  const list = lines.match(/list price is \$(\d+(?:,\d{3})*(?:\.\d{2})?)/i);
+  const regular = lines.match(/regular price(?:\s+\w+){0,4}\s+is \$(\d+(?:,\d{3})*(?:\.\d{2})?)/i);
+  const struck = lines.match(/struck-through price is \$(\d+(?:,\d{3})*(?:\.\d{2})?)/i);
+  const was = lines.match(/previous price of \$(\d+(?:,\d{3})*(?:\.\d{2})?)/i);
+  const pick = (match: RegExpMatchArray | null) => (match ? Number(match[1]!.replace(/,/g, '')) : undefined);
+  if (/\bfirst 3 months\b/i.test(query)) return pick(three);
+  if (/\bfirst[- ]month\b/i.test(query)) return pick(introMonth);
+  if (/\bfirst[- ]year\b/i.test(query)) return pick(first);
+  if (/\bcyber\b/i.test(query)) return pick(cyber);
+  if (/\bholiday\b/i.test(query)) return pick(holiday);
+  if (/\byearly total\b/i.test(query)) return pick(total);
+  if (/\byearly price\b/i.test(query)) return pick(yearlyPrice);
+  if (/\blist price\b|\bstruck\b/i.test(query)) return pick(list) ?? pick(struck);
+  if (/\bregular price\b/i.test(query) && regular) return pick(regular);
+  if (/\bwas\b|\bprevious price\b/i.test(query)) return pick(was);
+  return undefined;
+}
+
 function replyFrom(query: string, view: BillingView): PriceReply {
-  const lines = basisLines(view);
-  const yearly = /\b(?:yearly|annually|annual)\b/i.test(query);
+  const yearly = /\b(?:yearly|annually|annual|per year)\b/i.test(query);
   const monthly = /\bmonthly\b/i.test(query) || /\beach month\b/i.test(query);
+  const aside = askedAside(query, view);
   let hero: string | undefined;
-  if (yearly && !monthly && view.yearlyPerMonth !== undefined) hero = moneyText(view.yearlyPerMonth);
+  if (aside !== undefined) hero = moneyText(aside);
+  else if (yearly && !monthly && view.yearlyPerMonth !== undefined) hero = moneyText(view.yearlyPerMonth);
   else if (yearly && !monthly && view.yearlyTotal !== undefined) hero = moneyText(view.yearlyTotal);
   else if (view.monthly !== undefined && (monthly || !yearly)) hero = moneyText(view.monthly);
   else if (view.yearlyPerMonth !== undefined) hero = moneyText(view.yearlyPerMonth);
   else if (view.yearlyTotal !== undefined) hero = moneyText(view.yearlyTotal);
+  if (hero && view.each) hero = `${hero}/${view.each}`;
   return {
     product: view.product,
     plan: view.plan,
     hero,
-    caption: lines.join(' · '),
+    caption: planSentence(view),
     url: view.vendorUrl,
     source: hostLabel(view.vendorUrl),
   };
@@ -94,27 +137,98 @@ function replyFrom(query: string, view: BillingView): PriceReply {
 
 /** A catalog vendor and a price question. Other questions skip the price table. */
 export function mayBeVendorPrice(query: string): boolean {
-  return vendorsNamed(query).length === 1 && /\b(?:price|cost|costs|how much|per month|a month|\/mo)\b/i.test(query);
+  if (vendorsNamed(query).length !== 1) return false;
+  if (seatAsk(query)) return true;
+  return /\b(?:price|cost|costs|how much|per month|a month|\/mo)\b/i.test(query);
 }
 
-/** Sends the verified price card. A miss leaves the live path to run. */
-export async function serveVerifiedPrice(send: Send, env: Env, query: string, started: number): Promise<boolean> {
-  if (!mayBeVendorPrice(query)) return false;
-  const pages = await listPricePages(env);
-  let reply = priceReply(query, pages);
-  if (!reply) {
-    const vendor = vendorsNamed(query)[0];
-    if (vendor && vendor.quote !== false) {
-      try {
-        const fresh = await vendorPagesNow(vendor);
-        reply = priceReply(query, fresh);
-        if (reply) await rememberPricePages(env, fresh);
-      } catch {
-        reply = undefined;
-      }
+function chosenView(query: string, pages: readonly PricePage[]): BillingView | undefined {
+  const named = vendorsNamed(query);
+  if (named.length !== 1) return undefined;
+  const vendor = named[0]!;
+  const mine = pages.filter((page) => page.product.toLowerCase() === (vendor.names[0] ?? vendor.id).toLowerCase());
+  const views = billingViews(mine);
+  const mentioned = views.filter((view) => planMentioned(query, view.plan) || (displayPlan(view) !== planBase(view.plan) && planMentioned(query, displayPlan(view))));
+  const pool = mentioned.sort((a, b) => shortName(b.plan).length - shortName(a.plan).length);
+  if (!pool.length) return undefined;
+  const chosen = pool.filter((view) => !view.plan.includes(','));
+  return (chosen[0] ?? pool[0])!;
+}
+
+/** A team-size total. No answer when the vendor page does not state the seat rule or the rate. */
+export function seatPriceReply(query: string, pages: readonly PricePage[]): PriceReply | undefined {
+  if (!seatAsk(query)) return undefined;
+  const people = peopleAsked(query);
+  const basis = basisAsked(query);
+  const period = periodAsked(query);
+  const view = people && basis && period ? chosenView(query, pages) : undefined;
+  if (!view || !people || !basis || !period) return undefined;
+  if (growthAsk(query)) {
+    const growth = seatGrowth(view, people, basis, period);
+    if (!growth) {
+      const plan = displayPlan(view);
+      return {
+        product: view.product,
+        plan,
+        caption: '',
+        missing: `${view.product} ${plan} does not state that seat total on its pricing page.`,
+        url: view.vendorUrl,
+        source: hostLabel(view.vendorUrl),
+      };
     }
+    return {
+      product: view.product,
+      plan: displayPlan(view),
+      hero: groupedMoney(growth.marginal),
+      caption: growthSentence(view, growth, checkedLabel(view.checked)),
+      url: growth.added.rule.url,
+      source: hostLabel(growth.added.rule.url),
+    };
   }
-  if (!reply || (!reply.missing && !reply.hero)) return false;
+  const total = seatTotal(view, people, basis, period);
+  if (!total) {
+    const plan = displayPlan(view);
+    return {
+      product: view.product,
+      plan,
+      caption: '',
+      missing: `${view.product} ${plan} does not state that seat total on its pricing page.`,
+      url: view.vendorUrl,
+      source: hostLabel(view.vendorUrl),
+    };
+  }
+  return seatPrice(view, total);
+}
+
+/** A seat question with no stored total. No dollar, and the model does not answer it. */
+function seatUnstated(query: string, pages: readonly PricePage[]): PriceReply {
+  const vendor = vendorsNamed(query)[0];
+  const name = vendor?.names[0] ?? 'This vendor';
+  const page = pages.find((item) => item.product.toLowerCase() === name.toLowerCase());
+  const url = page?.vendorUrl ?? '';
+  return {
+    product: name,
+    plan: '',
+    caption: '',
+    missing: `${name} does not state that seat total on its pricing page.`,
+    url,
+    source: url ? hostLabel(url) : name,
+  };
+}
+
+function seatPrice(view: BillingView, total: SeatTotal): PriceReply {
+  const caption = seatSentence(view, total, checkedLabel(view.checked));
+  return {
+    product: view.product,
+    plan: displayPlan(view),
+    hero: groupedMoney(total.total),
+    caption,
+    url: total.rule.url,
+    source: hostLabel(total.rule.url),
+  };
+}
+
+function emitPrice(send: Send, query: string, reply: PriceReply): void {
   const search: SearchResponse = {
     query,
     freshness: 'any',
@@ -131,9 +245,213 @@ export async function serveVerifiedPrice(send: Send, env: Env, query: string, st
     send('node', { index: 0, node: { type: 'hero', value: reply.hero, label: reply.plan, caption: reply.caption } });
     send('node', { index: 1, node: { type: 'text', text: `${reply.caption} [1]` } });
   }
+}
+
+const SPLIT_VENDORS = new Set(['surfer', 'learnworlds', 'clickup', 'dropbox', 'hubspot', 'keap', 'slack', 'klaviyo', 'elevenlabs', 'sortly', 'otter', 'synthesia']);
+
+function needsSplitRefresh(vendorId: string, pages: readonly PricePage[], product: string): boolean {
+  if (!SPLIT_VENDORS.has(vendorId)) return false;
+  const mine = pages.filter((page) => page.product.toLowerCase() === product.toLowerCase());
+  if (vendorId === 'synthesia' && !mine.some((page) => page.plan.toLowerCase().startsWith('business'))) return true;
+  if (mine.length === 0 || mine.every((page) => !page.extra?.length)) return true;
+  return mine.some((page) => {
+    const plan = page.plan.toLowerCase();
+    if (plan.includes('annual')) return false;
+    return mine.some((other) => other.plan.toLowerCase() === `${plan} annual` && (other.extra ?? []).some((line) => /regular price/i.test(line)));
+  });
+}
+
+async function refreshVendor(env: Env, vendor: ReturnType<typeof vendorsNamed>[number]): Promise<void> {
+  const fresh = await vendorPagesNow(vendor);
+  if (!fresh.length) return;
+  await rememberPricePages(env, fresh);
+  const product = fresh[0]!.product;
+  const present = new Set(fresh.map((page) => page.plan.toLowerCase()));
+  const stale = (await listPricePages(env)).filter((page) => {
+    if (page.product !== product) return false;
+    const plan = page.plan.toLowerCase();
+    if (present.has(plan)) return false;
+    return present.has(`${plan} annual`) && !plan.includes('annual');
+  });
+  await forgetPriceSlugs(env, stale.map((page) => page.slug));
+}
+
+function finish(send: Send, reply: PriceReply, started: number, live: boolean): void {
   send('node', { index: 2, node: { type: 'links', items: [{ source: 1, label: reply.source }] } });
   send('node', { index: 3, node: { type: 'citations', refs: [1] } });
-  send('done', { engine: 'composed', removed: 0, pagesRead: 1, ms: Date.now() - started });
+  send('done', { engine: 'composed', removed: 0, pagesRead: 1, ms: Date.now() - started, ...(live ? { live: true } : {}) });
+}
+
+/** Sends the verified price card. A stored card is flushed before the live page is read again. */
+export async function serveVerifiedPrice(
+  send: Send,
+  env: Env,
+  query: string,
+  started: number,
+  waitUntil?: (promise: Promise<unknown>) => void,
+): Promise<boolean> {
+  if (postageAsk(query)) {
+    const quote = postageQuote(query);
+    const reply: PriceReply = quote
+      ? {
+          product: 'Postage',
+          plan: quote.plan,
+          hero: quote.hero,
+          caption: quote.sentence,
+          url: quote.url,
+          source: 'pe.usps.com',
+        }
+      : {
+          product: 'Postage',
+          plan: '',
+          caption: '',
+          missing: postageMissing(query),
+          url: HOLIDAY_PAGE,
+          source: 'pe.usps.com',
+        };
+    emitPrice(send, query, reply);
+    finish(send, reply, started, false);
+    return true;
+  }
+  if (registrarAsk(query)) {
+    const quote = registrarQuote(query);
+    const reply: PriceReply = quote
+      ? {
+          product: `.${quote.tld}`,
+          plan: quote.plan,
+          hero: groupedMoney(quote.heroCents / 100),
+          caption: quote.sentence,
+          url: quote.url,
+          source: quote.url.includes('porkbun.com') ? 'porkbun.com' : 'namecheap.com',
+        }
+      : {
+          product: 'Namecheap',
+          plan: '',
+          caption: '',
+          missing: registrarMissing(query),
+          url: NAMECHEAP_DOMAINS,
+          source: 'namecheap.com',
+        };
+    emitPrice(send, query, reply);
+    finish(send, reply, started, false);
+    return true;
+  }
+  if (compareAsk(query)) {
+    const quote = compareQuote(query);
+    const reply: PriceReply = quote
+      ? {
+          product: `.${quote.mode === 'gap' ? quote.left : (quote.cheaper ?? quote.left)}`,
+          plan: quote.mode === 'gap' ? `${quote.leftTotal >= quote.rightTotal ? 'more' : 'less'} over ${quote.years} years` : `${quote.years} years`,
+          hero: groupedMoney(compareHeroCents(quote) / 100),
+          caption: compareSentence(quote),
+          url: PORKBUN_URL,
+          source: 'porkbun.com',
+        }
+      : {
+          product: 'Porkbun',
+          plan: '',
+          caption: '',
+          missing: compareMissing(query),
+          url: PORKBUN_URL,
+          source: 'porkbun.com',
+        };
+    emitPrice(send, query, reply);
+    finish(send, reply, started, false);
+    return true;
+  }
+  if (aiTermAsk(query)) {
+    const quote = aiTermQuote(query);
+    const reply: PriceReply = quote && quote.kind !== 'unstated'
+      ? {
+          product: '.ai',
+          plan: quote.kind === 'minimum' ? '2 years' : 'transfer',
+          hero: groupedMoney(quote.cents / 100),
+          caption: aiTermSentence(quote),
+          url: AI_PAGE,
+          source: 'porkbun.com',
+        }
+      : {
+          product: 'Porkbun',
+          plan: '',
+          caption: '',
+          missing: quote ? aiTermSentence(quote) : aiTermMissing(query),
+          url: AI_PAGE,
+          source: 'porkbun.com',
+        };
+    emitPrice(send, query, reply);
+    finish(send, reply, started, false);
+    return true;
+  }
+  if (domainAsk(query)) {
+    const quote = domainQuote(query);
+    const reply: PriceReply = quote
+      ? {
+          product: `.${quote.tld}`,
+          plan: quote.role === 'total' ? `${quote.years} years` : quote.role,
+          hero: groupedMoney(quote.cents / 100),
+          caption: domainSentence(quote),
+          url: 'https://porkbun.com/products/domains',
+          source: 'porkbun.com',
+        }
+      : {
+          product: 'Porkbun',
+          plan: '',
+          caption: '',
+          missing: domainMissing(query),
+          url: 'https://porkbun.com/products/domains',
+          source: 'porkbun.com',
+        };
+    emitPrice(send, query, reply);
+    finish(send, reply, started, false);
+    return true;
+  }
+  if (!mayBeVendorPrice(query)) return false;
+  const pages = await listPricePages(env);
+  const team = seatPriceReply(query, pages);
+  if (seatAsk(query)) {
+    const reply = team ?? seatUnstated(query, pages);
+    emitPrice(send, query, reply);
+    finish(send, reply, started, false);
+    return true;
+  }
+  const stored = priceReply(query, pages);
+  const vendor = vendorsNamed(query)[0];
+  const canRead = Boolean(vendor && vendor.quote !== false);
+  const refresh = Boolean(canRead && vendor && needsSplitRefresh(vendor.id, pages, stored?.product ?? vendor.names[0] ?? ''));
+  if (stored?.missing && refresh && vendor) {
+    try {
+      await refreshVendor(env, vendor);
+    } catch {
+      emitPrice(send, query, stored);
+      finish(send, stored, started, false);
+      return true;
+    }
+    const reread = priceReply(query, await listPricePages(env));
+    if (reread && (reread.hero || reread.missing)) {
+      emitPrice(send, query, reread);
+      finish(send, reread, started, false);
+      return true;
+    }
+  }
+  if ((stored?.hero || stored?.missing) && stored) {
+    emitPrice(send, query, stored);
+    finish(send, stored, started, refresh);
+    if (refresh && vendor) {
+      const job = refreshVendor(env, vendor).catch(() => undefined);
+      if (waitUntil) waitUntil(job);
+    }
+    return true;
+  }
+  if (!canRead || !vendor) return false;
+  try {
+    await refreshVendor(env, vendor);
+  } catch {
+    return false;
+  }
+  const reply = priceReply(query, await listPricePages(env));
+  if (!reply || (!reply.missing && !reply.hero)) return false;
+  emitPrice(send, query, reply);
+  finish(send, reply, started, false);
   return true;
 }
 
