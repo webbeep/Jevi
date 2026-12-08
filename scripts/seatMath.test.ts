@@ -104,3 +104,51 @@ test('the seats page line matches the four yearly totals', () => {
 test('a seat total is not a per-seat price question', () => {
   assert.equal(seatTotal(billingViews(pages).find((item) => item.product === 'Slack' && item.plan === 'Pro')!, 6, 'yearly', 'year')?.total, 522);
 });
+
+const added: PricePage[] = [
+  page({ product: 'Wrike', plan: 'Team', amount: 10, vendorUrl: 'https://www.wrike.com/price-vah/' }),
+  page({ product: 'Wrike', plan: 'Business', amount: 25, vendorUrl: 'https://www.wrike.com/price-vah/' }),
+  page({ product: 'Help Scout', plan: 'Free', amount: 0, vendorUrl: 'https://www.helpscout.com/pricing/' }),
+  page({ product: 'Help Scout', plan: 'Standard', amount: 30, vendorUrl: 'https://www.helpscout.com/pricing/' }),
+  page({ product: 'Help Scout', plan: 'Standard annual', amount: 25, vendorUrl: 'https://www.helpscout.com/pricing/' }),
+  page({ product: 'Help Scout', plan: 'Plus', amount: 54, vendorUrl: 'https://www.helpscout.com/pricing/' }),
+  page({ product: 'Help Scout', plan: 'Plus annual', amount: 45, vendorUrl: 'https://www.helpscout.com/pricing/' }),
+  page({ product: 'Help Scout', plan: 'Pro', amount: 90, vendorUrl: 'https://www.helpscout.com/pricing/' }),
+  page({ product: 'Help Scout', plan: 'Pro annual', amount: 75, vendorUrl: 'https://www.helpscout.com/pricing/' }),
+  page({ product: 'Salesflare', plan: 'Enterprise', amount: 124, vendorUrl: 'https://salesflare.com/pricing' }),
+  page({ product: 'Salesflare', plan: 'Enterprise annual', amount: 99, vendorUrl: 'https://salesflare.com/pricing' }),
+  page({ product: 'Close', plan: 'Solo', amount: 19, vendorUrl: 'https://www.close.com/pricing' }),
+  page({ product: 'Close', plan: 'Solo annual', amount: 9, vendorUrl: 'https://www.close.com/pricing' }),
+];
+
+test('new seat rules follow the vendor page', () => {
+  const team = seatPriceReply('6 people on Wrike Team billed yearly, total per year?', added);
+  assert.equal(team?.hero, '$1,200');
+  assert.match(team?.caption ?? '', /10 billed seats/);
+  assert.equal(seatPriceReply('1 person on Wrike Team billed yearly, total per year?', added)?.hero, undefined);
+  const business = seatPriceReply('31 people on Wrike Business billed yearly, total per year?', added);
+  assert.equal(business?.hero, '$12,000');
+  assert.match(business?.caption ?? '', /40 billed seats/);
+  assert.equal(seatPriceReply('6 people on Wrike Team billed monthly, total per month?', added)?.hero, undefined);
+  const pro = seatPriceReply('6 people on Help Scout Pro billed yearly, total per year?', added);
+  assert.equal(pro?.hero, '$9,000');
+  assert.match(pro?.caption ?? '', /10 billed seats/);
+  assert.equal(seatPriceReply('26 people on Help Scout Standard billed yearly, total per year?', added)?.hero, undefined);
+  const standard = seatPriceReply('25 people on Help Scout Standard billed yearly, total per year?', added);
+  assert.equal(standard?.hero, '$7,500');
+  const flare = seatPriceReply('4 people on Salesflare Enterprise billed yearly, total per year?', added);
+  assert.equal(flare?.hero, '$5,940');
+  assert.match(flare?.caption ?? '', /5 billed seats/);
+  const solo = seatPriceReply('1 person on Close Solo billed yearly, total per year?', added);
+  assert.equal(solo?.hero, '$108');
+  assert.equal(seatPriceReply('2 people on Close Solo billed yearly, total per year?', added)?.hero, undefined);
+  const addedSeat = seatPriceReply('What does adding the 6th person cost on Wrike Team billed yearly?', added);
+  assert.equal(addedSeat?.hero, '$600');
+  assert.match(addedSeat?.caption ?? '', /5 billed seats and 6 people are 10 billed seats/);
+  const flat = seatPriceReply('What does adding the 4th person cost on Wrike Team billed yearly?', added);
+  assert.equal(flat?.hero, '$0');
+  const second = seatPriceReply('What does adding the 2nd person cost on Close Solo billed monthly?', added);
+  assert.equal(second?.hero, undefined);
+  assert.match(second?.missing ?? '', /does not state/);
+  assert.equal(/\$\d/.test(second?.missing ?? ''), false);
+});

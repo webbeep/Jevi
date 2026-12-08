@@ -23,6 +23,12 @@ export interface SeatRule {
   each: string;
   /** The only stored rate is the per-month price when the plan is billed yearly. */
   yearlyRateOnly?: boolean;
+  /** People below this count are not on the plan. The billing floor can still be higher. */
+  eligibleMin?: number;
+  /** People above this count are not on the plan. */
+  max?: number;
+  /** The plan is this many people and no other count. */
+  exact?: number;
   /** The page's own seat sentence, not a paraphrase of a third-party lead. */
   stated: string;
 }
@@ -66,6 +72,96 @@ export const SEAT_RULES: readonly SeatRule[] = [
     each: 'user',
     stated: 'A paid plan bills every active member. The minimum is one member if every member is inactive.',
   },
+  {
+    product: 'Wrike',
+    plans: ['Team'],
+    min: 5,
+    eligibleMin: 2,
+    max: 15,
+    steps: [
+      { through: 30, size: 5 },
+      { through: 100, size: 10 },
+      { size: 25 },
+    ],
+    url: 'https://www.wrike.com/price-vah/',
+    each: 'user',
+    yearlyRateOnly: true,
+    stated: 'Team is for 2 to 15 users. The amount shown is priced per month and billed on an annual per-user basis. Wrike is sold in groups of users. For accounts of up to 30 seats, subscriptions are sold in groups of five. For accounts of 30 to 100 seats, subscriptions are sold in groups of 10. For accounts above 100 seats, subscriptions are sold in groups of 25.',
+  },
+  {
+    product: 'Wrike',
+    plans: ['Business'],
+    min: 5,
+    eligibleMin: 5,
+    max: 200,
+    steps: [
+      { through: 30, size: 5 },
+      { through: 100, size: 10 },
+      { size: 25 },
+    ],
+    url: 'https://www.wrike.com/price-vah/',
+    each: 'user',
+    yearlyRateOnly: true,
+    stated: 'Business is for 5 to 200 users. Wrike Business plans and above are only available as annual subscriptions. The amount shown is priced per month and billed on an annual per-user basis. Wrike is sold in groups of users. For accounts of up to 30 seats, subscriptions are sold in groups of five. For accounts of 30 to 100 seats, subscriptions are sold in groups of 10. For accounts above 100 seats, subscriptions are sold in groups of 25.',
+  },
+  {
+    product: 'Help Scout',
+    plans: ['Free'],
+    min: 1,
+    max: 5,
+    steps: [{ size: 1 }],
+    url: 'https://www.helpscout.com/pricing/',
+    each: 'user',
+    stated: 'Users are members of your team in Help Scout. Free is up to 5 users.',
+  },
+  {
+    product: 'Help Scout',
+    plans: ['Standard'],
+    min: 1,
+    max: 25,
+    steps: [{ size: 1 }],
+    url: 'https://www.helpscout.com/pricing/',
+    each: 'user',
+    stated: 'Users are members of your team in Help Scout. Standard is up to 25 users.',
+  },
+  {
+    product: 'Help Scout',
+    plans: ['Plus'],
+    min: 1,
+    max: 50,
+    steps: [{ size: 1 }],
+    url: 'https://www.helpscout.com/pricing/',
+    each: 'user',
+    stated: 'Users are members of your team in Help Scout. Plus is up to 50 users.',
+  },
+  {
+    product: 'Help Scout',
+    plans: ['Pro'],
+    min: 10,
+    steps: [{ size: 1 }],
+    url: 'https://www.helpscout.com/pricing/',
+    each: 'user',
+    stated: 'Users are members of your team in Help Scout. Pro is unlimited users, with a minimum of 10.',
+  },
+  {
+    product: 'Salesflare',
+    plans: ['Enterprise'],
+    min: 5,
+    steps: [{ size: 1 }],
+    url: 'https://salesflare.com/pricing',
+    each: 'user',
+    stated: 'Enterprise is priced per user, with a minimum of 5 users.',
+  },
+  {
+    product: 'Close',
+    plans: ['Solo'],
+    min: 1,
+    exact: 1,
+    steps: [{ size: 1 }],
+    url: 'https://www.close.com/pricing',
+    each: 'user',
+    stated: 'Solo is 1 user only. Solo is for one seller working alone.',
+  },
 ];
 
 export function seatRuleFor(product: string, plan: string): SeatRule | undefined {
@@ -90,12 +186,22 @@ export function billedSeats(people: number, rule: SeatRule): number {
 export type SeatBasis = 'monthly' | 'yearly';
 export type SeatPeriod = 'month' | 'year';
 
+const NTH = /\badding the (\d+)(?:st|nd|rd|th) person\b/i;
+
+export function growthAsk(query: string): boolean {
+  return NTH.test(query);
+}
+
 export function seatAsk(query: string): boolean {
-  return /\b\d+\s+(?:people|person)\b/i.test(query) && /\bbilled\b/i.test(query) && /\b(?:monthly|yearly|annually)\b/i.test(query) && /\btotal\b/i.test(query);
+  const headcount = /\b\d+\s+(?:people|person)\b/i.test(query) || growthAsk(query);
+  const basis = /\bbilled\b/i.test(query) && /\b(?:monthly|yearly|annually)\b/i.test(query);
+  if (!headcount || !basis) return false;
+  return growthAsk(query) ? /\bcosts?\b/i.test(query) : /\btotal\b/i.test(query);
 }
 
 export function peopleAsked(query: string): number | undefined {
-  const match = query.match(/\b(\d+)\s+(?:people|person)\b/i);
+  const nth = query.match(NTH);
+  const match = nth ?? query.match(/\b(\d+)\s+(?:people|person)\b/i);
   if (!match) return undefined;
   const people = Number(match[1]);
   return Number.isInteger(people) && people > 0 && people < 10000 ? people : undefined;
@@ -108,9 +214,19 @@ export function basisAsked(query: string): SeatBasis | undefined {
 }
 
 export function periodAsked(query: string): SeatPeriod | undefined {
-  if (/\btotal per year\b/i.test(query)) return 'year';
-  if (/\btotal per month\b/i.test(query)) return 'month';
+  if (/\b(?:per year|a year)\b/i.test(query)) return 'year';
+  if (/\b(?:per month|a month)\b/i.test(query)) return 'month';
+  if (growthAsk(query) && /\b(?:yearly|annually)\b/i.test(query)) return 'year';
+  if (growthAsk(query) && /\bmonthly\b/i.test(query)) return 'month';
   return undefined;
+}
+
+/** The plan does not cover this headcount. A billing floor still covers fewer people. */
+export function seatCovers(people: number, rule: SeatRule): boolean {
+  if (rule.exact !== undefined && people !== rule.exact) return false;
+  if (rule.eligibleMin !== undefined && people < rule.eligibleMin) return false;
+  if (rule.max !== undefined && people > rule.max) return false;
+  return people > 0;
 }
 
 /** Per-month rate for this billing basis. A yearly-only stored rate is not used as a monthly price. */
@@ -152,7 +268,7 @@ export interface SeatTotal {
 
 export function seatTotal(view: BillingView, people: number, basis: SeatBasis, period: SeatPeriod): SeatTotal | undefined {
   const rule = seatRuleFor(view.product, view.plan);
-  if (!rule) return undefined;
+  if (!rule || !seatCovers(people, rule)) return undefined;
   const seats = billedSeats(people, rule);
   const yearly = seatRate(view, 'yearly', rule);
   const monthly = seatRate(view, 'monthly', rule);
@@ -193,15 +309,70 @@ export function seatSentence(view: BillingView, total: SeatTotal, checked: strin
 
 export const SEAT_HEADCOUNTS = [1, 6, 11, 31] as const;
 
+export interface SeatGrowth {
+  nth: number;
+  marginal: number;
+  /** Set when the previous headcount is also on the plan. */
+  previous?: SeatTotal;
+  added: SeatTotal;
+}
+
+/** What the Nth person adds. No figure when that person is not on the plan. */
+export function seatGrowth(view: BillingView, nth: number, basis: SeatBasis, period: SeatPeriod): SeatGrowth | undefined {
+  const added = seatTotal(view, nth, basis, period);
+  if (!added) return undefined;
+  const previous = nth > 1 ? seatTotal(view, nth - 1, basis, period) : undefined;
+  const marginal = previous ? Math.round((added.total - previous.total) * 100) / 100 : added.total;
+  return { nth, marginal, previous, added };
+}
+
+export function growthSentence(view: BillingView, growth: SeatGrowth, checked: string): string {
+  const plan = displayPlan(view);
+  const basis = growth.added.basis === 'yearly' ? 'yearly' : 'monthly';
+  const period = growth.added.period === 'year' ? 'per year' : 'per month';
+  const ordinal = `${growth.nth}${growth.nth % 10 === 1 && growth.nth % 100 !== 11 ? 'st' : growth.nth % 10 === 2 && growth.nth % 100 !== 12 ? 'nd' : growth.nth % 10 === 3 && growth.nth % 100 !== 13 ? 'rd' : 'th'}`;
+  const money = moneyText(growth.marginal);
+  const step = growth.previous
+    ? `${growth.nth - 1} ${growth.nth - 1 === 1 ? 'person is' : 'people are'} ${growth.previous.seats} billed ${growth.previous.seats === 1 ? 'seat' : 'seats'} and ${growth.nth} ${growth.nth === 1 ? 'person is' : 'people are'} ${growth.added.seats} billed ${growth.added.seats === 1 ? 'seat' : 'seats'}`
+    : `${growth.nth} ${growth.nth === 1 ? 'person is' : 'people are'} ${growth.added.seats} billed ${growth.added.seats === 1 ? 'seat' : 'seats'}`;
+  const priceUrl = view.vendorUrl;
+  const ruleUrl = growth.added.rule.url === priceUrl ? '' : `, seat rule ${growth.added.rule.url}`;
+  return `Adding the ${ordinal} person on ${view.product} ${plan} billed ${basis} is ${money} ${period}. ${step}, from ${priceUrl}${ruleUrl}, checked ${checked}. ${growth.added.rule.stated}`;
+}
+
+export function seatVendorSlug(product: string): string {
+  return product.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+}
+
+export function seatVendors(): { product: string; slug: string }[] {
+  const seen = new Set<string>();
+  const vendors = [];
+  for (const rule of SEAT_RULES) {
+    if (seen.has(rule.product)) continue;
+    seen.add(rule.product);
+    vendors.push({ product: rule.product, slug: seatVendorSlug(rule.product) });
+  }
+  return vendors;
+}
+
 /** The seats-page sentence for one plan. It matches the visible line and the FAQ answer. */
 export function seatPageLine(view: BillingView): string | undefined {
-  const costs = yearlyCosts(view);
   const rule = seatRuleFor(view.product, view.plan);
-  if (!costs || !rule) return undefined;
+  if (!rule) return undefined;
   const plan = displayPlan(view);
-  const bits = costs.map((row) => `${row.people} ${row.people === 1 ? 'person' : 'people'} is ${moneyText(row.total)} a year for ${row.seats} billed ${row.seats === 1 ? 'seat' : 'seats'}`);
+  const priced = (basis: SeatBasis, period: SeatPeriod, noun: string) => SEAT_HEADCOUNTS.map((people) => {
+    const total = seatTotal(view, people, basis, period);
+    const who = `${people} ${people === 1 ? 'person' : 'people'}`;
+    if (!total) return { priced: false, text: `${who} is outside this plan` };
+    return { priced: true, text: `${who} is ${moneyText(total.total)} a ${noun} for ${total.seats} billed ${total.seats === 1 ? 'seat' : 'seats'}` };
+  });
+  const yearly = priced('yearly', 'year', 'year');
+  const rows = yearly.some((row) => row.priced) ? { basis: 'yearly' as const, rows: yearly } : { basis: 'monthly' as const, rows: priced('monthly', 'month', 'month') };
+  if (!rows.rows.some((row) => row.priced)) return undefined;
   const ruleUrl = rule.url === view.vendorUrl ? '' : ` Seat rule: ${rule.url}.`;
-  return `${view.product} ${plan} seat floor is ${rule.min}. ${rule.stated} Billed yearly, ${bits.join('; ')}, from ${view.vendorUrl}, checked ${checkedLabel(view.checked)}.${ruleUrl}`;
+  const complete = rows.basis === 'yearly' && rows.rows.every((row) => row.priced) && rule.max === undefined && rule.exact === undefined && rule.eligibleMin === undefined;
+  const lead = complete ? `${view.product} ${plan} seat floor is ${rule.min}.` : `${view.product} ${plan}.`;
+  return `${lead} ${rule.stated} Billed ${rows.basis}, ${rows.rows.map((row) => row.text).join('; ')}, from ${view.vendorUrl}, checked ${checkedLabel(view.checked)}.${ruleUrl}`;
 }
 
 export function seatPageLines(views: readonly BillingView[]): string[] {

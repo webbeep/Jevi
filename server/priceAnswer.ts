@@ -6,7 +6,7 @@
 import type { SearchResponse } from '../shared/types';
 import type { PricePage } from '../shared/pricePage';
 import { billingViews, checkedLabel, moneyText as groupedMoney, planBase, planSentence, type BillingView } from '../shared/pricePage';
-import { basisAsked, displayPlan, peopleAsked, periodAsked, seatAsk, seatSentence, seatTotal, type SeatTotal } from '../shared/seatMath';
+import { basisAsked, displayPlan, growthAsk, growthSentence, peopleAsked, periodAsked, seatAsk, seatGrowth, seatSentence, seatTotal, type SeatTotal } from '../shared/seatMath';
 import { moneyText } from './askedTerm';
 import { forgetPriceSlugs, listPricePages, rememberPricePages, vendorPagesNow } from './pricePages';
 import type { Send } from './sse';
@@ -160,6 +160,28 @@ export function seatPriceReply(query: string, pages: readonly PricePage[]): Pric
   const period = periodAsked(query);
   const view = people && basis && period ? chosenView(query, pages) : undefined;
   if (!view || !people || !basis || !period) return undefined;
+  if (growthAsk(query)) {
+    const growth = seatGrowth(view, people, basis, period);
+    if (!growth) {
+      const plan = displayPlan(view);
+      return {
+        product: view.product,
+        plan,
+        caption: '',
+        missing: `${view.product} ${plan} does not state that seat total on its pricing page.`,
+        url: view.vendorUrl,
+        source: hostLabel(view.vendorUrl),
+      };
+    }
+    return {
+      product: view.product,
+      plan: displayPlan(view),
+      hero: groupedMoney(growth.marginal),
+      caption: growthSentence(view, growth, checkedLabel(view.checked)),
+      url: growth.added.rule.url,
+      source: hostLabel(growth.added.rule.url),
+    };
+  }
   const total = seatTotal(view, people, basis, period);
   if (!total) {
     const plan = displayPlan(view);

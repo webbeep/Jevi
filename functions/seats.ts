@@ -1,5 +1,5 @@
 import { billingViews, checkedLabel } from '../shared/pricePage';
-import { displayPlan, seatPageLine, seatRuleFor } from '../shared/seatMath';
+import { displayPlan, seatPageLine, seatRuleFor, seatVendors } from '../shared/seatMath';
 import { listPricePages } from '../server/pricePages';
 import { plainVendorUrl, vendorHost } from '../shared/vendorLink';
 import type { Env } from '../server/util';
@@ -77,6 +77,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
 <main>
   <h1>Real team cost</h1>
   <p class="lead">The billed seat count is the one the vendor page states. The yearly cost uses that count and the yearly per-seat rate on the pricing page.</p>
+  <p class="src">${seatVendors().map((vendor) => `<a href="/seats/${vendor.slug}">${escapeHtml(vendor.product)}</a>`).join(' · ')}</p>
   ${articles}
   <p class="foot"><a href="/price">Prices</a> · <a href="/cards">Card fees</a> · <a href="/llms.txt">llms.txt</a></p>
 </main>

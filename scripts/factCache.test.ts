@@ -7,6 +7,9 @@ test('fact cache covers the public fact paths and not the ask path', () => {
   assert.equal(factCachePath('/llms.txt'), true);
   assert.equal(factCachePath('/traps'), true);
   assert.equal(factCachePath('/seats'), true);
+  assert.equal(factCachePath('/seats/wrike'), true);
+  assert.equal(factCachePath('/seats/help-scout.md'), true);
+  assert.equal(factCachePath('/seats/'), false);
   assert.equal(factCachePath('/price/chase-freedom-flex-annual-fee'), true);
   assert.equal(factCachePath('/price'), false);
   assert.equal(factCachePath('/price/chase-freedom-flex-annual-fee.md'), false);

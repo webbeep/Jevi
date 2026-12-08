@@ -61,6 +61,8 @@ export const VENDOR_PAGES: readonly VendorPage[] = [
   page('zendesk', ['Zendesk'], 'https://www.zendesk.com/pricing/', ['zendesk.com'], '/pricing'),
   page('front', ['Front'], 'https://front.com/pricing', ['front.com'], '/pricing'),
   page('helpscout', ['Help Scout'], 'https://www.helpscout.com/pricing/', ['helpscout.com'], '/pricing'),
+  page('wrike', ['Wrike'], 'https://www.wrike.com/price-vah/', ['wrike.com'], '/price'),
+  page('salesflare', ['Salesflare'], 'https://salesflare.com/pricing', ['salesflare.com'], '/pricing'),
   page('mailchimp', ['Mailchimp'], 'https://mailchimp.com/pricing/marketing/', ['mailchimp.com'], '/pricing'),
   page('klaviyo', ['Klaviyo'], 'https://www.klaviyo.com/pricing', ['klaviyo.com'], '/pricing'),
   page('shopify', ['Shopify'], 'https://www.shopify.com/pricing', ['shopify.com'], '/pricing'),
