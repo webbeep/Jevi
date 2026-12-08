@@ -13,11 +13,13 @@ test('fact cache covers the public fact paths and not the ask path', () => {
   assert.equal(factCachePath('/'), false);
 });
 
-test('the cache key changes when the epoch changes and ignores the public host', () => {
-  const key = factCacheRequest('/cards');
-  assert.equal(key.method, 'GET');
-  assert.equal(key.url, `https://fact-cache.zo.internal/cards?epoch=${FACT_CACHE_EPOCH}`);
-  assert.equal(new URL(key.url).searchParams.get('epoch'), FACT_CACHE_EPOCH);
+test('the cache key includes the epoch and the host', () => {
+  const live = factCacheRequest('/cards', 'zo.fyi');
+  const preview = factCacheRequest('/cards', '66584189.zo2.pages.dev');
+  assert.equal(live.method, 'GET');
+  assert.equal(new URL(live.url).searchParams.get('epoch'), FACT_CACHE_EPOCH);
+  assert.equal(new URL(live.url).searchParams.get('host'), 'zo.fyi');
+  assert.notEqual(live.url, preview.url);
 });
 
 test('a stored body omits the hit mark and a served response names HIT or MISS', async () => {

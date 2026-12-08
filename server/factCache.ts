@@ -4,7 +4,7 @@
  * This is not Workers Cache (`cache.enabled`), which would bill every request.
  */
 
-export const FACT_CACHE_EPOCH = '19';
+export const FACT_CACHE_EPOCH = '19b';
 
 const FACT_PATH = /^\/(?:cards|llms\.txt|traps|price\/[a-z0-9-]{4,80})$/;
 
@@ -12,9 +12,10 @@ export function factCachePath(pathname: string): boolean {
   return FACT_PATH.test(pathname);
 }
 
-/** Lookup key. The public URL is not the key, so a query string cannot select another body. */
-export function factCacheRequest(pathname: string): Request {
-  return new Request(`https://fact-cache.zo.internal${pathname}?epoch=${FACT_CACHE_EPOCH}`);
+/** Lookup key. The host is part of the key so one deployment URL cannot fill another. */
+export function factCacheRequest(pathname: string, host: string): Request {
+  const name = host.toLowerCase().replace(/[^a-z0-9.-]/g, '') || 'unknown';
+  return new Request(`https://fact-cache.zo.internal${pathname}?epoch=${FACT_CACHE_EPOCH}&host=${name}`);
 }
 
 export function factCacheStatus(response: Response, status: 'HIT' | 'MISS'): Response {
@@ -49,7 +50,7 @@ export async function readFactCache(request: Request, pathname: string): Promise
   if (!cacheable(request, pathname)) return undefined;
   const cache = defaultCache();
   if (!cache) return undefined;
-  const key = factCacheRequest(pathname);
+  const key = factCacheRequest(pathname, new URL(request.url).hostname);
   if (request.headers.get('x-zo-refresh') === '1') {
     await cache.delete(key);
     return undefined;
@@ -66,7 +67,7 @@ export async function storeFactCache(request: Request, pathname: string, respons
   if ((response.headers.get('vary') ?? '').trim() === '*') return response;
   const cache = defaultCache();
   if (!cache) return response;
-  const key = factCacheRequest(pathname);
+  const key = factCacheRequest(pathname, new URL(request.url).hostname);
   try {
     await cache.put(key, factCacheStore(response.clone()));
   } catch {
