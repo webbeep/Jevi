@@ -8,6 +8,7 @@ import type { PricePage } from '../shared/pricePage';
 import { billingViews, checkedLabel, moneyText as groupedMoney, planBase, planSentence, type BillingView } from '../shared/pricePage';
 import { aiTermAsk, aiTermMissing, aiTermQuote, aiTermSentence, compareAsk, compareHeroCents, compareMissing, compareQuote, compareSentence, domainAsk, domainMissing, domainQuote, domainSentence, AI_PAGE, PORKBUN_URL } from '../shared/domainPrice';
 import { registrarAsk, registrarMissing, registrarQuote, NAMECHEAP_DOMAINS } from '../shared/registrarPrice';
+import { postageAsk, postageMissing, postageQuote, HOLIDAY_PAGE } from '../shared/postage';
 import { basisAsked, displayPlan, growthAsk, growthSentence, peopleAsked, periodAsked, seatAsk, seatGrowth, seatSentence, seatTotal, type SeatTotal } from '../shared/seatMath';
 import { moneyText } from './askedTerm';
 import { forgetPriceSlugs, listPricePages, rememberPricePages, vendorPagesNow } from './pricePages';
@@ -289,6 +290,29 @@ export async function serveVerifiedPrice(
   started: number,
   waitUntil?: (promise: Promise<unknown>) => void,
 ): Promise<boolean> {
+  if (postageAsk(query)) {
+    const quote = postageQuote(query);
+    const reply: PriceReply = quote
+      ? {
+          product: 'Postage',
+          plan: quote.plan,
+          hero: groupedMoney(quote.heroCents / 100),
+          caption: quote.sentence,
+          url: quote.url,
+          source: 'pe.usps.com',
+        }
+      : {
+          product: 'Postage',
+          plan: '',
+          caption: '',
+          missing: postageMissing(query),
+          url: HOLIDAY_PAGE,
+          source: 'pe.usps.com',
+        };
+    emitPrice(send, query, reply);
+    finish(send, reply, started, false);
+    return true;
+  }
   if (registrarAsk(query)) {
     const quote = registrarQuote(query);
     const reply: PriceReply = quote
