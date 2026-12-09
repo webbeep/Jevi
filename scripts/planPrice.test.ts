@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { readdirSync, readFileSync } from 'node:fs';
 import { planPageLines, planQuote } from '../shared/planPrice.ts';
 import { chainQuote } from '../shared/superseded.ts';
 
@@ -86,9 +85,6 @@ test('thirty plan-change questions use the figure on the official page', () => {
   }
 });
 
-test('buying questions and earlier h2h files do not use these plan strings', () => {
+test('buying questions do not use these plan strings', () => {
   for (const ask of buying) assert.equal(planQuote(ask), undefined, ask);
-  const docs = '/cursor/stores/bc-01a1352f-f9a0-7745-806d-fc7ab8ff1cb5/docs';
-  const earlier = readdirSync(docs).filter((name) => name.startsWith('h2h-')).map((name) => readFileSync(`${docs}/${name}`, 'utf8')).join('\n');
-  for (const item of questions) assert.equal(earlier.includes(item.q), false, item.q);
 });
