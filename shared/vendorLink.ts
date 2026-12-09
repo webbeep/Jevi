@@ -82,10 +82,15 @@ function safeToken(value: string, pattern: RegExp): string {
 }
 
 /** The click beacon for a price page. It sends the slug and the host, not the question. */
-export function vendorClickScript(slug: string, vendor: string): string {
+export function vendorClickScript(slug: string, vendor: string, where: 'price' | 'cards' = 'price'): string {
   const payload = JSON.stringify({
     name: 'vendor_click',
-    props: { slug: safeToken(slug, /[^a-z0-9-]/g), vendor: safeToken(vendor, /[^a-z0-9.-]/g), where: 'price' },
+    props: { slug: safeToken(slug, /[^a-z0-9-]/g), vendor: safeToken(vendor, /[^a-z0-9.-]/g), where },
   });
   return `<script>document.getElementById('go-vendor').addEventListener('click',function(){var b=${JSON.stringify(payload)};if(navigator.sendBeacon)navigator.sendBeacon('/api/events',new Blob([b],{type:'application/json'}));});</script>`;
+}
+
+/** One listener for every issuer link on an index. The address is not sent. */
+export function issuerClickScript(): string {
+  return `<script>document.querySelectorAll('a[data-issuer]').forEach(function(a){a.addEventListener('click',function(){var b=JSON.stringify({name:'vendor_click',props:{slug:a.getAttribute('data-slug')||'',vendor:a.getAttribute('data-vendor')||'',where:'cards'}});if(navigator.sendBeacon)navigator.sendBeacon('/api/events',new Blob([b],{type:'application/json'}));});});</script>`;
 }
