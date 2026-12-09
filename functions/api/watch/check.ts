@@ -1,4 +1,5 @@
 import { watchCronAuthorized, rereadWatches } from '../../../server/watchRead';
+import { reverifyTopVendors } from '../../../server/priceChanges';
 import { refreshPricePages } from '../../../server/pricePages';
 import type { Env } from '../../../server/util';
 import { json } from '../../../server/util';
@@ -10,5 +11,6 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   }
   const updated = await rereadWatches(env);
   const prices = await refreshPricePages(env).catch(() => 0);
-  return json({ updated, prices }, 200, { 'cache-control': 'no-store' });
+  const reverified = await reverifyTopVendors(env).catch(() => 0);
+  return json({ updated, prices, reverified }, 200, { 'cache-control': 'no-store' });
 };

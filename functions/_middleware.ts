@@ -5,6 +5,7 @@
 import { isCrawler } from '../shared/crawler';
 import { crawlerName, referrerClass } from '../shared/pricePage';
 import { noteDataFetch } from '../server/dataAccess';
+import { readFactCache, storeFactCache } from '../server/factCache';
 import { landingSubject, noteCrawler, notePriceLanding } from '../server/pricePages';
 import type { Env } from '../server/util';
 
@@ -14,10 +15,12 @@ export const onRequest: PagesFunction<Env> = async (context) => {
     url.hostname = 'zo.fyi';
     return Response.redirect(url.toString(), 301);
   }
-  const response = await context.next();
+  const hit = await readFactCache(context.request, url.pathname);
+  const response = hit ?? await storeFactCache(context.request, url.pathname, await context.next());
   const ua = context.request.headers.get('user-agent');
   const bot = crawlerName(ua);
-  const ref = url.pathname.startsWith('/price') ? referrerClass(context.request.headers.get('referer')) : undefined;
+  const priceLanding = url.pathname.startsWith('/price') && url.pathname !== '/price-check';
+  const ref = priceLanding || url.pathname === '/cards' || url.pathname === '/seats' || url.pathname.startsWith('/seats/') || url.pathname === '/domains' || url.pathname === '/domains.md' || url.pathname === '/postage' || url.pathname === '/postage.md' ? referrerClass(context.request.headers.get('referer')) : undefined;
   const dataFile = url.pathname === '/data/prices.json';
   if (bot || ref || dataFile) {
     const cookie = context.request.headers.get('cookie');
