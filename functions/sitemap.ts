@@ -2,9 +2,11 @@ import { listPublicAnswers } from '../server/publicAnswer';
 import { listPricePages } from '../server/pricePages';
 import { OFFICIAL_DECK } from '../server/officialDeckData';
 import { vendorsNamed } from '../server/vendorCatalog';
+import { billingViews, splitViews, trapSlug } from '../shared/pricePage';
+import { seatVendors } from '../shared/seatMath';
 import type { Env } from '../server/util';
 
-const PAGES = ['/', '/about', '/vs', '/price', '/check', '/data', '/data/prices.json', '/llms.txt', '/free-ai-search/', '/google-ai-mode-alternative/', '/privacy', '/terms'];
+const PAGES = ['/', '/about', '/vs', '/price', '/cards', '/seats', '/domains', '/domains.md', '/postage', '/postage.md', '/2027', '/2027.md', '/changes', '/changes.md', '/changes/feed.xml', '/changes/feed.json', '/superseded', '/superseded.md', '/rules', '/rules.md', '/traps', '/check', '/data', '/data/prices.json', '/llms.txt', '/free-ai-search/', '/google-ai-mode-alternative/', '/privacy', '/terms'];
 
 export const onRequestGet: PagesFunction<Env> = async ({ env, request }) => {
   const origin = new URL(request.url).origin;
@@ -12,8 +14,10 @@ export const onRequestGet: PagesFunction<Env> = async ({ env, request }) => {
   const prices = await listPricePages(env).catch(() => []);
   const urls = [
     ...PAGES.map((path) => `${origin}${path}`),
-    ...answers.map((row) => `${origin}/a/${row.slug}`),
+    ...seatVendors().flatMap((vendor) => [`${origin}/seats/${vendor.slug}`, `${origin}/seats/${vendor.slug}.md`]),
+    ...answers.flatMap((row) => [`${origin}/a/${row.slug}`, `${origin}/a/${row.slug}.md`]),
     ...prices.flatMap((page) => [`${origin}/price/${page.slug}`, `${origin}/price/${page.slug}.md`]),
+    ...splitViews(billingViews(prices)).map((view) => `${origin}/traps/${trapSlug(view)}`),
     ...[...new Set(prices.flatMap((page) => vendorsNamed(page.product).map((vendor) => vendor.id)))].map((id) => `${origin}/cancel/${id}`),
     ...OFFICIAL_DECK.map((card) => `${origin}/how/${card.product}-${card.procedure}`),
   ];
