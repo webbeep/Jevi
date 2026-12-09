@@ -31,6 +31,8 @@ export interface PriceReply {
   missing?: string;
   url: string;
   source: string;
+  /** A second official link when the Federal Register document amends a CFR section. */
+  ecfr?: string;
 }
 
 function digits(text: string): number[] {
@@ -232,21 +234,25 @@ function seatPrice(view: BillingView, total: SeatTotal): PriceReply {
 }
 
 function emitPrice(send: Send, query: string, reply: PriceReply): void {
+  const snippet = reply.caption || reply.missing || reply.product;
+  const results = [{ title: reply.source, url: reply.url, snippet, domain: reply.source, engines: ['web'] }];
+  if (reply.ecfr) results.push({ title: 'ecfr.gov', url: reply.ecfr, snippet, domain: 'ecfr.gov', engines: ['web'] });
   const search: SearchResponse = {
     query,
     freshness: 'any',
-    results: [{ title: reply.source, url: reply.url, snippet: reply.caption || reply.missing || reply.product, domain: reply.source, engines: ['web'] }],
+    results,
     images: [],
     discussions: [],
     engines: [],
   };
   send('search', search);
   send('head', { title: `${reply.product} ${reply.plan}` });
+  const marks = reply.ecfr ? '[1] [2]' : '[1]';
   if (reply.missing) {
-    send('node', { index: 0, node: { type: 'text', text: `${reply.missing} [1]` } });
+    send('node', { index: 0, node: { type: 'text', text: `${reply.missing} ${marks}` } });
   } else {
     send('node', { index: 0, node: { type: 'hero', value: reply.hero, label: reply.plan, caption: reply.caption } });
-    send('node', { index: 1, node: { type: 'text', text: `${reply.caption} [1]` } });
+    send('node', { index: 1, node: { type: 'text', text: `${reply.caption} ${marks}` } });
   }
 }
 
@@ -280,9 +286,15 @@ async function refreshVendor(env: Env, vendor: ReturnType<typeof vendorsNamed>[n
 }
 
 function finish(send: Send, reply: PriceReply, started: number, live: boolean): void {
-  send('node', { index: 2, node: { type: 'links', items: [{ source: 1, label: reply.source }] } });
-  send('node', { index: 3, node: { type: 'citations', refs: [1] } });
-  send('done', { engine: 'composed', removed: 0, pagesRead: 1, ms: Date.now() - started, ...(live ? { live: true } : {}) });
+  const items = [{ source: 1, label: reply.source }];
+  const refs = [1];
+  if (reply.ecfr) {
+    items.push({ source: 2, label: 'ecfr.gov' });
+    refs.push(2);
+  }
+  send('node', { index: 2, node: { type: 'links', items } });
+  send('node', { index: 3, node: { type: 'citations', refs } });
+  send('done', { engine: 'composed', removed: 0, pagesRead: reply.ecfr ? 2 : 1, ms: Date.now() - started, ...(live ? { live: true } : {}) });
 }
 
 /** Sends the verified price card. A stored card is flushed before the live page is read again. */
@@ -303,6 +315,7 @@ export async function serveVerifiedPrice(
         caption: quote.sentence,
         url: quote.url,
         source: 'federalregister.gov',
+        ecfr: quote.ecfr,
       };
       emitPrice(send, query, reply);
       finish(send, reply, started, false);

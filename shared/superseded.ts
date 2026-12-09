@@ -18,6 +18,8 @@ interface ChainRow {
   name: string;
   published: string;
   url: string;
+  /** Set when this document amends or corrects a CFR part or section. */
+  ecfr?: string;
   sentence: string;
   tests: readonly ChainTest[];
 }
@@ -29,6 +31,7 @@ export interface ChainQuote {
   plan: string;
   sentence: string;
   url: string;
+  ecfr?: string;
 }
 
 const AIRLINE = 'https://www.federalregister.gov/documents/2026/10/15/2026-21058/cause-of-airline-delay-and-cancellation-categories-under-section-511b-of-the-faa-reauthorization-act';
@@ -52,6 +55,13 @@ function sentence(name: string, body: string, url: string): string {
   return `${name}: ${body} ${url} Checked ${checkedLabel(CHAIN_CHECKED)}.`;
 }
 
+/** The Federal Register link stays inline. An amending document also cites eCFR. */
+function linked(row: ChainRow): string {
+  if (!row.ecfr) return row.sentence;
+  const mark = ` ${row.url} Checked`;
+  return row.sentence.replace(mark, ` ${row.url} ${row.ecfr} Checked`);
+}
+
 const ROWS: readonly ChainRow[] = [
   {
     id: 'dea-withdrawal',
@@ -63,21 +73,28 @@ const ROWS: readonly ChainRow[] = [
       'withdrawn as of December 9, 2026. August 26, 2026 temporary order, 91 FR 54948, placing mitragynine pseudoindoxyl, MGM-15, and MGM-16 in Schedule I → December 9, 2026 withdrawal.',
       DEA_OUT,
     ),
-    tests: [{ test: /August 26, 2026 temporary order/i, hero: 'withdrawn as of December 9, 2026' }],
+    tests: [
+      { test: /August 26 temporary Schedule I order/i, hero: 'withdrawn as of December 9, 2026' },
+      { test: /August 26, 2026 temporary order/i, hero: 'withdrawn as of December 9, 2026' },
+    ],
   },
   {
     id: 'dea-hydroxy',
     name: '7-hydroxymitragynine and mitragynine pseudoindoxyl',
     published: '2026-12-09',
     url: DEA_OH,
+    ecfr: 'https://www.ecfr.gov/current/title-21/part-1308',
     sentence: sentence(
       '7-hydroxymitragynine and mitragynine pseudoindoxyl',
       'in Schedule I above greater than 1 mg per gram for a solid or greater than 1 mg per milliliter for a liquid, or when the mass of mitragynine divided by that mass is less than 100. The temporary order is effective December 9, 2026 until December 9, 2028. August 26, 2026 temporary order, 91 FR 54948 → December 9, 2026 order.',
       DEA_OH,
     ),
     tests: [
+      { test: /ratio of mitragynine/i, hero: 'less than 100' },
       { test: /mitragynine mass ratio/i, hero: 'less than 100' },
+      { test: /concentration puts 7-hydroxymitragynine/i, hero: 'greater than 1 mg per gram for a solid or greater than 1 mg per milliliter for a liquid' },
       { test: /concentration are 7-hydroxymitragynine/i, hero: 'greater than 1 mg per gram for a solid or greater than 1 mg per milliliter for a liquid' },
+      { test: /temporary order for 7-hydroxymitragynine stay/i, hero: 'December 9, 2028' },
       { test: /December 9, 2026 temporary Schedule I order for 7-hydroxymitragynine/i, hero: 'December 9, 2028' },
     ],
   },
@@ -86,30 +103,39 @@ const ROWS: readonly ChainRow[] = [
     name: 'MGM-15 and MGM-16',
     published: '2026-12-09',
     url: DEA_MGM,
+    ecfr: 'https://www.ecfr.gov/current/title-21/part-1308',
     sentence: sentence(
       'MGM-15 and MGM-16',
       'temporarily in Schedule I until August 26, 2028. The placement was effective August 26, 2026. August 26, 2026 combined temporary order, 91 FR 54948 → December 9, 2026 order continuing MGM-15 and MGM-16 until August 26, 2028.',
       DEA_MGM,
     ),
-    tests: [{ test: /MGM-15 and MGM-16 temporarily in Schedule I/i, hero: 'August 26, 2028' }],
+    tests: [
+      { test: /temporary Schedule I control of MGM-15/i, hero: 'August 26, 2028' },
+      { test: /MGM-15 and MGM-16 temporarily in Schedule I/i, hero: 'August 26, 2028' },
+    ],
   },
   {
     id: 'impact-aid',
     name: 'Impact Aid programs',
     published: '2026-12-08',
     url: IMPACT,
+    ecfr: 'https://www.ecfr.gov/current/title-34/part-222',
     sentence: sentence(
       'Impact Aid programs',
       'the corrected heading is Non-FY 2015 Recipients. October 8, 2026 final rule, 91 FR 64268, heading Non-FY 2001 Recipients → December 8, 2026 correction, heading Non-FY 2015 Recipients.',
       IMPACT,
     ),
-    tests: [{ test: /Impact Aid heading/i, hero: 'Non-FY 2015 Recipients' }],
+    tests: [
+      { test: /Impact Aid recipient heading/i, hero: 'Non-FY 2015 Recipients' },
+      { test: /Impact Aid heading/i, hero: 'Non-FY 2015 Recipients' },
+    ],
   },
   {
     id: 'auto-enroll',
     name: 'Automatic enrollment under section 414A',
     published: '2026-12-08',
     url: ENROLL,
+    ecfr: 'https://www.ecfr.gov/current/title-26/part-1/section-1.410(b)-2',
     sentence: sentence(
       'Automatic enrollment under section 414A',
       'the merger discussion cites Sec. 1.410(b)-2(f). November 18, 2026 rule document 2026-23530 printed Sec. 1.410(2)-2(f) → December 8, 2026 correction, Sec. 1.410(b)-2(f).',
@@ -127,13 +153,17 @@ const ROWS: readonly ChainRow[] = [
       'withdrawn on December 4, 2026, and not in effect. October 14, 2026 direct final rule, 91 FR 65091, effective date December 28, 2026 → December 4, 2026 withdrawal.',
       AP1000,
     ),
-    tests: [{ test: /AP1000 design certification renewal/i, hero: 'withdrawn on December 4, 2026' }],
+    tests: [
+      { test: /AP1000 renewal/i, hero: 'withdrawn on December 4, 2026' },
+      { test: /AP1000 design certification renewal/i, hero: 'withdrawn on December 4, 2026' },
+    ],
   },
   {
     id: 'materials',
     name: 'Materials licensing exemptions',
     published: '2026-12-04',
     url: MATERIALS,
+    ecfr: 'https://www.ecfr.gov/current/title-10/part-30',
     sentence: sentence(
       'Materials licensing exemptions',
       'amendatory instructions 1, 2, and 5, including the Schedule B revision in 10 CFR 30.71, are withdrawn as of December 4, 2026. The Department of Energy contractor exemptions in 10 CFR 30.12, 40.11, and 70.11 are effective December 21, 2026. October 5, 2026 direct final rule, 91 FR 63133, effective December 21, 2026 for the whole rule → December 4, 2026 partial withdrawal of instructions 1, 2, and 5, with the contractor exemptions confirmed for December 21, 2026.',
@@ -141,6 +171,7 @@ const ROWS: readonly ChainRow[] = [
     ),
     tests: [
       { test: /Schedule B|amendatory instructions 1, 2, and 5/i, hero: 'withdrawn as of December 4, 2026' },
+      { test: /DOE contractor exemptions/i, hero: 'December 21, 2026' },
       { test: /Department of Energy contractor exemptions/i, hero: 'December 21, 2026' },
     ],
   },
@@ -155,8 +186,11 @@ const ROWS: readonly ChainRow[] = [
       NAPLES,
     ),
     tests: [
+      { test: /FAA docket does the corrected Naples/i, hero: 'FAA-2026-13868' },
       { test: /FAA docket number for the Naples/i, hero: 'FAA-2026-13868' },
+      { test: /airspace docket does the corrected Naples/i, hero: '25-ASO-6' },
       { test: /airspace docket number for the Naples/i, hero: '25-ASO-6' },
+      { test: /comments due on the corrected Naples/i, hero: 'January 19, 2027' },
       { test: /comments on the Naples/i, hero: 'January 19, 2027' },
     ],
   },
@@ -165,6 +199,7 @@ const ROWS: readonly ChainRow[] = [
     name: 'SAFE Vehicles Rule III',
     published: '2026-11-30',
     url: SAFE,
+    ecfr: 'https://www.ecfr.gov/current/title-49/part-523/section-523.11',
     sentence: sentence(
       'SAFE Vehicles Rule III',
       'SAE J2807 was reaffirmed November 2024. Credits earned in model year 2028 and beyond may be transferred and may not be traded. The final rule stays effective November 30, 2026. September 30, 2026 final rule, reaffirmed February 2024 and credits that "may be transferred or traded" → November 30, 2026 correction, reaffirmed November 2024, and credits that may not be traded.',
@@ -172,6 +207,7 @@ const ROWS: readonly ChainRow[] = [
     ),
     tests: [
       { test: /SAE J2807/i, hero: 'November 2024' },
+      { test: /SAFE Vehicles credits allowed/i, hero: 'may not be traded' },
       { test: /SAFE Vehicles Rule III credits/i, hero: 'may not be traded' },
     ],
   },
@@ -180,13 +216,16 @@ const ROWS: readonly ChainRow[] = [
     name: 'Horse protection amendments',
     published: '2026-11-23',
     url: HORSE,
+    ecfr: 'https://www.ecfr.gov/current/title-9/part-11',
     sentence: sentence(
       'Horse protection amendments',
       '9 CFR 11.1 through 11.18 are further delayed until December 31, 2027. 9 CFR 11.19 took effect on June 7, 2024. May 8, 2024 final rule, 89 FR 39194, effective February 1, 2025 for sections 11.1 through 11.18 → April 2, 2025, 90 FR 8253 → February 1, 2026, 90 FR 13273 → December 31, 2026, 91 FR 3633 → November 23, 2026 extension, effective December 31, 2027.',
       HORSE,
     ),
     tests: [
+      { test: /horse protection section 11\.19/i, hero: 'June 7, 2024' },
       { test: /9 CFR 11\.19/i, hero: 'June 7, 2024' },
+      { test: /horse protection sections 11\.1 to 11\.18/i, hero: 'December 31, 2027' },
       { test: /9 CFR 11\.1 through 11\.18/i, hero: 'December 31, 2027' },
     ],
   },
@@ -201,7 +240,9 @@ const ROWS: readonly ChainRow[] = [
       CMS,
     ),
     tests: [
+      { test: /OMB number is on the corrected rebate/i, hero: '0938-1474' },
       { test: /OMB control number/i, hero: '0938-1474' },
+      { test: /comments close on the corrected rebate/i, hero: 'December 14, 2026' },
       { test: /comment period end on the corrected CMS notice/i, hero: 'December 14, 2026' },
     ],
   },
@@ -210,6 +251,7 @@ const ROWS: readonly ChainRow[] = [
     name: 'Submarine cable landing license sections',
     published: '2026-11-16',
     url: CABLE,
+    ecfr: 'https://www.ecfr.gov/current/title-47/part-1',
     sentence: sentence(
       'Submarine cable landing license sections',
       '47 CFR 1.70007, 1.70017, 1.70023, and 1.70024 are effective July 8, 2026. October 27, 2025 rules, 90 FR 48648, with the July 8, 2026 notice, 91 FR 42137, leaving instructions 13, 17, and 19 unchanged → November 16, 2026 correction, applicable date July 8, 2026.',
@@ -227,20 +269,26 @@ const ROWS: readonly ChainRow[] = [
       'duty rate 2%. October 28, 2026 notice, 91 FR 67815, with no duty rate in the finished-product sentence → November 5, 2026 correction, duty rate 2%.',
       FTZ,
     ),
-    tests: [{ test: /Kerrville foreign-trade zone/i, hero: '2%' }],
+    tests: [
+      { test: /corrected Kerrville power plant/i, hero: '2%' },
+      { test: /Kerrville foreign-trade zone/i, hero: '2%' },
+    ],
   },
   {
     id: 'nrc-fee',
     name: 'NRC fiscal year 2026 annual fee',
     published: '2026-10-19',
     url: NRC,
+    ecfr: 'https://www.ecfr.gov/current/title-10/part-171/section-171.16',
     sentence: sentence(
       'NRC fiscal year 2026 annual fee',
       'category 7.C human-use licenses are $23,300 for 1 to 5 locations and $33,000 for 6 to 20 locations. June 16, 2026 fee schedule, rule document 2026-12067 → October 19, 2026 correction, $23,300 and $33,000.',
       NRC,
     ),
     tests: [
+      { test: /category 7\.C license at one location/i, hero: '$23,300' },
       { test: /1 to 5 locations/i, hero: '$23,300' },
+      { test: /category 7\.C license at ten locations/i, hero: '$33,000' },
       { test: /6 to 20 locations/i, hero: '$33,000' },
     ],
   },
@@ -249,12 +297,15 @@ const ROWS: readonly ChainRow[] = [
     name: 'Airline delay and cancellation cause categories',
     published: '2026-10-15',
     url: AIRLINE,
+    ecfr: 'https://www.ecfr.gov/current/title-14/part-234',
     sentence: sentence(
       'Airline delay and cancellation cause categories',
       'effective February 1, 2027. September 3, 2026 final rule, 91 FR 56588, effective October 19, 2026 → October 15, 2026 delay, effective February 1, 2027.',
       AIRLINE,
     ),
     tests: [
+      { test: /delayed DOT cause-of-delay/i, hero: 'February 1, 2027' },
+      { test: /revised delay cause categories/i, hero: 'February 1, 2027' },
       { test: /airline delay and cancellation cause categories/i, hero: 'February 1, 2027' },
       { test: /revised delay and cancellation cause categories/i, hero: 'February 1, 2027' },
     ],
@@ -264,6 +315,7 @@ const ROWS: readonly ChainRow[] = [
     name: 'Significant new use rule 40 CFR 721.12151',
     published: '2026-10-15',
     url: SNUR,
+    ecfr: 'https://www.ecfr.gov/current/title-40/part-721/section-721.12151',
     sentence: sentence(
       'Significant new use rule 40 CFR 721.12151',
       'Edge oxidized carbon matrix (generic). The correction is effective October 26, 2026. August 26, 2026 final rule, 91 FR 54992 → October 15, 2026 correction, Edge oxidized carbon matrix (generic).',
@@ -283,8 +335,9 @@ export function chainQuote(query: string): ChainQuote | undefined {
         name: row.name,
         hero: item.hero,
         plan: 'In force',
-        sentence: row.sentence,
+        sentence: linked(row),
         url: row.url,
+        ecfr: row.ecfr,
       };
     }
   }
@@ -297,5 +350,5 @@ export function chainAsk(query: string): boolean {
 
 /** Newest superseding document first. The same sentences as the answer path. */
 export function chainPageLines(): string[] {
-  return ROWS.map((row) => row.sentence);
+  return ROWS.map((row) => linked(row));
 }
