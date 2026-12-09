@@ -120,7 +120,7 @@ export function moneyText(amount: number): string {
 /** True when the vendor page text shows this dollar amount, not a longer number that merely starts with it. */
 export function amountAppears(raw: string, amount: number): boolean {
   if (!Number.isFinite(amount) || amount < 0) return false;
-  const text = raw.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ');
+  const text = raw.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   const rounded = Math.round(amount * 100) / 100;
   const forms = new Set<string>();
   forms.add(String(rounded));

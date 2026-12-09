@@ -137,10 +137,132 @@ export async function pagesFromVendor(vendor: VendorPage, html: string, checked:
     const base = page.plan.replace(/\s+annual$/i, '').toLowerCase();
     return !out.some((other) => other.plan.replace(/\s+annual$/i, '').toLowerCase() === base && other.amount < page.amount);
   });
-  return settlePrices(annotateSplits(kept, html, product, vendor.url, checked));
+  const annotated = annotateSplits(kept, html, product, vendor.url, checked);
+  for (const row of namedBeside(html)) {
+    if (/^free$/i.test(row.plan) && row.amount !== 0) continue;
+    const key = row.annual ? `${row.plan.toLowerCase()} annual` : row.plan.toLowerCase();
+    if (named.has(key)) continue;
+    const page = draft(product, planLabel(product, row.plan, row.annual), row.amount, 'month', vendor.url, html, checked);
+    if (!page || annotated.some((item) => item.slug === page.slug)) continue;
+    named.add(key);
+    annotated.push(page);
+  }
+  const priced = annotated.filter((page) => {
+    if (!totals.has(page.amount)) return true;
+    const base = page.plan.replace(/\s+annual$/i, '').toLowerCase();
+    return !annotated.some((other) => other.plan.replace(/\s+annual$/i, '').toLowerCase() === base && other.amount < page.amount);
+  });
+  return settlePrices(priced);
 }
 
 const SKIP_PLAN = new Set(['starting', 'select', 'save', 'monthly', 'annual', 'yearly', 'price', 'plan', 'popular', 'for', 'email', 'month', 'the', 'and', 'with', 'new', 'get', 'try', 'usd', 'per', 'user', 'regular']);
+
+const ASIDE = new Set(`${[...SKIP_PLAN].join(' ')} plans most billed billing included everything from now sign log add our available when that this page pricing seat seats started start buy contact sales custom includes include your you are is at of an to on in up or by its it was be total fee fees credit credits prize`.split(' '));
+
+function contentWord(word: string): boolean {
+  const clean = word.replace(/^[^A-Za-z0-9+]+|[^A-Za-z0-9+]+$/g, '');
+  return clean.length > 0 && clean !== '&' && !ASIDE.has(clean.toLowerCase());
+}
+
+function capitalWord(word: string): boolean {
+  const clean = word.replace(/^[^A-Za-z0-9+]+|[^A-Za-z0-9+]+$/g, '');
+  return /^[A-Z]/.test(clean);
+}
+
+/** The plan name sitting against a price: the nearest capitalized words, plus one tier word across a single filler. */
+export function nameBeside(before: string): string | undefined {
+  const sentence = before.split(/[.!?]/).at(-1) ?? before;
+  const raw = sentence.split(/\s+/).slice(-12).map((word) => word.replace(/^[^A-Za-z0-9+&]+|[^A-Za-z0-9+&]+$/g, '')).filter(Boolean);
+  let index = raw.length - 1;
+  while (index >= 0 && !contentWord(raw[index]!)) index -= 1;
+  if (index < 0) return undefined;
+  const kept: string[] = [];
+  if (!capitalWord(raw[index]!)) {
+    if (index > 0 && capitalWord(raw[index - 1]!) && contentWord(raw[index - 1]!)) {
+      kept.unshift(raw[index]!);
+      index -= 1;
+    } else {
+      for (let back = index; back >= 0 && index - back < 6; back -= 1) {
+        if (capitalWord(raw[back]!) && contentWord(raw[back]!)) return raw[back];
+      }
+      return undefined;
+    }
+  }
+  while (index >= 0 && kept.length < 4) {
+    const word = raw[index]!;
+    if (word === '&') {
+      index -= 1;
+      continue;
+    }
+    if (capitalWord(word) && contentWord(word)) {
+      kept.unshift(word);
+      index -= 1;
+      continue;
+    }
+    break;
+  }
+  if (index >= 0 && !contentWord(raw[index]!)) {
+    const prev = index - 1;
+    if (prev >= 0 && capitalWord(raw[prev]!) && contentWord(raw[prev]!)) kept.unshift(raw[prev]!);
+  }
+  const name = kept.filter((word) => !/^\d+$/.test(word)).join(' ').trim();
+  if (name.length < 2) return undefined;
+  if (name.length < 3 && !/^[A-Z]{2}$/.test(name)) return undefined;
+  return name;
+}
+
+function nameAfterPrice(after: string): string | undefined {
+  const words = after.split(/\s+/).slice(0, 16).map((word) => word.replace(/[^A-Za-z0-9+]/g, '')).filter(Boolean);
+  let sawLower = false;
+  for (let i = 0; i < words.length; i += 1) {
+    const clean = words[i]!;
+    if (!/^[A-Z]/.test(clean)) {
+      if (/^[a-z]/.test(clean)) sawLower = true;
+      continue;
+    }
+    if (ASIDE.has(clean.toLowerCase())) continue;
+    const next = words[i + 1];
+    if (sawLower && next && /^[a-z]/.test(next)) continue;
+    return clean;
+  }
+  return undefined;
+}
+
+/**
+ * A plan price the page states next to its name, including a $0 tier and an add-on.
+ * The name is whatever the page prints beside the dollar. Usage rates are left out.
+ */
+export function namedBeside(raw: string): { plan: string; amount: number; annual: boolean; each?: 'user' | 'seat' }[] {
+  const plain = raw.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ');
+  const out: { plan: string; amount: number; annual: boolean; each?: 'user' | 'seat' }[] = [];
+  const seen = new Set<string>();
+  const money = /\$\s?(\d{1,4}(?:,\d{3})*(?:\.\d{2})?)/g;
+  for (const match of plain.matchAll(money)) {
+    const amount = Number(match[1]!.replace(/,/g, ''));
+    if (!Number.isFinite(amount) || amount < 0 || amount > 5000) continue;
+    const at = match.index ?? 0;
+    const nextDollar = plain.indexOf('$', at + 1);
+    const after = plain.slice(at, nextDollar > at ? Math.min(nextDollar, at + 180) : at + 180);
+    const soon = after.slice(0, 24);
+    if (/per\s+(?:hour|gb|million)|in credits|prize/i.test(soon)) continue;
+    const before = plain.slice(Math.max(0, at - 96), at);
+    const sentence = (before.split(/[.!?]/).at(-1) ?? before).split('$').at(-1) ?? before;
+    if (/total of\s*$/i.test(sentence)) continue;
+    const planish = /\/\s?mo(?:nth)?|per\s+month|a\s+month|per\s+user|per\s+seat|\/\s*seat|\/\s*user|billed/i.test(after);
+    const namedHere = nameBeside(sentence);
+    if (!planish && amount !== 0 && !namedHere) continue;
+    const annual = /billed\s+(?:annually|yearly)/i.test(`${sentence} ${after}`) && !/billed\s+monthly/i.test(after);
+    const each = /per\s+user|\/\s*user/i.test(after) ? 'user' as const : /per\s+seat|\/\s*seat/i.test(after) ? 'seat' as const : undefined;
+    const credit = /\$\s?[\d.,]+\s+included\b/.test(after);
+    const plan = credit ? nameAfterPrice(after) : (namedHere ?? ((planish || amount === 0) ? nameAfterPrice(after) : undefined));
+    if (!plan) continue;
+    const key = `${plan.toLowerCase()}|${annual ? 'year' : 'month'}|${amount}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ plan, amount, annual, each });
+  }
+  return out;
+}
 
 function cleanPlan(plan: string): string | undefined {
   const kept = plan.split(/\s+/).filter((word) => !['recommended', 'popular', 'best'].includes(word.toLowerCase()));
@@ -390,7 +512,7 @@ export async function rememberPricePages(env: Env, pages: readonly PricePage[]):
 
 async function readHtml(url: string): Promise<string> {
   const res = await fetch(url, {
-    headers: { 'user-agent': BROWSER_UA, accept: 'text/html,application/json' },
+    headers: { 'user-agent': BROWSER_UA, accept: 'text/html,application/json', 'accept-language': 'en-US,en;q=0.9' },
     redirect: 'follow',
     signal: AbortSignal.timeout(8000),
   });

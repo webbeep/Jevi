@@ -46,6 +46,23 @@ function shortName(plan: string): string {
   return planBase(plan).split(',')[0]!.trim();
 }
 
+function wordHit(query: string, word: string): boolean {
+  const body = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(?:^|[^A-Za-z0-9])${body}(?:$|[^A-Za-z0-9])`, 'i').test(query);
+}
+
+/** How much of this plan the question named. A plan that adds words the question did not say scores lower. */
+function coverScore(query: string, plan: string): number {
+  const raw = shortName(plan).toLowerCase().split(/[^a-z0-9+]+/).filter((word) => word.length >= 2);
+  const words = raw.filter((word) => word === 'free' || !STOP.has(word) || raw.length === 1);
+  if (!words.length) return 0;
+  const hits = words.filter((word) => wordHit(query, word));
+  if (!hits.length && !planMentioned(query, plan)) return 0;
+  const asked = digits(query);
+  const numbered = asked.length > 0 && digits(plan).some((n) => asked.includes(n));
+  return hits.length * 10 - (words.length - hits.length) + (planMentioned(query, plan) ? 5 : 0) + (numbered ? 15 : 0);
+}
+
 /** A plan name matches even when it ends in + , which is not a word boundary. */
 function planMentioned(query: string, plan: string): boolean {
   const name = shortName(plan);
@@ -65,13 +82,17 @@ export function priceReply(query: string, pages: readonly PricePage[]): PriceRep
   const views = billingViews(mine);
   const known = new Set(views.flatMap((view) => shortName(view.plan).toLowerCase().split(/[^a-z0-9+]+/)).filter((word) => word.length > 2));
   let rest = query;
-  for (const name of [...vendor.names].sort((a, b) => b.length - a.length)) rest = rest.replace(new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'), ' ');
+  for (const name of [...vendor.names].sort((a, b) => b.length - a.length)) rest = rest.replace(new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), ' ');
   const unknown = [...rest.matchAll(/\b[A-Z][A-Za-z0-9+]{2,}\b/g)].map((match) => match[0]!).filter((word) => {
     const lower = word.toLowerCase();
     if (known.has(lower) || STOP.has(lower)) return false;
     return ![...known].some((name) => name.startsWith(`${lower}+`));
   });
-  const mentioned = views.filter((view) => planMentioned(query, view.plan) || (displayPlan(view) !== planBase(view.plan) && planMentioned(query, displayPlan(view))));
+  const mentioned = views
+    .map((view) => ({ view, score: Math.max(coverScore(query, view.plan), coverScore(query, displayPlan(view))) }))
+    .filter((row) => row.score > 0)
+    .sort((a, b) => b.score - a.score || shortName(b.view.plan).length - shortName(a.view.plan).length)
+    .map((row) => row.view);
   if (unknown.length && mentioned.length === 0) {
     const page = mine.find((item) => !item.vendorUrl.endsWith('.md')) ?? mine[0]!;
     const changed = views.find((view) => view.changed)?.changed;
@@ -85,7 +106,7 @@ export function priceReply(query: string, pages: readonly PricePage[]): PriceRep
       source: hostLabel(page.vendorUrl),
     };
   }
-  const pool = mentioned.sort((a, b) => shortName(b.plan).length - shortName(a.plan).length);
+  const pool = mentioned;
   if (!pool.length) return undefined;
   const asked = digits(query);
   const bucket = asked.length ? pool.filter((view) => digits(view.plan).some((n) => asked.includes(n))) : [];
@@ -520,23 +541,18 @@ export async function serveVerifiedPrice(
     finish(send, reply, started, false);
     return true;
   }
-  const stored = priceReply(query, pages);
+  let stored = priceReply(query, pages);
   const vendor = vendorsNamed(query)[0];
   const canRead = Boolean(vendor && vendor.quote !== false);
   const refresh = Boolean(canRead && vendor && needsSplitRefresh(vendor.id, pages, stored?.product ?? vendor.names[0] ?? ''));
-  if (stored?.missing && refresh && vendor) {
+  const reread = Boolean(canRead && vendor && (!stored?.hero || planLeftOut(query, vendor, stored)));
+  if (reread && vendor) {
     try {
       await refreshVendor(env, vendor);
+      const again = priceReply(query, await listPricePages(env));
+      if (again?.hero || again?.missing) stored = again;
     } catch {
-      emitPrice(send, query, stored);
-      finish(send, stored, started, false);
-      return true;
-    }
-    const reread = priceReply(query, await listPricePages(env));
-    if (reread && (reread.hero || reread.missing)) {
-      emitPrice(send, query, reread);
-      finish(send, reread, started, false);
-      return true;
+      stored = stored;
     }
   }
   if ((stored?.hero || stored?.missing) && stored) {
@@ -559,6 +575,22 @@ export async function serveVerifiedPrice(
   emitPrice(send, query, reply);
   finish(send, reply, started, false);
   return true;
+}
+
+/** A capitalized word in the question that the chosen plan does not contain. The product name is not one. */
+function planLeftOut(query: string, vendor: ReturnType<typeof vendorsNamed>[number], reply: PriceReply): string | undefined {
+  if (!reply.hero) return reply.missing ? reply.plan : 'price';
+  let rest = query;
+  for (const name of [...vendor.names].sort((a, b) => b.length - a.length)) {
+    rest = rest.replace(new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), ' ');
+  }
+  const shown = displayPlan({ product: reply.product, plan: reply.plan, vendorUrl: reply.url, checked: '', slugs: [] });
+  const covered = new Set(`${shortName(reply.plan)} ${shown}`.toLowerCase().split(/[^a-z0-9+]+/));
+  const unknown = [...rest.matchAll(/\b[A-Z][A-Za-z0-9+]{2,}\b/g)].map((match) => match[0]!).find((word) => {
+    const lower = word.toLowerCase();
+    return !STOP.has(lower) && !covered.has(lower);
+  });
+  return unknown;
 }
 
 function hostLabel(url: string): string {

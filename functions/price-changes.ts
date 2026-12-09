@@ -48,7 +48,7 @@ export const onRequestGet: PagesFunction = async ({ request }) => {
   <h1>Plan price changes</h1>
   <p class="lead">The price in force now, the earlier price on the official page, and the date that price applies.</p>
   ${articles}
-  <p class="foot"><a href="/price-changes.md">Markdown</a> · <a href="/price-check">Price check</a> · <a href="/superseded">Superseded rules</a> · <a href="/llms.txt">llms.txt</a></p>
+  <p class="foot"><a href="/price-changes.md">Markdown</a> · <a href="/superseded">Superseded rules</a> · <a href="/llms.txt">llms.txt</a></p>
 </main>
 </body>
 </html>`;
