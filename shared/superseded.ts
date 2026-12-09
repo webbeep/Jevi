@@ -352,3 +352,13 @@ export function chainAsk(query: string): boolean {
 export function chainPageLines(): string[] {
   return ROWS.map((row) => linked(row));
 }
+
+/** One question per superseded document. */
+export function chainAskedPages(): { slug: string; question: string; answer: string; url: string }[] {
+  return ROWS.map((row) => ({
+    slug: `rule-${row.id}`,
+    question: `What is in force for ${row.name}?`,
+    answer: linked(row),
+    url: row.url,
+  }));
+}

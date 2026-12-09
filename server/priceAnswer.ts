@@ -13,6 +13,8 @@ import { deskAsk, deskQuote } from '../shared/desk72';
 import { freshAsk, freshMissing, freshQuote } from '../shared/fresh2027';
 import { postageAsk, postageMissing, postageQuote, HOLIDAY_PAGE } from '../shared/postage';
 import { planAsk, planQuote } from '../shared/planPrice';
+import { groundAnswer } from '../shared/ground';
+import { pageSnapshot } from './pageSnapshot';
 import { basisAsked, displayPlan, growthAsk, growthSentence, peopleAsked, periodAsked, seatAsk, seatGrowth, seatSentence, seatTotal, type SeatTotal } from '../shared/seatMath';
 import { moneyText } from './askedTerm';
 import { forgetPriceSlugs, listPricePages, rememberPricePages, vendorPagesNow } from './pricePages';
@@ -251,10 +253,22 @@ function emitPrice(send: Send, query: string, reply: PriceReply): void {
   const marks = reply.ecfr ? '[1] [2]' : '[1]';
   if (reply.missing) {
     send('node', { index: 0, node: { type: 'text', text: `${reply.missing} ${marks}` } });
-  } else {
+  } else if (reply.hero) {
     send('node', { index: 0, node: { type: 'hero', value: reply.hero, label: reply.plan, caption: reply.caption } });
     send('node', { index: 1, node: { type: 'text', text: `${reply.caption} ${marks}` } });
+  } else {
+    send('node', { index: 0, node: { type: 'text', text: `${reply.caption} ${marks}` } });
   }
+}
+
+/** Drops a figure the cited page does not contain, and places a page quote next to each figure that stays. */
+async function groundReply(reply: PriceReply, local = ''): Promise<PriceReply> {
+  if (reply.missing || !reply.caption) return reply;
+  const live = await pageSnapshot(reply.url).catch(() => undefined);
+  const snapshot = [live, local].filter(Boolean).join('\n');
+  if (!snapshot) return reply;
+  const grounded = groundAnswer(reply.caption, reply.hero, snapshot);
+  return { ...reply, caption: grounded.text, hero: grounded.hero };
 }
 
 const SPLIT_VENDORS = new Set(['surfer', 'learnworlds', 'clickup', 'dropbox', 'hubspot', 'keap', 'slack', 'klaviyo', 'elevenlabs', 'sortly', 'otter', 'synthesia']);
@@ -318,8 +332,9 @@ export async function serveVerifiedPrice(
         source: 'federalregister.gov',
         ecfr: quote.ecfr,
       };
-      emitPrice(send, query, reply);
-      finish(send, reply, started, false);
+      const shown = await groundReply(reply);
+      emitPrice(send, query, shown);
+      finish(send, shown, started, false);
       return true;
     }
   }
@@ -334,8 +349,9 @@ export async function serveVerifiedPrice(
         url: quote.url,
         source: 'federalregister.gov',
       };
-      emitPrice(send, query, reply);
-      finish(send, reply, started, false);
+      const shown = await groundReply(reply);
+      emitPrice(send, query, shown);
+      finish(send, shown, started, false);
       return true;
     }
   }
@@ -358,8 +374,9 @@ export async function serveVerifiedPrice(
           url: 'https://www.federalregister.gov/',
           source: 'federalregister.gov',
         };
-    emitPrice(send, query, reply);
-    finish(send, reply, started, false);
+    const shown = await groundReply(reply);
+    emitPrice(send, query, shown);
+    finish(send, shown, started, false);
     return true;
   }
   if (postageAsk(query)) {
@@ -396,8 +413,9 @@ export async function serveVerifiedPrice(
         url: quote.url,
         source: new URL(quote.url).host.replace(/^www\./, ''),
       };
-      emitPrice(send, query, reply);
-      finish(send, reply, started, false);
+      const shown = await groundReply(reply, quote.snapshot);
+      emitPrice(send, query, shown);
+      finish(send, shown, started, false);
       return true;
     }
   }

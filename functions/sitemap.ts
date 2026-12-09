@@ -4,6 +4,7 @@ import { OFFICIAL_DECK } from '../server/officialDeckData';
 import { vendorsNamed } from '../server/vendorCatalog';
 import { billingViews, splitViews, trapSlug } from '../shared/pricePage';
 import { seatVendors } from '../shared/seatMath';
+import { askedPages } from '../shared/questionPage';
 import type { Env } from '../server/util';
 
 const PAGES = ['/', '/about', '/vs', '/price', '/cards', '/seats', '/domains', '/domains.md', '/postage', '/postage.md', '/2027', '/2027.md', '/changes', '/changes.md', '/changes/feed.xml', '/changes/feed.json', '/superseded', '/superseded.md', '/rules', '/rules.md', '/price-changes', '/price-changes.md', '/price-check', '/traps', '/check', '/data', '/data/prices.json', '/llms.txt', '/free-ai-search/', '/google-ai-mode-alternative/', '/privacy', '/terms'];
@@ -14,6 +15,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ env, request }) => {
   const prices = await listPricePages(env).catch(() => []);
   const urls = [
     ...PAGES.map((path) => `${origin}${path}`),
+    ...askedPages().map((page) => `${origin}/q/${page.slug}`),
     ...seatVendors().flatMap((vendor) => [`${origin}/seats/${vendor.slug}`, `${origin}/seats/${vendor.slug}.md`]),
     ...answers.flatMap((row) => [`${origin}/a/${row.slug}`, `${origin}/a/${row.slug}.md`]),
     ...prices.flatMap((page) => [`${origin}/price/${page.slug}`, `${origin}/price/${page.slug}.md`]),

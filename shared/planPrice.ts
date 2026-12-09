@@ -37,6 +37,8 @@ export interface PlanQuote {
   plan: string;
   sentence: string;
   url: string;
+  /** Phrases copied from the official page. */
+  snapshot: string;
 }
 
 function sentence(name: string, body: string, url: string): string {
@@ -370,7 +372,7 @@ export function planQuote(query: string): PlanQuote | undefined {
   for (const row of ROWS) {
     const hit = row.tests.find((item) => item.test.test(query));
     if (!hit) continue;
-    return { id: row.id, name: row.name, hero: hit.hero, plan: row.plan, sentence: row.sentence, url: row.url };
+    return { id: row.id, name: row.name, hero: hit.hero, plan: row.plan, sentence: row.sentence, url: row.url, snapshot: row.needles.join('\n') };
   }
   return undefined;
 }
@@ -392,6 +394,17 @@ export function planLinesForHost(host: string): string[] {
     const page = new URL(row.url).hostname.toLowerCase().replace(/^www\./, '');
     return page === name || page.endsWith(`.${name}`) || name.endsWith(`.${page}`);
   }).map((row) => row.sentence);
+}
+
+const ASKED_DATE = /(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d|\d{1,2}(?:st|nd|rd|th)?\s+(?:January|February|March|April|May|June|July|August|September|October|November|December)/;
+
+/** One question per plan, the price in force. */
+export function planAskedPages(): { slug: string; question: string; answer: string; url: string }[] {
+  return ROWS.map((row) => {
+    const date = row.needles.find((needle) => ASKED_DATE.test(needle) && /\d{4}/.test(needle));
+    const question = date ? `What is the ${row.name} price as of ${date.replace(/\.$/, '')}?` : `What is the ${row.name} price?`;
+    return { slug: `price-${row.id}`, question, answer: row.sentence, url: row.url };
+  });
 }
 
 /** Official page, then the phrases that page has to contain. */
