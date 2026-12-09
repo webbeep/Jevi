@@ -17,6 +17,9 @@ export interface VsRow {
 /** ChatGPT's recorded median on the original twenty. */
 export const CHATGPT_SECONDS = 4.3;
 
+/** The /vs table is the buying proof from this day. A later price is not this table. */
+export const VS_RECORDED = 'Dec 5, 2026';
+
 export const VS_ROWS: readonly VsRow[] = [
   { q: 'What is the Slack Pro price per user per month in the US?', hero: '$8.75', host: 'slack.com', chatgpt: '$8.75', verdict: 'tie', ms: 2784 },
   { q: 'What is the Notion Plus price per member per month when billed monthly?', hero: '$12', host: 'notion.com', chatgpt: '$12', verdict: 'win', ms: 115 },
