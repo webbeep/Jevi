@@ -12,6 +12,7 @@ import { chainAsk, chainQuote } from '../shared/superseded';
 import { deskAsk, deskQuote } from '../shared/desk72';
 import { freshAsk, freshMissing, freshQuote } from '../shared/fresh2027';
 import { postageAsk, postageMissing, postageQuote, HOLIDAY_PAGE } from '../shared/postage';
+import { planAsk, planQuote } from '../shared/planPrice';
 import { basisAsked, displayPlan, growthAsk, growthSentence, peopleAsked, periodAsked, seatAsk, seatGrowth, seatSentence, seatTotal, type SeatTotal } from '../shared/seatMath';
 import { moneyText } from './askedTerm';
 import { forgetPriceSlugs, listPricePages, rememberPricePages, vendorPagesNow } from './pricePages';
@@ -383,6 +384,22 @@ export async function serveVerifiedPrice(
     emitPrice(send, query, reply);
     finish(send, reply, started, false);
     return true;
+  }
+  if (planAsk(query)) {
+    const quote = planQuote(query);
+    if (quote) {
+      const reply: PriceReply = {
+        product: quote.name,
+        plan: quote.plan,
+        hero: quote.hero,
+        caption: quote.sentence,
+        url: quote.url,
+        source: new URL(quote.url).host.replace(/^www\./, ''),
+      };
+      emitPrice(send, query, reply);
+      finish(send, reply, started, false);
+      return true;
+    }
   }
   if (registrarAsk(query)) {
     const quote = registrarQuote(query);

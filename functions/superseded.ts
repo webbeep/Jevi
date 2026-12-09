@@ -48,7 +48,7 @@ export const onRequestGet: PagesFunction = async ({ request }) => {
   <h1>Superseded rules</h1>
   <p class="lead">The figure or date in force now. Each sentence names the earlier document, the change, the dates, and the Federal Register link. Newest change first.</p>
   ${articles}
-  <p class="foot"><a href="/superseded.md">Markdown</a> · <a href="/rules">Rules</a> · <a href="/changes">72-hour changes</a> · <a href="/2027">2027 changes</a> · <a href="/llms.txt">llms.txt</a></p>
+  <p class="foot"><a href="/superseded.md">Markdown</a> · <a href="/rules">Rules</a> · <a href="/price-changes">Plan price changes</a> · <a href="/changes">72-hour changes</a> · <a href="/2027">2027 changes</a> · <a href="/llms.txt">llms.txt</a></p>
 </main>
 </body>
 </html>`;

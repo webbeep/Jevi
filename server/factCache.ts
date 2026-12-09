@@ -4,9 +4,9 @@
  * This is not Workers Cache (`cache.enabled`), which would bill every request.
  */
 
-export const FACT_CACHE_EPOCH = '32';
+export const FACT_CACHE_EPOCH = '33';
 
-const FACT_PATH = /^\/(?:cards|llms\.txt|traps|domains(?:\.md)?|postage(?:\.md)?|2027(?:\.md)?|changes(?:\.md)?|superseded(?:\.md)?|rules(?:\.md)?|seats(?:\/[a-z0-9-]{2,40}(?:\.md)?)?|price\/[a-z0-9-]{4,80})$/;
+const FACT_PATH = /^\/(?:cards|llms\.txt|traps|domains(?:\.md)?|postage(?:\.md)?|2027(?:\.md)?|changes(?:\.md)?|superseded(?:\.md)?|rules(?:\.md)?|price-changes(?:\.md)?|seats(?:\/[a-z0-9-]{2,40}(?:\.md)?)?|price\/[a-z0-9-]{4,80})$/;
 
 export function factCachePath(pathname: string): boolean {
   return FACT_PATH.test(pathname);

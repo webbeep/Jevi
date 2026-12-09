@@ -6,7 +6,7 @@ import { billingViews, splitViews, trapSlug } from '../shared/pricePage';
 import { seatVendors } from '../shared/seatMath';
 import type { Env } from '../server/util';
 
-const PAGES = ['/', '/about', '/vs', '/price', '/cards', '/seats', '/domains', '/domains.md', '/postage', '/postage.md', '/2027', '/2027.md', '/changes', '/changes.md', '/changes/feed.xml', '/changes/feed.json', '/superseded', '/superseded.md', '/rules', '/rules.md', '/traps', '/check', '/data', '/data/prices.json', '/llms.txt', '/free-ai-search/', '/google-ai-mode-alternative/', '/privacy', '/terms'];
+const PAGES = ['/', '/about', '/vs', '/price', '/cards', '/seats', '/domains', '/domains.md', '/postage', '/postage.md', '/2027', '/2027.md', '/changes', '/changes.md', '/changes/feed.xml', '/changes/feed.json', '/superseded', '/superseded.md', '/rules', '/rules.md', '/price-changes', '/price-changes.md', '/traps', '/check', '/data', '/data/prices.json', '/llms.txt', '/free-ai-search/', '/google-ai-mode-alternative/', '/privacy', '/terms'];
 
 export const onRequestGet: PagesFunction<Env> = async ({ env, request }) => {
   const origin = new URL(request.url).origin;
