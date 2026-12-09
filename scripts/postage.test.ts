@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { HOLIDAY_PAGE, postageAsk, postagePageLines, postageQuote, REGULAR_PAGE } from '../shared/postage.ts';
+import { FUEL_PAGE, HOLIDAY_PAGE, JANUARY_PAGE, postageAsk, postageMissing, postagePageLines, postageQuote, REGULAR_PAGE } from '../shared/postage.ts';
 
 test('a bare how much is the holiday price and names the window', () => {
   const quote = postageQuote('How much is a Priority Mail flat rate envelope?');
@@ -15,14 +15,27 @@ test('a bare how much is the holiday price and names the window', () => {
   assert.match(quote.sentence, /The current retail price/);
 });
 
-test('regular and after January 17 use the July 12 list', () => {
+test('July 12 stays the pre-holiday list, and January 17 is the Federal Register base', () => {
   const regular = postageQuote('What is the regular price of a Priority Mail large flat rate box?');
-  const after = postageQuote('What does a Priority Mail Express flat rate envelope cost after January 17?');
+  const july = postageQuote('What is the July 12 price of a Priority Mail flat rate envelope?');
+  const before = postageQuote('What was the Priority Mail flat rate envelope before the holiday increase?');
+  const after = postageQuote('What does a Priority Mail flat rate envelope cost after January 17?');
+  const express = postageQuote('What does a Priority Mail Express flat rate envelope cost after January 17?');
   assert.equal(regular?.kind, 'regular');
   assert.equal(regular?.heroCents, 3400);
   assert.equal(regular?.url, REGULAR_PAGE);
-  assert.equal(after?.kind, 'regular');
-  assert.equal(after?.heroCents, 3590);
+  assert.equal(july?.hero, '$12.90');
+  assert.equal(before?.hero, '$12.90');
+  assert.equal(after?.kind, 'january');
+  assert.equal(after?.hero, '$12.65');
+  assert.equal(after?.url, JANUARY_PAGE);
+  assert.match(after!.sentence, /11\.00%/);
+  assert.match(after!.sentence, /not the July 12, 2026 price/);
+  assert.match(after!.sentence, /Computed: \$12\.65 × 1\.11 = \$14\.0415/);
+  assert.match(after!.sentence, /Proposed/);
+  assert.equal(express, undefined);
+  assert.match(postageMissing('What does a Priority Mail Express flat rate envelope cost after January 17?'), /not in the checked list/);
+  assert.doesNotMatch(postageMissing('What does a Priority Mail Express flat rate envelope cost after January 17?'), /\$/);
 });
 
 test('stamped and metered letters stay separate, and the stamp did not change', () => {
@@ -86,8 +99,36 @@ test('commercial and zone cells stay on the cell that was read', () => {
   assert.equal(cheaper?.kind, 'role');
   assert.equal(cheaper?.hero, '$1.93');
   assert.match(cheaper!.sentence, /^Computed: retail \$13\.90 − commercial \$11\.97 = \$1\.93/);
-  const regularZone = postageQuote('What is the regular Ground Advantage 4 oz zone 8 price after January 17?');
+  const regularZone = postageQuote('What is the July 12 Ground Advantage 4 oz zone 8 price?');
   assert.equal(regularZone?.hero, '$9.45');
+  const januaryZone = postageQuote('What is the Ground Advantage 4 oz zone 8 price after January 17?');
+  assert.equal(januaryZone, undefined);
+  assert.doesNotMatch(postageMissing('What is the Ground Advantage 4 oz zone 8 price after January 17?'), /\$/);
+  const commercialJanuary = postageQuote('What is the commercial price of a Priority Mail flat rate envelope starting January 17, 2027?');
+  assert.equal(commercialJanuary, undefined);
+  assert.match(postageMissing('What is the commercial price of a Priority Mail flat rate envelope starting January 17, 2027?'), /commercial January 17/);
+  const included = postageQuote('Does the January 17, 2027 Priority Mail flat rate envelope price include the fuel surcharge?');
+  assert.match(included!.sentence, /^No\./);
+  assert.equal(included?.hero, '$12.65');
+  const allIn = postageQuote('What is the Priority Mail flat rate envelope price starting January 17, 2027 including the fuel surcharge?');
+  assert.equal(allIn?.hero, '$14.0415');
+  assert.match(allIn!.sentence, /^Computed:/);
+  assert.match(allIn!.sentence, /not a posted price/);
+  const stamp = postageQuote('How much is a one-ounce stamp after January 17, 2027?');
+  assert.equal(stamp?.hero, '$0.82');
+  assert.match(stamp!.sentence, /no fuel surcharge/i);
+  const apo = postageQuote('What is the APO flat rate box price on January 17, 2027?');
+  assert.equal(apo?.hero, '$32.00');
+  const fuel = postageQuote('What is the USPS fuel surcharge?');
+  assert.equal(fuel?.hero, '11.00%');
+  assert.equal(fuel?.url, FUEL_PAGE);
+  const until = postageQuote('How much is a Priority Mail flat rate envelope until January 17?');
+  assert.equal(until?.hero, '$13.90');
+  const line = postagePageLines().find((item) => item.startsWith('Starting January 17, 2027, Priority Mail Flat Rate Envelope:'));
+  assert.match(line!, /\$12\.65/);
+  assert.match(line!, /\$14\.0415/);
+  assert.match(line!, /Proposed/);
+  assert.match(line!, /not the July 12, 2026 price/);
   const pound = postageQuote('How much is Priority Mail 1 lb zone 5?');
   assert.equal(pound?.hero, '$14.05');
   const missing = postageQuote('How much is Priority Mail 2 lb zone 8?');

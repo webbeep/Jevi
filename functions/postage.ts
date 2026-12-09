@@ -1,4 +1,4 @@
-import { HOLIDAY_NEWS, HOLIDAY_PAGE, postagePageLines, REGULAR_PAGE } from '../shared/postage';
+import { FUEL_PAGE, HOLIDAY_NEWS, HOLIDAY_PAGE, JANUARY_PAGE, postagePageLines, PRICE_INDEX, REGULAR_PAGE } from '../shared/postage';
 import { plainVendorUrl } from '../shared/vendorLink';
 
 function escapeHtml(value: string): string {
@@ -16,6 +16,9 @@ export const onRequestGet: PagesFunction = async ({ request }) => {
   const holidayHref = plainVendorUrl(HOLIDAY_PAGE) ?? HOLIDAY_PAGE;
   const regularHref = plainVendorUrl(REGULAR_PAGE) ?? REGULAR_PAGE;
   const newsHref = plainVendorUrl(HOLIDAY_NEWS) ?? HOLIDAY_NEWS;
+  const januaryHref = plainVendorUrl(JANUARY_PAGE) ?? JANUARY_PAGE;
+  const fuelHref = plainVendorUrl(FUEL_PAGE) ?? FUEL_PAGE;
+  const indexHref = plainVendorUrl(PRICE_INDEX) ?? PRICE_INDEX;
   const faq = {
     '@context': 'https://schema.org',
     '@type': 'FAQPage',
@@ -33,7 +36,7 @@ export const onRequestGet: PagesFunction = async ({ request }) => {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Postage</title>
 <link rel="canonical" href="${origin}/postage">
-<meta name="description" content="Retail holiday and regular USPS prices from the two Notice 123 lists.">
+<meta name="description" content="Retail and commercial Notice 123 prices, and the January 17, 2027 retail base.">
 <script type="application/ld+json">${JSON.stringify(faq).replace(/</g, '\\u003c')}</script>
 <style>
   body { margin: 0; background: #f6f5f2; color: #1c1b19; font: 16px/1.45 ui-sans-serif, system-ui, sans-serif; }
@@ -50,9 +53,9 @@ export const onRequestGet: PagesFunction = async ({ request }) => {
 <body>
 <main>
   <h1>Postage</h1>
-  <p class="lead">Retail and commercial prices from Notice 123. The holiday price is the October 4, 2026 list, in effect from 12 a.m. CT that day until 12 a.m. CT on January 17, 2027. The regular price is the July 12, 2026 list. Commercial is the commercial cell, not the retail cell. A difference or an N-piece total is computed from those figures.</p>
+  <p class="lead">Retail and commercial prices from Notice 123. The holiday price is the October 4, 2026 list, in effect from 12 a.m. CT that day until 12 a.m. CT on January 17, 2027. The regular price is the July 12, 2026 list. Starting January 17, 2027, the retail base is the Federal Register figure. The 11.00% fuel surcharge is separate. An all-in is computed and is not a posted price. Postal Explorer still marks the January 2027 price file Proposed. The July 12 list is not the January 17 price. Commercial is the commercial cell, not the retail cell.</p>
   ${articles}
-  <p class="foot"><a href="${escapeHtml(holidayHref)}" rel="nofollow noopener" target="_blank">pe.usps.com</a> · <a href="${escapeHtml(regularHref)}" rel="nofollow noopener" target="_blank">July 12, 2026 list</a> · <a href="${escapeHtml(newsHref)}" rel="nofollow noopener" target="_blank">usps.com newsroom</a> · <a href="/postage.md">Markdown</a> · <a href="/llms.txt">llms.txt</a></p>
+  <p class="foot"><a href="${escapeHtml(holidayHref)}" rel="nofollow noopener" target="_blank">pe.usps.com</a> · <a href="${escapeHtml(regularHref)}" rel="nofollow noopener" target="_blank">July 12, 2026 list</a> · <a href="${escapeHtml(januaryHref)}" rel="nofollow noopener" target="_blank">Federal Register</a> · <a href="${escapeHtml(fuelHref)}" rel="nofollow noopener" target="_blank">Fuel surcharge</a> · <a href="${escapeHtml(indexHref)}" rel="nofollow noopener" target="_blank">Price-change index</a> · <a href="${escapeHtml(newsHref)}" rel="nofollow noopener" target="_blank">usps.com newsroom</a> · <a href="/postage.md">Markdown</a> · <a href="/llms.txt">llms.txt</a></p>
 </main>
 </body>
 </html>`;

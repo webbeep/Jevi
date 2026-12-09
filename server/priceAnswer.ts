@@ -299,7 +299,7 @@ export async function serveVerifiedPrice(
           hero: quote.hero,
           caption: quote.sentence,
           url: quote.url,
-          source: 'pe.usps.com',
+          source: new URL(quote.url).host.replace(/^www\./, ''),
         }
       : {
           product: 'Postage',

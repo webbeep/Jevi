@@ -1,22 +1,29 @@
 /**
- * Retail and commercial USPS prices from two Notice 123 lists.
- * Holiday is the live list, effective October 4, 2026.
- * Regular is the July 12, 2026 archive.
- * A difference or an N-piece total is computed. A commercial figure is never called retail.
+ * Retail and commercial USPS prices from two Notice 123 lists, plus the
+ * January 17, 2027 retail bases in Federal Register 2026-24730.
+ * Holiday is the live list, effective October 4, 2026, until 12 a.m. CT January 17, 2027.
+ * Regular is the July 12, 2026 archive, the pre-holiday list.
+ * Starting January 17, 2027 is the Federal Register retail base. It is not the July 12 price.
+ * The 11.00% fuel surcharge is stated separately. An all-in is computed, not a posted price.
+ * A commercial figure is never called retail. No commercial January 2027 dollar is stored.
  */
 
 import { checkedLabel } from './pricePage';
 
-export const POSTAGE_CHECKED = '2026-12-08';
+export const POSTAGE_CHECKED = '2026-12-09';
 export const HOLIDAY_PAGE = 'https://pe.usps.com/text/dmm300/Notice123.htm';
 export const REGULAR_PAGE = 'https://pe.usps.com/Archive/NHTML/DMMArchive20260712/Notice123.htm';
 export const HOLIDAY_NEWS = 'https://about.usps.com/newsroom/national-releases/2026/0825-usps-announces-temporary-price-change-for-2026-holiday-shipping-season.htm';
+export const JANUARY_PAGE = 'https://www.federalregister.gov/documents/full_text/text/2026/12/07/2026-24730.txt';
+export const FUEL_PAGE = 'https://pe.usps.com/FuelSurcharge';
+export const PRICE_INDEX = 'https://pe.usps.com/PriceChange/Index';
+export const STAMP_NEWS = 'https://about.usps.com/newsroom/national-releases/2026/1112-usps-recommends-shipping-price-adjustments-for-2027.htm';
 
 const HOLIDAY_WINDOW = 'Oct 4, 2026 – Jan 17, 2027';
 const REGULAR_LIST = 'July 12, 2026 list';
 
 type Role = 'retail' | 'commercial';
-type ListName = 'holiday' | 'regular';
+type ListName = 'holiday' | 'regular' | 'january';
 
 interface Quad {
   retailHoliday: number;
@@ -32,17 +39,19 @@ interface FlatRow {
   retailRegular: number;
   commercialHoliday?: number;
   commercialRegular?: number;
+  /** Retail base from Federal Register 2026-24730. Absent when that text has no dollar. */
+  retailJanuary?: number;
 }
 
 /** Cents read from the two Notice 123 pages on 2026-12-08. */
 const FLAT: readonly FlatRow[] = [
-  { id: 'pm-fre', name: 'Priority Mail Flat Rate Envelope', retailHoliday: 1390, retailRegular: 1290, commercialHoliday: 1197, commercialRegular: 1112 },
-  { id: 'pm-legal-fre', name: 'Priority Mail Legal Flat Rate Envelope', retailHoliday: 1425, retailRegular: 1325, commercialHoliday: 1251, commercialRegular: 1166 },
-  { id: 'pm-padded-fre', name: 'Priority Mail Padded Flat Rate Envelope', retailHoliday: 1500, retailRegular: 1400, commercialHoliday: 1284, commercialRegular: 1199 },
-  { id: 'pm-small-frb', name: 'Priority Mail Small Flat Rate Box', retailHoliday: 1465, retailRegular: 1365, commercialHoliday: 1295, commercialRegular: 1210 },
-  { id: 'pm-medium-frb', name: 'Priority Mail Medium Flat Rate Box', retailHoliday: 2580, retailRegular: 2480, commercialHoliday: 2202, commercialRegular: 2117 },
-  { id: 'pm-large-frb', name: 'Priority Mail Large Flat Rate Box', retailHoliday: 3610, retailRegular: 3400, commercialHoliday: 3275, commercialRegular: 3100 },
-  { id: 'pm-apo-frb', name: 'Priority Mail APO/FPO/DPO Flat Rate Box', retailHoliday: 3465, retailRegular: 3255, commercialHoliday: 3134, commercialRegular: 2959 },
+  { id: 'pm-fre', name: 'Priority Mail Flat Rate Envelope', retailHoliday: 1390, retailRegular: 1290, commercialHoliday: 1197, commercialRegular: 1112, retailJanuary: 1265 },
+  { id: 'pm-legal-fre', name: 'Priority Mail Legal Flat Rate Envelope', retailHoliday: 1425, retailRegular: 1325, commercialHoliday: 1251, commercialRegular: 1166, retailJanuary: 1295 },
+  { id: 'pm-padded-fre', name: 'Priority Mail Padded Flat Rate Envelope', retailHoliday: 1500, retailRegular: 1400, commercialHoliday: 1284, commercialRegular: 1199, retailJanuary: 1370 },
+  { id: 'pm-small-frb', name: 'Priority Mail Small Flat Rate Box', retailHoliday: 1465, retailRegular: 1365, commercialHoliday: 1295, commercialRegular: 1210, retailJanuary: 1340 },
+  { id: 'pm-medium-frb', name: 'Priority Mail Medium Flat Rate Box', retailHoliday: 2580, retailRegular: 2480, commercialHoliday: 2202, commercialRegular: 2117, retailJanuary: 2430 },
+  { id: 'pm-large-frb', name: 'Priority Mail Large Flat Rate Box', retailHoliday: 3610, retailRegular: 3400, commercialHoliday: 3275, commercialRegular: 3100, retailJanuary: 3335 },
+  { id: 'pm-apo-frb', name: 'Priority Mail APO/FPO/DPO Flat Rate Box', retailHoliday: 3465, retailRegular: 3255, commercialHoliday: 3134, commercialRegular: 2959, retailJanuary: 3200 },
   { id: 'pme-fre', name: 'Priority Mail Express Flat Rate Envelope', retailHoliday: 3825, retailRegular: 3590, commercialHoliday: 3346, commercialRegular: 3111 },
   { id: 'letter-stamped', name: '1 oz stamped letter', retailHoliday: 82, retailRegular: 82 },
   { id: 'letter-metered', name: '1 oz metered letter', retailHoliday: 78, retailRegular: 78 },
@@ -97,7 +106,7 @@ const ZONE_SHEETS: readonly ZoneSheet[] = [
   { service: 'Priority Mail', weight: '1 lb', zones: PM_1LB },
 ];
 
-export type PostageKind = 'holiday' | 'regular' | 'diff' | 'total' | 'change' | 'letters' | 'role';
+export type PostageKind = 'holiday' | 'regular' | 'january' | 'diff' | 'total' | 'change' | 'letters' | 'role';
 
 export interface PostageQuote {
   id: string;
@@ -120,13 +129,17 @@ function checked(): string {
 }
 
 function sources(which: ListName | 'both'): string {
+  if (which === 'january') {
+    return `From ${JANUARY_PAGE}. Fuel surcharge from ${FUEL_PAGE}. The January 2027 price file is still marked Proposed at ${PRICE_INDEX}. Checked ${checked()}.`;
+  }
   const lists = which === 'regular'
     ? `${REGULAR_PAGE} and ${HOLIDAY_PAGE}`
     : `${HOLIDAY_PAGE} and ${REGULAR_PAGE}`;
   return `From ${lists}. The holiday window ends at 12 a.m. CT on Jan 17, 2027, from ${HOLIDAY_NEWS}. Checked ${checked()}.`;
 }
 
-function quadCents(quad: Quad, role: Role, list: ListName): number {
+function quadCents(quad: Quad, role: Role, list: ListName): number | undefined {
+  if (list === 'january') return undefined;
   switch (role) {
     case 'retail':
       return list === 'holiday' ? quad.retailHoliday : quad.retailRegular;
@@ -140,13 +153,15 @@ function quadCents(quad: Quad, role: Role, list: ListName): number {
 }
 
 function flatCents(row: FlatRow, role: Role, list: ListName): number | undefined {
-  switch (role) {
-    case 'retail':
-      return list === 'holiday' ? row.retailHoliday : row.retailRegular;
-    case 'commercial':
-      return list === 'holiday' ? row.commercialHoliday : row.commercialRegular;
+  switch (list) {
+    case 'holiday':
+      return role === 'retail' ? row.retailHoliday : row.commercialHoliday;
+    case 'regular':
+      return role === 'retail' ? row.retailRegular : row.commercialRegular;
+    case 'january':
+      return role === 'retail' ? row.retailJanuary : undefined;
     default: {
-      const unreachable: never = role;
+      const unreachable: never = list;
       return unreachable;
     }
   }
@@ -171,11 +186,25 @@ function listWord(list: ListName): string {
       return `holiday price (${HOLIDAY_WINDOW})`;
     case 'regular':
       return `regular price (${REGULAR_LIST})`;
+    case 'january':
+      return 'January 17, 2027 retail base';
     default: {
       const unreachable: never = list;
       return unreachable;
     }
   }
+}
+
+/** Exact base × 1.11. Trailing zeros are dropped. This is not a posted price. */
+function computedAllIn(cents: number): string {
+  const milli = cents * 111;
+  const whole = Math.floor(milli / 10000);
+  const frac = String(milli % 10000).padStart(4, '0').replace(/0+$/, '');
+  return `$${whole}.${frac}`;
+}
+
+function januaryBody(name: string, base: number): string {
+  return `The January 17, 2027 retail base of a ${name} is ${money(base)}. The 11.00% fuel surcharge is separate, for January 17, 2027 through January 23, 2027, on retail and commercial package pieces. Computed: ${money(base)} × 1.11 = ${computedAllIn(base)}. That computed amount is not a posted price. USPS has not published the rounding. Postal Explorer still marks the January 2027 price file Proposed, revised November 12, 2026. The Federal Register effective date is January 17, 2027, Governors' Decision No. 26-8. This is not the July 12, 2026 price.`;
 }
 
 function fourPrices(quad: Quad): string {
@@ -191,25 +220,52 @@ function flatPrices(row: FlatRow): string {
   return `${retail} The commercial holiday price is ${money(row.commercialHoliday)}. The commercial regular price is ${money(row.commercialRegular)}.`;
 }
 
+function januaryLines(): string[] {
+  const products = FLAT.filter((row) => row.retailJanuary !== undefined).map((row) => {
+    const base = row.retailJanuary!;
+    return `Starting January 17, 2027, ${row.name}: ${januaryBody(row.name, base)} ${sources('january')}`;
+  });
+  const stamp = `Starting January 17, 2027, 1 oz stamped letter: No. The November 12, 2026 newsroom post says no changes are made to the price of stamps. The retail price stays ${money(82)}. There is no fuel surcharge on a letter. From ${STAMP_NEWS}. Fuel surcharge from ${FUEL_PAGE}. Checked ${checked()}.`;
+  return [...products, stamp];
+}
+
 export function postagePageLines(): string[] {
   const flats = FLAT.map((row) => `${row.name}: ${flatPrices(row)} ${sources('both')}`);
   const zones = ZONE_SHEETS.flatMap((sheet) => sheet.zones.map((quad, index) => {
     const zone = index + 1;
     return `USPS ${sheet.service}, ${sheet.weight}, Zone ${zone}: ${fourPrices(quad)} ${sources('both')}`;
   }));
-  return [...flats, ...zones];
+  return [...flats, ...zones, ...januaryLines()];
 }
 
 export function postageAsk(query: string): boolean {
-  return /\b(?:usps|postage|stamps?|stamped|metered|postcard|flat rate|priority mail|ground advantage|nonmachinable|first-class|forever stamp|additional ounce|extra ounce|commercial|click-n-ship|click n ship|online label)\b/i.test(query);
+  return /\b(?:usps|postage|stamps?|stamped|metered|postcard|flat rate|priority mail|ground advantage|nonmachinable|first-class|forever stamp|additional ounce|extra ounce|commercial|click-n-ship|click n ship|online label|fuel surcharge|january\s+17)\b/i.test(query);
+}
+
+function wantsJanuary(query: string): boolean {
+  if (/\b(?:until|before)\s+january\s+17\b/i.test(query)) return false;
+  return /\b(?:starting|from|after|on)\s+january\s+17\b/i.test(query)
+    || /\bjanuary\s+17,?\s+2027\b/i.test(query);
 }
 
 function wantsRegular(query: string): boolean {
+  if (wantsJanuary(query)) return false;
   return /\bregular\b/i.test(query)
     || /\bjuly\s*12\b/i.test(query)
     || /\bnon-holiday\b/i.test(query)
-    || /\bafter\s+january\s+17\b/i.test(query)
-    || /\bon\s+january\s+17\b/i.test(query);
+    || /\bbefore the holiday\b/i.test(query);
+}
+
+function wantsAllIn(query: string): boolean {
+  if (/\b(?:does|is|whether)\b/i.test(query) && /\binclude/i.test(query)) return false;
+  return (/\binclud(?:e|ed|ing)\b/i.test(query) && /\b(?:fuel|surcharge)\b/i.test(query))
+    || /\ball-in\b/i.test(query)
+    || /\bwith the fuel surcharge\b/i.test(query);
+}
+
+function wantsFuelOnly(query: string): boolean {
+  return /\bfuel surcharge\b/i.test(query)
+    && !/\b(?:flat rate|ground advantage|priority mail|envelope|box|stamp|letter|postcard)\b/i.test(query);
 }
 
 function wantsCommercial(query: string): boolean {
@@ -352,6 +408,12 @@ function productAsked(query: string): Found {
 }
 
 export function postageMissing(query: string): string {
+  if (wantsJanuary(query)) {
+    if (wantsCommercial(query)) return 'That commercial January 17, 2027 price is not in the checked list. There is no price.';
+    const found = productAsked(query);
+    if (found.kind === 'zone') return 'That January 17, 2027 weight and zone are not in the checked list. There is no price.';
+    return 'That January 17, 2027 price is not in the checked list. There is no price.';
+  }
   if (wantsCommercial(query) && !wantsRoleGap(query)) {
     const found = productAsked(query);
     if (found.kind === 'flat' && found.row.commercialHoliday === undefined) {
@@ -362,6 +424,89 @@ export function postageMissing(query: string): string {
   const weight = weightAsked(query);
   if (zone !== undefined || weight === 'other') return 'That weight and zone are not in the checked list. There is no price.';
   return 'That postage product is not in the checked list. There is no price.';
+}
+
+function fuelQuote(): PostageQuote {
+  return {
+    id: 'fuel-surcharge',
+    kind: 'january',
+    heroCents: 1100,
+    hero: '11.00%',
+    plan: 'fuel surcharge, separate',
+    sentence: 'The fuel surcharge begins January 17, 2027. For January 17, 2027 through January 23, 2027, Priority Mail Express and Priority Mail are 11.00%, and USPS Ground Advantage and Parcel Select are 11.00%. It is assessed on retail and commercial package pieces. It is not added to a letter. From ' + FUEL_PAGE + '. Checked ' + checked() + '.',
+    url: FUEL_PAGE,
+  };
+}
+
+function januaryQuote(query: string, found: Found): PostageQuote | undefined {
+  if (wantsCommercial(query)) return undefined;
+  if (found.kind === 'flat' && found.row.id === 'postcard') {
+    return {
+      id: 'postcard',
+      kind: 'january',
+      heroCents: found.row.retailHoliday,
+      hero: money(found.row.retailHoliday),
+      plan: 'unchanged',
+      sentence: `No. The November 12, 2026 newsroom post says no changes are made to the price of stamps. The postcard stays ${money(found.row.retailHoliday)}. There is no fuel surcharge on a postcard. From ${STAMP_NEWS}. Fuel surcharge from ${FUEL_PAGE}. Checked ${checked()}.`,
+      url: STAMP_NEWS,
+    };
+  }
+  if (found.kind === 'letters' || (found.kind === 'flat' && (found.row.id === 'letter-stamped' || found.row.id === 'letter-metered'))) {
+    const stamped = findFlat('letter-stamped')!;
+    const metered = findFlat('letter-metered')!;
+    return {
+      id: found.kind === 'letters' ? 'letters' : found.row.id,
+      kind: 'january',
+      heroCents: stamped.retailHoliday,
+      hero: money(stamped.retailHoliday),
+      plan: 'unchanged',
+      sentence: `No. The November 12, 2026 newsroom post says no changes are made to the price of stamps. The 1 oz stamped letter stays ${money(stamped.retailHoliday)}. The 1 oz metered letter stays ${money(metered.retailHoliday)}. There is no fuel surcharge on a letter. From ${STAMP_NEWS}. Fuel surcharge from ${FUEL_PAGE}. Checked ${checked()}.`,
+      url: STAMP_NEWS,
+    };
+  }
+  if (found.kind !== 'flat' || found.row.retailJanuary === undefined) return undefined;
+  const base = found.row.retailJanuary;
+  const count = piecesAsked(query);
+  if (count !== undefined && !wantsAllIn(query)) {
+    const total = base * count;
+    return {
+      id: found.row.id,
+      kind: 'total',
+      heroCents: total,
+      hero: money(total),
+      plan: `${count} pieces`,
+      sentence: `Computed: ${count} × ${money(base)} = ${money(total)}. Each figure is the January 17, 2027 retail base, not the July 12, 2026 price. The 11.00% fuel surcharge is separate and is not in this total. ${sources('january')}`,
+      url: JANUARY_PAGE,
+    };
+  }
+  if (wantsAllIn(query)) {
+    const allIn = computedAllIn(base);
+    return {
+      id: found.row.id,
+      kind: 'total',
+      heroCents: base,
+      hero: allIn,
+      plan: 'computed, not a posted price',
+      sentence: `Computed: ${money(base)} × 1.11 = ${allIn}. The January 17, 2027 retail base is ${money(base)}. The 11.00% fuel surcharge is separate, for January 17, 2027 through January 23, 2027. That computed amount is not a posted price. USPS has not published the rounding. This is not the July 12, 2026 price. ${sources('january')}`,
+      url: JANUARY_PAGE,
+    };
+  }
+  const lead = wantsSurchargeQuestion(query)
+    ? `No. ${januaryBody(found.row.name, base)}`
+    : januaryBody(found.row.name, base);
+  return {
+    id: found.row.id,
+    kind: 'january',
+    heroCents: base,
+    hero: money(base),
+    plan: 'January 17, 2027 retail base',
+    sentence: `${lead} ${sources('january')}`,
+    url: JANUARY_PAGE,
+  };
+}
+
+function wantsSurchargeQuestion(query: string): boolean {
+  return /\b(?:include|included|including|surcharge)\b/i.test(query);
 }
 
 function quoteFromUnit(id: string, name: string, role: Role, list: ListName, unit: number, detail: string): PostageQuote {
@@ -378,8 +523,10 @@ function quoteFromUnit(id: string, name: string, role: Role, list: ListName, uni
 }
 
 export function postageQuote(query: string): PostageQuote | undefined {
+  if (wantsFuelOnly(query)) return fuelQuote();
   const found = productAsked(query);
   if (found.kind === 'missing') return undefined;
+  if (wantsJanuary(query)) return januaryQuote(query, found);
   const list: ListName = wantsRegular(query) ? 'regular' : 'holiday';
   const role: Role = wantsCommercial(query) ? 'commercial' : 'retail';
   const count = piecesAsked(query);
