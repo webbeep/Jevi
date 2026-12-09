@@ -1,5 +1,5 @@
 {
   "version": 1,
-  "include": ["/", "/about", "/privacy", "/terms", "/free-ai-search/*", "/google-ai-mode-alternative/*", "/api/*", "/a/*", "/og/*", "/sitemap", "/sitemap.xml", "/vs", "/price", "/price/*", "/check", "/llms.txt", "/data", "/data/*", "/cancel/*", "/how/*"],
+  "include": ["/", "/about", "/privacy", "/terms", "/free-ai-search/*", "/google-ai-mode-alternative/*", "/api/*", "/a/*", "/og/*", "/sitemap", "/sitemap.xml", "/vs", "/price", "/price/*", "/cards", "/seats", "/seats/*", "/domains", "/domains.md", "/postage", "/postage.md", "/changes", "/changes/*", "/traps", "/traps/*", "/check", "/llms.txt", "/data", "/data/*", "/cancel/*", "/how/*"],
   "exclude": []
 }

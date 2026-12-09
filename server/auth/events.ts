@@ -69,7 +69,7 @@ function cleanProps(value: unknown): unknown {
 function clickProps(value: Record<string, unknown> | null): string | null {
   const slug = typeof value?.slug === 'string' ? value.slug.toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 80) : '';
   const vendor = typeof value?.vendor === 'string' ? value.vendor.toLowerCase().replace(/[^a-z0-9.-]/g, '').slice(0, 80) : '';
-  const where = value?.where === 'price' || value?.where === 'card' ? value.where : '';
+  const where = value?.where === 'price' || value?.where === 'card' || value?.where === 'cards' ? value.where : '';
   if (!slug && !vendor) return null;
   return JSON.stringify({ slug, vendor, where });
 }
