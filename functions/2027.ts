@@ -48,7 +48,7 @@ export const onRequestGet: PagesFunction = async ({ request }) => {
   <h1>2027 changes</h1>
   <p class="lead">Dollar changes whose Federal Register abstract states one figure and the next. A 2026, current, or today question uses the old figure and names the date it changes. A 2027 question uses the new figure. Each row names the publication date and the document.</p>
   ${articles}
-  <p class="foot"><a href="/postage">Postage</a> · <a href="/2027.md">Markdown</a> · <a href="/llms.txt">llms.txt</a></p>
+  <p class="foot"><a href="/postage">Postage</a> · <a href="/changes">72-hour changes</a> · <a href="/2027.md">Markdown</a> · <a href="/llms.txt">llms.txt</a></p>
 </main>
 </body>
 </html>`;

@@ -1,4 +1,5 @@
 import { changeLine, listPriceChanges } from '../../server/priceChanges';
+import { deskPageLines } from '../../shared/desk72';
 import type { PriceChange } from '../../shared/priceChange';
 import type { Env } from '../../server/util';
 
@@ -18,6 +19,17 @@ function escapeXml(value: string): string {
 }
 
 function page(origin: string, changes: PriceChange[]): Response {
+  const lines = deskPageLines();
+  const faq = {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: lines.map((line) => ({
+      '@type': 'Question',
+      name: line.slice(0, line.indexOf(':') > 0 ? line.indexOf(':') : 80),
+      acceptedAnswer: { '@type': 'Answer', text: line },
+    })),
+  };
+  const fresh = lines.map((line) => `<article><p>${escapeHtml(line)}</p></article>`).join('\n');
   const rows = changes.map((change) => `<article>
   <p>${escapeHtml(changeLine(change))}</p>
   <p class="src"><a href="${origin}/changes/${escapeHtml(change.slug)}">permalink</a> · <a href="${escapeHtml(change.vendorUrl)}">vendor page</a> · <a href="${escapeHtml(change.archiveUrl)}">archived page, ${escapeHtml(change.archiveDay)}</a></p>
@@ -30,11 +42,13 @@ function page(origin: string, changes: PriceChange[]): Response {
 <title>Price changes</title>
 <link rel="canonical" href="${origin}/changes">
 <link rel="alternate" type="application/rss+xml" title="Price changes" href="${origin}/changes/feed.xml">
-<meta name="description" content="Vendor prices, limits, and billing terms that moved. The old figure is an archived page. The new figure is the vendor page.">
+<meta name="description" content="Federal Register figures from the last 72 hours, then the vendor ledger.">
+<script type="application/ld+json">${JSON.stringify(faq).replace(/</g, '\\u003c')}</script>
 <style>
   body { margin: 0; background: #f6f5f2; color: #1c1b19; font: 16px/1.45 ui-sans-serif, system-ui, sans-serif; }
   main { max-width: 720px; margin: 0 auto; padding: 32px 20px 64px; }
   h1 { font-size: 22px; font-weight: 600; margin: 0 0 8px; }
+  h2 { font-size: 16px; font-weight: 600; margin: 28px 0 8px; }
   .lead { margin: 0 0 28px; color: #6b6862; }
   article { margin: 0 0 22px; }
   p { margin: 0 0 4px; }
@@ -46,9 +60,12 @@ function page(origin: string, changes: PriceChange[]): Response {
 <body>
 <main>
   <h1>Price changes</h1>
+  <p class="lead">Federal Register figures filed or published in the last 72 hours, newest first. A sentence names the filing, the publication date, and the effective date.</p>
+  ${fresh}
+  <h2>Vendor ledger</h2>
   <p class="lead">One sentence per change. The old figure is an archived page. The new figure is the vendor page.</p>
   ${rows}
-  <p class="foot"><a href="/changes/feed.xml">RSS</a> · <a href="/changes/feed.json">JSON</a> · <a href="/price">Prices</a> · <a href="/cards">Card fees</a> · <a href="/traps">Price traps</a></p>
+  <p class="foot"><a href="/changes.md">Markdown</a> · <a href="/changes/feed.xml">RSS</a> · <a href="/changes/feed.json">JSON</a> · <a href="/2027">2027 changes</a> · <a href="/postage">Postage</a> · <a href="/price">Prices</a> · <a href="/cards">Card fees</a> · <a href="/traps">Price traps</a></p>
 </main>
 </body>
 </html>`;
