@@ -525,7 +525,10 @@ function quoteFromUnit(id: string, name: string, role: Role, list: ListName, uni
 export function postageQuote(query: string): PostageQuote | undefined {
   if (wantsFuelOnly(query)) return fuelQuote();
   const found = productAsked(query);
-  if (found.kind === 'missing') return undefined;
+  if (found.kind === 'missing') {
+    if (/\bfuel surcharge\b/i.test(query)) return fuelQuote();
+    return undefined;
+  }
   if (wantsJanuary(query)) return januaryQuote(query, found);
   const list: ListName = wantsRegular(query) ? 'regular' : 'holiday';
   const role: Role = wantsCommercial(query) ? 'commercial' : 'retail';

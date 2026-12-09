@@ -122,6 +122,9 @@ test('commercial and zone cells stay on the cell that was read', () => {
   const fuel = postageQuote('What is the USPS fuel surcharge?');
   assert.equal(fuel?.hero, '11.00%');
   assert.equal(fuel?.url, FUEL_PAGE);
+  const fuelMail = postageQuote('What is the USPS fuel surcharge for Priority Mail from January 17, 2027 through January 23, 2027?');
+  assert.equal(fuelMail?.hero, '11.00%');
+  assert.match(fuelMail!.sentence, /Priority Mail Express and Priority Mail are 11\.00%/);
   const until = postageQuote('How much is a Priority Mail flat rate envelope until January 17?');
   assert.equal(until?.hero, '$13.90');
   const line = postagePageLines().find((item) => item.startsWith('Starting January 17, 2027, Priority Mail Flat Rate Envelope:'));
