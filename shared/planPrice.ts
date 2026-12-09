@@ -384,6 +384,16 @@ export function planPageLines(): string[] {
   return ROWS.map((row) => row.sentence);
 }
 
+/** Stored sentences whose official page is on this host. */
+export function planLinesForHost(host: string): string[] {
+  const name = host.toLowerCase().replace(/^www\./, '');
+  if (!name) return [];
+  return ROWS.filter((row) => {
+    const page = new URL(row.url).hostname.toLowerCase().replace(/^www\./, '');
+    return page === name || page.endsWith(`.${name}`) || name.endsWith(`.${page}`);
+  }).map((row) => row.sentence);
+}
+
 /** Official page, then the phrases that page has to contain. */
 export function planNeedles(): { url: string; needles: readonly string[] }[] {
   const grouped = new Map<string, Set<string>>();
