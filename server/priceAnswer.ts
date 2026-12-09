@@ -8,6 +8,7 @@ import type { PricePage } from '../shared/pricePage';
 import { billingViews, checkedLabel, moneyText as groupedMoney, planBase, planSentence, type BillingView } from '../shared/pricePage';
 import { aiTermAsk, aiTermMissing, aiTermQuote, aiTermSentence, compareAsk, compareHeroCents, compareMissing, compareQuote, compareSentence, domainAsk, domainMissing, domainQuote, domainSentence, AI_PAGE, PORKBUN_URL } from '../shared/domainPrice';
 import { registrarAsk, registrarMissing, registrarQuote, NAMECHEAP_DOMAINS } from '../shared/registrarPrice';
+import { chainAsk, chainQuote } from '../shared/superseded';
 import { deskAsk, deskQuote } from '../shared/desk72';
 import { freshAsk, freshMissing, freshQuote } from '../shared/fresh2027';
 import { postageAsk, postageMissing, postageQuote, HOLIDAY_PAGE } from '../shared/postage';
@@ -292,6 +293,22 @@ export async function serveVerifiedPrice(
   started: number,
   waitUntil?: (promise: Promise<unknown>) => void,
 ): Promise<boolean> {
+  if (chainAsk(query)) {
+    const quote = chainQuote(query);
+    if (quote) {
+      const reply: PriceReply = {
+        product: quote.name,
+        plan: quote.plan,
+        hero: quote.hero,
+        caption: quote.sentence,
+        url: quote.url,
+        source: 'federalregister.gov',
+      };
+      emitPrice(send, query, reply);
+      finish(send, reply, started, false);
+      return true;
+    }
+  }
   if (deskAsk(query)) {
     const quote = deskQuote(query);
     if (quote) {
