@@ -1,0 +1,49 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { FACT_CACHE_EPOCH, factCachePath, factCacheRequest, factCacheStatus, factCacheStore } from '../server/factCache.ts';
+
+test('fact cache covers the public fact paths and not the ask path', () => {
+  assert.equal(factCachePath('/cards'), true);
+  assert.equal(factCachePath('/llms.txt'), true);
+  assert.equal(factCachePath('/traps'), true);
+  assert.equal(factCachePath('/seats'), true);
+  assert.equal(factCachePath('/seats/wrike'), true);
+  assert.equal(factCachePath('/seats/help-scout.md'), true);
+  assert.equal(factCachePath('/seats/'), false);
+  assert.equal(factCachePath('/domains'), true);
+  assert.equal(factCachePath('/domains.md'), true);
+  assert.equal(factCachePath('/postage'), true);
+  assert.equal(factCachePath('/postage.md'), true);
+  assert.equal(factCachePath('/2027'), true);
+  assert.equal(factCachePath('/2027.md'), true);
+  assert.equal(factCachePath('/changes'), true);
+  assert.equal(factCachePath('/changes.md'), true);
+  assert.equal(factCachePath('/superseded'), true);
+  assert.equal(factCachePath('/superseded.md'), true);
+  assert.equal(factCachePath('/changes/feed.xml'), false);
+  assert.equal(factCachePath('/price/chase-freedom-flex-annual-fee'), true);
+  assert.equal(factCachePath('/price'), false);
+  assert.equal(factCachePath('/price/chase-freedom-flex-annual-fee.md'), false);
+  assert.equal(factCachePath('/api/stream'), false);
+  assert.equal(factCachePath('/'), false);
+});
+
+test('the cache key includes the epoch and the host', () => {
+  const live = factCacheRequest('/cards', 'zo.fyi');
+  const preview = factCacheRequest('/cards', '66584189.zo2.pages.dev');
+  assert.equal(live.method, 'GET');
+  assert.equal(new URL(live.url).searchParams.get('epoch'), FACT_CACHE_EPOCH);
+  assert.equal(new URL(live.url).searchParams.get('host'), 'zo.fyi');
+  assert.notEqual(live.url, preview.url);
+});
+
+test('a stored body omits the hit mark and a served response names HIT or MISS', async () => {
+  const page = new Response('same body', { headers: { 'content-type': 'text/html', 'cache-control': 'public, max-age=600' } });
+  const stored = factCacheStore(page.clone());
+  assert.equal(await stored.text(), 'same body');
+  assert.equal(stored.headers.get('x-zo-fact-cache'), null);
+  assert.equal(stored.headers.get('cache-tag'), 'zo-fact');
+  const miss = factCacheStatus(page, 'MISS');
+  assert.equal(miss.headers.get('x-zo-fact-cache'), 'MISS');
+  assert.equal(await miss.text(), 'same body');
+});
