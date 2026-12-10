@@ -1,0 +1,212 @@
+[
+  {
+    "id": "1",
+    "question": "What is the Linear Free plan price on the Linear pricing page?",
+    "gold_answer": "$0",
+    "gold_url": "https://linear.app/pricing",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "2",
+    "question": "What is the Linear Basic price per user per month on the Linear pricing page?",
+    "gold_answer": "$10 per user/month",
+    "gold_url": "https://linear.app/pricing",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "3",
+    "question": "What is the Linear Business price per user per month on the Linear pricing page?",
+    "gold_answer": "$16 per user/month",
+    "gold_url": "https://linear.app/pricing",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "4",
+    "question": "What is the GitHub Team price per user per month on the GitHub pricing page?",
+    "gold_answer": "$4 per user/month",
+    "gold_url": "https://github.com/pricing",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "5",
+    "question": "What is the GitHub Enterprise price per user per month on the GitHub pricing page?",
+    "gold_answer": "$21 per user/month",
+    "gold_url": "https://github.com/pricing",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "6",
+    "question": "What is the GitHub Large File Storage price per month for 50 GB on the GitHub pricing page?",
+    "gold_answer": "$5 per month",
+    "gold_url": "https://github.com/pricing",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "7",
+    "question": "What is the Sentry Team price per month on the Sentry pricing page?",
+    "gold_answer": "$29/mo",
+    "gold_url": "https://sentry.io/pricing/",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "8",
+    "question": "What is the Sentry Business price per month on the Sentry pricing page?",
+    "gold_answer": "$89/mo",
+    "gold_url": "https://sentry.io/pricing/",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "9",
+    "question": "What is the Vercel Hobby price per month on the Vercel pricing page?",
+    "gold_answer": "$0/mo",
+    "gold_url": "https://vercel.com/pricing",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "10",
+    "question": "What is the Vercel Pro price per month on the Vercel pricing page?",
+    "gold_answer": "$20/mo",
+    "gold_url": "https://vercel.com/pricing",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "11",
+    "question": "What is the Netlify Personal plan price on the Netlify pricing page?",
+    "gold_answer": "$9",
+    "gold_url": "https://www.netlify.com/pricing/",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "12",
+    "question": "What is the Airtable Team price per user per month when billed annually on the Airtable pricing page?",
+    "gold_answer": "$20/user/month",
+    "gold_url": "https://www.airtable.com/pricing",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "13",
+    "question": "What is the Airtable Business price per user per month when billed annually on the Airtable pricing page?",
+    "gold_answer": "$45/user/month",
+    "gold_url": "https://www.airtable.com/pricing",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "14",
+    "question": "What is the Twenty CRM Pro price per user per month on the Twenty pricing page?",
+    "gold_answer": "$9/user/month",
+    "gold_url": "https://twenty.com/pricing",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "15",
+    "question": "What is the Twenty CRM Organization price per user per month on the Twenty pricing page?",
+    "gold_answer": "$39/user/month",
+    "gold_url": "https://twenty.com/pricing",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "16",
+    "question": "What is the Turso Free plan price per month on the Turso pricing page?",
+    "gold_answer": "$0/month",
+    "gold_url": "https://turso.tech/pricing",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "17",
+    "question": "What is the Turso Developer price per month on the Turso pricing page?",
+    "gold_answer": "$4.99/month",
+    "gold_url": "https://turso.tech/pricing",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "18",
+    "question": "What is the beehiiv Free plan price on the beehiiv pricing page?",
+    "gold_answer": "$0",
+    "gold_url": "https://www.beehiiv.com/pricing",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "19",
+    "question": "What is the beehiiv Lite price per month on the beehiiv pricing page?",
+    "gold_answer": "$49/mo",
+    "gold_url": "https://www.beehiiv.com/pricing",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "20",
+    "question": "What is the beehiiv Pro price per month on the beehiiv pricing page?",
+    "gold_answer": "$95/mo",
+    "gold_url": "https://www.beehiiv.com/pricing",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "21",
+    "question": "What is the Front Starter price per seat per month on the Front pricing page?",
+    "gold_answer": "$25/seat/mo",
+    "gold_url": "https://front.com/pricing",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "22",
+    "question": "What is the Front Professional price per seat per month on the Front pricing page?",
+    "gold_answer": "$65/seat/mo",
+    "gold_url": "https://front.com/pricing",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "23",
+    "question": "What is the Front Enterprise price per seat per month on the Front pricing page?",
+    "gold_answer": "$105/seat/mo",
+    "gold_url": "https://front.com/pricing",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "24",
+    "question": "What is the Loom Starter price on the Loom pricing page?",
+    "gold_answer": "$0",
+    "gold_url": "https://www.loom.com/pricing",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "25",
+    "question": "What price does Loom state per user per month for unlimited videos and basic editing?",
+    "gold_answer": "$18 per user/month",
+    "gold_url": "https://www.loom.com/pricing",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "26",
+    "question": "What price does Loom state per user per month for videos edited with Loom AI?",
+    "gold_answer": "$24 per user/month",
+    "gold_url": "https://www.loom.com/pricing",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "27",
+    "question": "What is the Calendly Standard Notetaker price per seat per month on the Calendly pricing page?",
+    "gold_answer": "$10/seat/mo",
+    "gold_url": "https://calendly.com/pricing",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "28",
+    "question": "What is the Calendly Teams Notetaker price per seat per month on the Calendly pricing page?",
+    "gold_answer": "$16/seat/mo",
+    "gold_url": "https://calendly.com/pricing",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "29",
+    "question": "What is the GitLab Premium price per user per month billed annually on the GitLab pricing page?",
+    "gold_answer": "$29 per user/month, billed annually",
+    "gold_url": "https://about.gitlab.com/pricing/",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "30",
+    "question": "What is the Front AI assistant add-on price per seat per month on the Front pricing page?",
+    "gold_answer": "$20/seat/month",
+    "gold_url": "https://front.com/pricing",
+    "as_of": "2026-12-09"
+  }
+]

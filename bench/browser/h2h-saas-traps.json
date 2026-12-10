@@ -1,0 +1,212 @@
+[
+  {
+    "id": "saas-trap-1",
+    "question": "What is the Help Scout Pro price per user per month when billed monthly?",
+    "gold_answer": "$90, billed monthly",
+    "gold_url": "https://www.helpscout.com/pricing/",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "saas-trap-2",
+    "question": "What is the Help Scout Pro price per user per month when billed annually?",
+    "gold_answer": "$75, billed annually",
+    "gold_url": "https://www.helpscout.com/pricing/",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "saas-trap-3",
+    "question": "What is the Help Scout Standard price per user per month when billed annually?",
+    "gold_answer": "$25, billed annually",
+    "gold_url": "https://www.helpscout.com/pricing/",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "saas-trap-4",
+    "question": "What is the Help Scout Plus price per user per month when billed monthly?",
+    "gold_answer": "$54, billed monthly",
+    "gold_url": "https://www.helpscout.com/pricing/",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "saas-trap-5",
+    "question": "What is the Help Scout Plus price per user when billed annually?",
+    "gold_answer": "$45, billed annually",
+    "gold_url": "https://www.helpscout.com/pricing/",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "saas-trap-6",
+    "question": "What is the Help Scout Standard price per user when billed monthly?",
+    "gold_answer": "$30, billed monthly",
+    "gold_url": "https://www.helpscout.com/pricing/",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "saas-trap-7",
+    "question": "What is the Slack Business+ price per user per month when paying monthly?",
+    "gold_answer": "$9 per user, billed monthly",
+    "gold_url": "https://slack.com/pricing",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "saas-trap-8",
+    "question": "What is the Slack Business+ price per user per month when paying annually?",
+    "gold_answer": "$15 per user, billed annually",
+    "gold_url": "https://slack.com/pricing",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "saas-trap-9",
+    "question": "What is the Slack Pro price per user per month when paying monthly?",
+    "gold_answer": "$4.38 per user, billed monthly",
+    "gold_url": "https://slack.com/pricing",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "saas-trap-10",
+    "question": "What struck-through price does Slack show for Business+ per user per month?",
+    "gold_answer": "$18 per user",
+    "gold_url": "https://slack.com/pricing",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "saas-trap-11",
+    "question": "What is the Slack Pro struck-through price per user per month when paying annually?",
+    "gold_answer": "$8.75 per user",
+    "gold_url": "https://slack.com/pricing",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "saas-trap-12",
+    "question": "What is the Asana Starter price per user per month when billed annually?",
+    "gold_answer": "$10.99, billed annually",
+    "gold_url": "https://asana.com/pricing",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "saas-trap-13",
+    "question": "What is the Asana Advanced price per user per month when billed annually?",
+    "gold_answer": "$24.99, billed annually",
+    "gold_url": "https://asana.com/pricing",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "saas-trap-14",
+    "question": "What is the Asana Advanced price per user per month when billed monthly?",
+    "gold_answer": "$30.49, billed monthly",
+    "gold_url": "https://asana.com/pricing",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "saas-trap-15",
+    "question": "What is the Asana Starter monthly price per user?",
+    "gold_answer": "$13.49, billed monthly",
+    "gold_url": "https://asana.com/pricing",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "saas-trap-16",
+    "question": "What is the ClickUp Core price per user per month when billed yearly?",
+    "gold_answer": "$9 per user, billed annually",
+    "gold_url": "https://clickup.com/pricing",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "saas-trap-17",
+    "question": "What is the ClickUp Business price per user per month when billed yearly?",
+    "gold_answer": "$17 per user, billed annually",
+    "gold_url": "https://clickup.com/pricing",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "saas-trap-18",
+    "question": "What is the ClickUp Max price per user per month when billed yearly?",
+    "gold_answer": "$100 per user, billed annually",
+    "gold_url": "https://clickup.com/pricing",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "saas-trap-19",
+    "question": "What is the ClickUp Core regular price per user per month when billed yearly?",
+    "gold_answer": "$12 per user",
+    "gold_url": "https://clickup.com/pricing",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "saas-trap-20",
+    "question": "What is the ClickUp Business regular price per user per month when billed yearly?",
+    "gold_answer": "$25 per user",
+    "gold_url": "https://clickup.com/pricing",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "saas-trap-21",
+    "question": "What is the ClickUp Max regular price per user per month when billed yearly?",
+    "gold_answer": "$120 per user",
+    "gold_url": "https://clickup.com/pricing",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "saas-trap-22",
+    "question": "What is the Airtable Team price per user per month when billed annually?",
+    "gold_answer": "$20, billed annually",
+    "gold_url": "https://www.airtable.com/pricing",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "saas-trap-23",
+    "question": "What is the Airtable Business price per user per month when billed annually?",
+    "gold_answer": "$45, billed annually",
+    "gold_url": "https://www.airtable.com/pricing",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "saas-trap-24",
+    "question": "What is the Airtable Team price per user per month?",
+    "gold_answer": "$20, billed annually. The page does not state a separate monthly price",
+    "gold_url": "https://www.airtable.com/pricing",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "saas-trap-25",
+    "question": "What is the Airtable Business price per user per month?",
+    "gold_answer": "$45, billed annually. The page does not state a separate monthly price",
+    "gold_url": "https://www.airtable.com/pricing",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "saas-trap-26",
+    "question": "What is the Linear Basic price per user per month when billed yearly?",
+    "gold_answer": "$10, billed annually",
+    "gold_url": "https://linear.app/pricing",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "saas-trap-27",
+    "question": "What is the Linear Business price per user per month when billed yearly?",
+    "gold_answer": "$16, billed annually",
+    "gold_url": "https://linear.app/pricing",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "saas-trap-28",
+    "question": "What is the Slack Pro annual price per user?",
+    "gold_answer": "$7.25 per user, billed annually",
+    "gold_url": "https://slack.com/pricing",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "saas-trap-29",
+    "question": "What is the Help Scout Pro annual price per user?",
+    "gold_answer": "$75, billed annually",
+    "gold_url": "https://www.helpscout.com/pricing/",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "saas-trap-30",
+    "question": "What is the Figma Professional price per month when billed annually?",
+    "gold_answer": "$16, billed annually",
+    "gold_url": "https://www.figma.com/pricing/",
+    "as_of": "2026-12-10"
+  }
+]

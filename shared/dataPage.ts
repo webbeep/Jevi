@@ -67,7 +67,7 @@ export function dataPageHtml(pages: readonly PublicPrice[], sent: boolean): stri
 <body>
 <main>
   <h1>${escapeHtml(DATA_HEADLINE)}</h1>
-  <p class="quiet">${escapeHtml(DATA_ATTRIBUTION)} The free file is <a href="/data/prices.json">JSON</a>. Bulk access can include CSV. <a href="/check">Check a price</a>.</p>
+  <p class="quiet">${escapeHtml(DATA_ATTRIBUTION)} The free file is <a href="/data/prices.json">JSON</a>. Bulk access can include CSV. <a href="/cards">Card fees</a>. <a href="/check">Check a price</a>.</p>
   <h2>Schema</h2>
   <p class="quiet">slug, product, plan, amount, period, checked</p>
   <h2>Sample</h2>
