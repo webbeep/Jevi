@@ -1,3 +1,4 @@
+import { isCrawler } from '../../shared/crawler.ts';
 import type { Env } from '../util.ts';
 import { json } from '../util.ts';
 import { deviceHash, readCookie, verifyDevice } from './device.ts';
@@ -29,6 +30,7 @@ export const EVENT_NAMES = [
   'share_click',
   'watch_price',
   'vendor_click',
+  'deals_outbound',
   'vs_open',
   'signout',
   'sync_toggle',
@@ -69,9 +71,18 @@ function cleanProps(value: unknown): unknown {
 function clickProps(value: Record<string, unknown> | null): string | null {
   const slug = typeof value?.slug === 'string' ? value.slug.toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 80) : '';
   const vendor = typeof value?.vendor === 'string' ? value.vendor.toLowerCase().replace(/[^a-z0-9.-]/g, '').slice(0, 80) : '';
-  const where = value?.where === 'price' || value?.where === 'card' ? value.where : '';
+  const where = value?.where === 'price' || value?.where === 'card' || value?.where === 'cards' ? value.where : '';
   if (!slug && !vendor) return null;
   return JSON.stringify({ slug, vendor, where });
+}
+
+/** A deals page click keeps the retailer host and whether the caller is a crawler. The question stays out. */
+function dealsClickProps(value: Record<string, unknown> | null, request: Request): string | null {
+  const raw = typeof value?.host === 'string' ? value.host.toLowerCase().replace(/^www\./, '') : '';
+  const host = raw === 'nintendo.com' || raw === 'leesa.com' ? raw : '';
+  if (!host) return null;
+  const kind = isCrawler(request.headers.get('user-agent')) ? 'crawler' : 'human';
+  return JSON.stringify({ host, kind });
 }
 
 export async function recordEvent(request: Request, env: Env): Promise<Response> {
@@ -108,6 +119,9 @@ export async function recordEvent(request: Request, env: Env): Promise<Response>
   if (name === 'vendor_click') {
     subject = await deviceHash(request.headers.get('cookie')) ?? null;
     props = clickProps(cleaned);
+  } else if (name === 'deals_outbound') {
+    subject = await deviceHash(request.headers.get('cookie')) ?? null;
+    props = dealsClickProps(cleaned, request);
   } else if (cleaned && (USAGE.has(name) || RETENTION.has(name))) {
     for (const key of Object.keys(cleaned)) {
       if (QUESTION.test(key)) delete cleaned[key];
