@@ -7,7 +7,7 @@ import { seatVendors } from '../shared/seatMath';
 import { askedPages } from '../shared/questionPage';
 import type { Env } from '../server/util';
 
-const PAGES = ['/', '/about', '/vs', '/price', '/cards', '/seats', '/domains', '/domains.md', '/postage', '/postage.md', '/2027', '/2027.md', '/changes', '/changes.md', '/changes/2027-01', '/changes/2027-01.md', '/changes/feed.xml', '/changes/feed.json', '/superseded', '/superseded.md', '/rules', '/rules.md', '/price-changes', '/price-changes.md', '/traps', '/check', '/data', '/data/prices.json', '/llms.txt', '/api', '/free-ai-search/', '/google-ai-mode-alternative/', '/privacy', '/terms'];
+const PAGES = ['/', '/about', '/vs', '/price', '/cards', '/seats', '/domains', '/domains.md', '/postage', '/postage.md', '/2027', '/2027.md', '/changes', '/changes.md', '/changes/2027-01', '/changes/2027-01.md', '/changes/feed.xml', '/changes/feed.json', '/superseded', '/superseded.md', '/rules', '/rules.md', '/price-changes', '/price-changes.md', '/traps', '/promos', '/check', '/data', '/data/prices.json', '/llms.txt', '/api', '/free-ai-search/', '/google-ai-mode-alternative/', '/privacy', '/terms'];
 
 export const onRequestGet: PagesFunction<Env> = async ({ env, request }) => {
   const origin = new URL(request.url).origin;

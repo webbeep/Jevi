@@ -15,6 +15,7 @@ import { postageAsk, postageMissing, postageQuote, HOLIDAY_PAGE } from '../share
 import { planAsk, planQuote, PLAN_CHECKED } from '../shared/planPrice';
 import { usps2027Ask, usps2027Quote, USPS_2027_CHECKED } from '../shared/usps2027';
 import { JAN_CHECKED, jan2027Ask, jan2027Quote } from '../shared/jan2027';
+import { PROMO_CHECKED, promoAsk, promoQuote } from '../shared/promoWindow';
 import { sourceStamp, type SourceStamp } from '../shared/sourceStamp';
 import { edgeAnswerStale, readEdgeAnswer, writeEdgeAnswer } from './edgeAnswer';
 import { groundAnswer } from '../shared/ground';
@@ -430,6 +431,19 @@ export async function serveVerifiedPrice(
   started: number,
   waitUntil?: (promise: Promise<unknown>) => void,
 ): Promise<boolean> {
+  if (promoAsk(query)) {
+    const quote = promoQuote(query);
+    const reply: PriceReply = {
+      product: quote.plan,
+      plan: quote.plan,
+      hero: quote.hero || undefined,
+      caption: quote.sentence,
+      url: quote.url,
+      source: hostLabel(quote.url),
+    };
+    const stamp = catalogStamp(quote.url, PROMO_CHECKED, quote.snapshot, quote.sentence);
+    return emitCatalog(send, query, reply, started, `promo:${quote.id}`, stamp, quote.snapshot);
+  }
   if (jan2027Ask(query)) {
     const quote = jan2027Quote(query);
     const reply: PriceReply = {

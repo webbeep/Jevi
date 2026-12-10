@@ -1,0 +1,162 @@
+[
+  {
+    "id": "slack-pro-promo",
+    "question": "What per-user price does Slack show for Pro during the 50% off for 3 months when paying monthly?",
+    "gold_answer": "Slack Pro, when paying monthly, is $4.38 per user per month during 50% off for 3 months. The page shows $8.75 per user per month beside that price. When paying annually the page shows $7.25 per user per month.",
+    "gold_url": "https://slack.com/pricing",
+    "as_of": "2026-12-10",
+    "figure": "$4.38"
+  },
+  {
+    "id": "slack-pro-struck",
+    "question": "What per-user price does Slack place beside the Pro 50% off for 3 months?",
+    "gold_answer": "Slack Pro, when paying monthly, is $4.38 per user per month during 50% off for 3 months. The page shows $8.75 per user per month beside that price. When paying annually the page shows $7.25 per user per month.",
+    "gold_url": "https://slack.com/pricing",
+    "as_of": "2026-12-10",
+    "figure": "$8.75"
+  },
+  {
+    "id": "slack-pro-annual",
+    "question": "What per-user price does Slack show for Pro when paying annually on the same 50% off card?",
+    "gold_answer": "Slack Pro, when paying monthly, is $4.38 per user per month during 50% off for 3 months. The page shows $8.75 per user per month beside that price. When paying annually the page shows $7.25 per user per month.",
+    "gold_url": "https://slack.com/pricing",
+    "as_of": "2026-12-10",
+    "figure": "$7.25"
+  },
+  {
+    "id": "slack-days",
+    "question": "Within how many days of creating a team does Slack say the Pro or Business+ 50% offer must be bought online?",
+    "gold_answer": "Slack says the 50% discount applies for the first 3 months from the date of the eligible upgraded plan. Pro or Business+ must be purchased online within the first 7 days of creating a team. The page does not state a calendar end date. After the Discount Period, Slack’s standard pricing applies.",
+    "gold_url": "https://slack.com/pricing",
+    "as_of": "2026-12-10",
+    "figure": "7 days"
+  },
+  {
+    "id": "slack-months",
+    "question": "For how many months does Slack say the 50% discount applies after an eligible purchase?",
+    "gold_answer": "Slack says the 50% discount applies for the first 3 months from the date of the eligible upgraded plan. Pro or Business+ must be purchased online within the first 7 days of creating a team. The page does not state a calendar end date. After the Discount Period, Slack’s standard pricing applies.",
+    "gold_url": "https://slack.com/pricing",
+    "as_of": "2026-12-10",
+    "figure": "first 3 months"
+  },
+  {
+    "id": "slack-end",
+    "question": "What calendar end date does Slack state for the Pro 50% discount?",
+    "gold_answer": "Slack says the 50% discount applies for the first 3 months from the date of the eligible upgraded plan. Pro or Business+ must be purchased online within the first 7 days of creating a team. The page does not state a calendar end date. After the Discount Period, Slack’s standard pricing applies.",
+    "gold_url": "https://slack.com/pricing",
+    "as_of": "2026-12-10",
+    "figure": "does not state a calendar end date"
+  },
+  {
+    "id": "slack-biz-promo",
+    "question": "What per-user price does Slack show for Business+ during the 50% off for 3 months when paying monthly?",
+    "gold_answer": "Slack Business+, when paying monthly, is $9 per user per month during 50% off for 3 months. The page shows $18 per user per month beside that price. When paying annually the page shows $15 per user per month.",
+    "gold_url": "https://slack.com/pricing",
+    "as_of": "2026-12-10",
+    "figure": "$9"
+  },
+  {
+    "id": "slack-biz-struck",
+    "question": "What per-user price does Slack place beside the Business+ 50% off for 3 months?",
+    "gold_answer": "Slack Business+, when paying monthly, is $9 per user per month during 50% off for 3 months. The page shows $18 per user per month beside that price. When paying annually the page shows $15 per user per month.",
+    "gold_url": "https://slack.com/pricing",
+    "as_of": "2026-12-10",
+    "figure": "$18"
+  },
+  {
+    "id": "slack-biz-annual",
+    "question": "What per-user price does Slack show for Business+ when paying annually beside the 50% off for 3 months?",
+    "gold_answer": "Slack Business+, when paying monthly, is $9 per user per month during 50% off for 3 months. The page shows $18 per user per month beside that price. When paying annually the page shows $15 per user per month.",
+    "gold_url": "https://slack.com/pricing",
+    "as_of": "2026-12-10",
+    "figure": "$15"
+  },
+  {
+    "id": "slack-after",
+    "question": "What pricing does Slack say applies after the Discount Period?",
+    "gold_answer": "Slack says the 50% discount applies for the first 3 months from the date of the eligible upgraded plan. Pro or Business+ must be purchased online within the first 7 days of creating a team. The page does not state a calendar end date. After the Discount Period, Slack’s standard pricing applies.",
+    "gold_url": "https://slack.com/pricing",
+    "as_of": "2026-12-10",
+    "figure": "standard pricing"
+  },
+  {
+    "id": "klaviyo-first",
+    "question": "What is the first-month price Klaviyo states for an eligible Marketing plan?",
+    "gold_answer": "Klaviyo Marketing: the first month is $1 for up to 5,000 active profiles. The page shows $25 per month beside it. It calls the offer limited time and does not state an end date.",
+    "gold_url": "https://www.klaviyo.com/pricing",
+    "as_of": "2026-12-10",
+    "figure": "$1"
+  },
+  {
+    "id": "klaviyo-cap",
+    "question": "Up to how many active profiles does Klaviyo include in the $1 first month of Marketing?",
+    "gold_answer": "Klaviyo Marketing: the first month is $1 for up to 5,000 active profiles. The page shows $25 per month beside it. It calls the offer limited time and does not state an end date.",
+    "gold_url": "https://www.klaviyo.com/pricing",
+    "as_of": "2026-12-10",
+    "figure": "5,000"
+  },
+  {
+    "id": "klaviyo-ongoing",
+    "question": "What monthly price does Klaviyo show beside the $1 first month for Marketing?",
+    "gold_answer": "Klaviyo Marketing: the first month is $1 for up to 5,000 active profiles. The page shows $25 per month beside it. It calls the offer limited time and does not state an end date.",
+    "gold_url": "https://www.klaviyo.com/pricing",
+    "as_of": "2026-12-10",
+    "figure": "$25"
+  },
+  {
+    "id": "klaviyo-end",
+    "question": "What end date does Klaviyo state for the $1 first-month Marketing offer?",
+    "gold_answer": "Klaviyo Marketing: the first month is $1 for up to 5,000 active profiles. The page shows $25 per month beside it. It calls the offer limited time and does not state an end date.",
+    "gold_url": "https://www.klaviyo.com/pricing",
+    "as_of": "2026-12-10",
+    "figure": "does not state an end date"
+  },
+  {
+    "id": "eleven-starter-first",
+    "question": "What is the ElevenLabs Starter first-month price?",
+    "gold_answer": "ElevenLabs Starter, billed monthly, is $1 the first month, then $6 per month. The page says that $1 first month ends December 15 and does not state a year.",
+    "gold_url": "https://elevenlabs.io/pricing",
+    "as_of": "2026-12-10",
+    "figure": "$1"
+  },
+  {
+    "id": "eleven-starter-then",
+    "question": "What does ElevenLabs say the Starter price is per month after the first month?",
+    "gold_answer": "ElevenLabs Starter, billed monthly, is $1 the first month, then $6 per month. The page says that $1 first month ends December 15 and does not state a year.",
+    "gold_url": "https://elevenlabs.io/pricing",
+    "as_of": "2026-12-10",
+    "figure": "$6"
+  },
+  {
+    "id": "eleven-starter-end",
+    "question": "What end date does ElevenLabs state next to the Starter $1 first month?",
+    "gold_answer": "ElevenLabs Starter, billed monthly, is $1 the first month, then $6 per month. The page says that $1 first month ends December 15 and does not state a year.",
+    "gold_url": "https://elevenlabs.io/pricing",
+    "as_of": "2026-12-10",
+    "figure": "December 15"
+  },
+  {
+    "id": "eleven-starter-year",
+    "question": "What yearly price does ElevenLabs show for Starter now, and what regular price is beside it?",
+    "gold_answer": "ElevenLabs Starter, billed yearly, is $60 a year. The regular price is $6 per month, the page says now $5 per month, and the yearly plan includes 2 months free.",
+    "gold_url": "https://elevenlabs.io/pricing",
+    "as_of": "2026-12-10",
+    "figure": "$5"
+  },
+  {
+    "id": "eleven-creator-month",
+    "question": "What is the ElevenLabs Creator first-month price, and the monthly price after it?",
+    "gold_answer": "ElevenLabs Creator, billed monthly, is $11 the first month, then $22 per month.",
+    "gold_url": "https://elevenlabs.io/pricing",
+    "as_of": "2026-12-10",
+    "figure": "$11"
+  },
+  {
+    "id": "eleven-creator-year",
+    "question": "What yearly price does ElevenLabs show for Creator now, and what regular price is beside it?",
+    "gold_answer": "ElevenLabs Creator, billed yearly, is $220 a year. The regular price is $22 per month, the page says now $18.33 per month, and the yearly plan includes 2 months free.",
+    "gold_url": "https://elevenlabs.io/pricing",
+    "as_of": "2026-12-10",
+    "figure": "$18.33"
+  }
+]
