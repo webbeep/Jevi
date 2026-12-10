@@ -3,7 +3,7 @@
  * A figure a primary page does not state is not stored. The Forever stamp price is one of those.
  */
 
-import { checkedLabel } from './pricePage';
+import { figuresIn } from './ground';
 
 export const JAN_CHECKED = '2026-12-10';
 
@@ -37,11 +37,9 @@ export interface JanChange {
   quote: string;
 }
 
-const CHECKED = () => checkedLabel(JAN_CHECKED);
-
 function row(change: Omit<JanChange, 'detail'> & { detail?: string }): JanChange {
   const changeText = change.prior ? `${change.prior} to ${change.next}` : change.next;
-  const detail = change.detail ?? `${change.name}: ${changeText}. Effective ${change.effectiveLabel}. From ${change.url}. Checked ${CHECKED()}.`;
+  const detail = change.detail ?? `${change.name}: ${changeText}. Effective ${change.effectiveLabel}. From ${change.url}.`;
   return { ...change, detail };
 }
 
@@ -66,9 +64,9 @@ export const JAN_CHANGES: readonly JanChange[] = [
     next: '6.0 percent',
     effective: '2027-01-17',
     effectiveLabel: 'January 17, 2027',
-    url: USPS_23595,
+    url: USPS_24730,
     tags: ['connect'],
-    quote: 'Effective Date: January 17, 2027. The prices for USPS Connect Local will increase 6.0 percent.',
+    quote: 'DATES: Effective date: January 17, 2027. For Connect Local, the average price increase is 6.0 percent.',
   }),
   row({
     id: 'usps-intl',
@@ -93,7 +91,7 @@ export const JAN_CHANGES: readonly JanChange[] = [
     url: USPS_NEWS,
     tags: ['fuel'],
     quote: 'The changes will take effect on January 17, 2027. The Postal Service will also convert the 8 percent transportation-related price change implemented in April of this year to a permanent 8 percent fuel surcharge, plus an additional 3 percent given the recent further elevation of fuel prices for a total of 11 percent. The surcharge, which will not impact international products at this time. Except for USPS Connect Local, Parcel Select pieces are subject to the Fuel Surcharge. In its initial phase, the Fuel Surcharge will be set at 11 percent. New for 2027, the Postal Service is introducing a permanent fuel surcharge, set at a flat 11 percent for all packages.',
-    detail: `USPS fuel surcharge: the April 8 percent transportation-related price change becomes a permanent 11 percent fuel surcharge, 8 percent plus 3 percent. It will not impact international products at this time. USPS Connect Local is excepted. Effective January 17, 2027. From ${USPS_NEWS}. Also ${USPS_23595}. Also ${USPS_24730}. Checked ${CHECKED()}.`,
+    detail: `USPS fuel surcharge: the April 8 percent transportation-related price change becomes a permanent 11 percent fuel surcharge, 8 percent plus 3 percent. It will not impact international products at this time. USPS Connect Local is excepted. Effective January 17, 2027. From ${USPS_NEWS}. Also ${USPS_24730}.`,
   }),
   row({
     id: 'usps-stamps',
@@ -106,7 +104,7 @@ export const JAN_CHANGES: readonly JanChange[] = [
     url: USPS_NEWS,
     tags: ['stamps'],
     quote: 'Nov. 12, 2026. No changes are made to the price of stamps. The changes will take effect on January 17, 2027.',
-    detail: `USPS stamps: no changes are made to the price of stamps. The Nov. 12, 2026 newsroom post does not state a Forever stamp price. Effective January 17, 2027. From ${USPS_NEWS}. Checked ${CHECKED()}.`,
+    detail: `USPS stamps: no changes are made to the price of stamps. The Nov. 12, 2026 newsroom post does not state a Forever stamp price. Effective January 17, 2027. From ${USPS_NEWS}.`,
   }),
   row({
     id: 'fedex-rate',
@@ -419,7 +417,7 @@ export const JAN_CHANGES: readonly JanChange[] = [
     url: IRS_NOTICE,
     tags: ['ira'],
     quote: 'Notice 2026-66. The deductible amount under section 219(b)(5)(A) for a taxable year remains $7,500.',
-    detail: `IRA contribution limit: remains $7,500. Notice 2026-66 does not state a different prior figure. From ${IRS_NOTICE}. Also ${IRS_401K}. Checked ${CHECKED()}.`,
+    detail: `IRA contribution limit: remains $7,500. Notice 2026-66 does not state a different prior figure. From ${IRS_NOTICE}. Also ${IRS_401K}.`,
   }),
   row({
     id: 'irs-ira-catch',
@@ -432,7 +430,7 @@ export const JAN_CHANGES: readonly JanChange[] = [
     url: IRS_NOTICE,
     tags: ['ira', 'catchup'],
     quote: 'The deductible amount pursuant to section 219(b)(5)(B)(ii) for individuals who have attained age 50 before the close of the taxable year remains $1,100.',
-    detail: `IRA catch-up, age 50 and over: remains $1,100. From ${IRS_NOTICE}. Also ${IRS_401K}. Checked ${CHECKED()}.`,
+    detail: `IRA catch-up, age 50 and over: remains $1,100. From ${IRS_NOTICE}. Also ${IRS_401K}.`,
   }),
   row({
     id: 'irs-simple',
@@ -469,7 +467,7 @@ export const JAN_CHANGES: readonly JanChange[] = [
     url: IRS_NOTICE,
     tags: ['simple', 'catchup'],
     quote: 'The amounts for 2027 are as follows. The limitation under section 414(v)(2)(B)(ii) for catch-up contributions to an applicable employer plan described in section 401(k)(11) or section 408(p) that generally applies for individuals aged 50 or over remains $4,000.',
-    detail: `SIMPLE catch-up, age 50 and over: remains $4,000. From ${IRS_NOTICE}. Checked ${CHECKED()}.`,
+    detail: `SIMPLE catch-up, age 50 and over: remains $4,000. From ${IRS_NOTICE}.`,
   }),
   row({
     id: 'hsa-self',
@@ -482,7 +480,7 @@ export const JAN_CHANGES: readonly JanChange[] = [
     url: IRS_HSA,
     tags: ['hsa'],
     quote: 'Rev. Proc. 2026-24. For calendar year 2027, the annual limitation on deductions under section 223(b)(2)(A) for an individual with self-only coverage under a high deductible health plan is $4,500. This revenue procedure is effective for HSAs for calendar year 2027.',
-    detail: `HSA self-only contribution limit: $4,500 for calendar year 2027. Rev. Proc. 2026-24 does not state the prior-year figure. From ${IRS_HSA}. Checked ${CHECKED()}.`,
+    detail: `HSA self-only contribution limit: $4,500 for calendar year 2027. Rev. Proc. 2026-24 does not state the prior-year figure. From ${IRS_HSA}.`,
   }),
   row({
     id: 'hsa-family',
@@ -495,7 +493,7 @@ export const JAN_CHANGES: readonly JanChange[] = [
     url: IRS_HSA,
     tags: ['hsa'],
     quote: 'Rev. Proc. 2026-24. For calendar year 2027, the annual limitation on deductions under section 223(b)(2)(B) for an individual with family coverage under a high deductible health plan is $9,000.',
-    detail: `HSA family contribution limit: $9,000 for calendar year 2027. Rev. Proc. 2026-24 does not state the prior-year figure. From ${IRS_HSA}. Checked ${CHECKED()}.`,
+    detail: `HSA family contribution limit: $9,000 for calendar year 2027. Rev. Proc. 2026-24 does not state the prior-year figure. From ${IRS_HSA}.`,
   }),
   row({
     id: 'hdhp-ded-self',
@@ -508,7 +506,7 @@ export const JAN_CHANGES: readonly JanChange[] = [
     url: IRS_HSA,
     tags: ['hdhp'],
     quote: 'Rev. Proc. 2026-24. For calendar year 2027, a high deductible health plan is defined as a health plan with an annual deductible that is not less than $1,750 for self-only coverage or $3,500 for family coverage.',
-    detail: `HDHP minimum deductible, self-only: $1,750 for calendar year 2027. Rev. Proc. 2026-24 does not state the prior-year figure. From ${IRS_HSA}. Checked ${CHECKED()}.`,
+    detail: `HDHP minimum deductible, self-only: $1,750 for calendar year 2027. Rev. Proc. 2026-24 does not state the prior-year figure. From ${IRS_HSA}.`,
   }),
   row({
     id: 'hdhp-ded-family',
@@ -521,7 +519,7 @@ export const JAN_CHANGES: readonly JanChange[] = [
     url: IRS_HSA,
     tags: ['hdhp'],
     quote: 'Rev. Proc. 2026-24. For calendar year 2027, a high deductible health plan is defined as a health plan with an annual deductible that is not less than $1,750 for self-only coverage or $3,500 for family coverage.',
-    detail: `HDHP minimum deductible, family: $3,500 for calendar year 2027. Rev. Proc. 2026-24 does not state the prior-year figure. From ${IRS_HSA}. Checked ${CHECKED()}.`,
+    detail: `HDHP minimum deductible, family: $3,500 for calendar year 2027. Rev. Proc. 2026-24 does not state the prior-year figure. From ${IRS_HSA}.`,
   }),
   row({
     id: 'hdhp-oop-self',
@@ -534,7 +532,7 @@ export const JAN_CHANGES: readonly JanChange[] = [
     url: IRS_HSA,
     tags: ['hdhp'],
     quote: 'Rev. Proc. 2026-24. For calendar year 2027, the annual out-of-pocket expenses do not exceed $8,700 for self-only coverage or $17,400 for family coverage.',
-    detail: `HDHP out-of-pocket maximum, self-only: $8,700 for calendar year 2027. Rev. Proc. 2026-24 does not state the prior-year figure. From ${IRS_HSA}. Checked ${CHECKED()}.`,
+    detail: `HDHP out-of-pocket maximum, self-only: $8,700 for calendar year 2027. Rev. Proc. 2026-24 does not state the prior-year figure. From ${IRS_HSA}.`,
   }),
   row({
     id: 'hdhp-oop-family',
@@ -547,7 +545,7 @@ export const JAN_CHANGES: readonly JanChange[] = [
     url: IRS_HSA,
     tags: ['hdhp'],
     quote: 'Rev. Proc. 2026-24. For calendar year 2027, the annual out-of-pocket expenses do not exceed $8,700 for self-only coverage or $17,400 for family coverage.',
-    detail: `HDHP out-of-pocket maximum, family: $17,400 for calendar year 2027. Rev. Proc. 2026-24 does not state the prior-year figure. From ${IRS_HSA}. Checked ${CHECKED()}.`,
+    detail: `HDHP out-of-pocket maximum, family: $17,400 for calendar year 2027. Rev. Proc. 2026-24 does not state the prior-year figure. From ${IRS_HSA}.`,
   }),
 ];
 
@@ -664,6 +662,11 @@ export function janApiFact(query: string): JanApiFact | undefined {
 
 export function janPageLines(): string[] {
   return JAN_CHANGES.map((change) => change.detail);
+}
+
+/** Figures in the sentence that the stored primary quote contains. A figure left out is not shown. */
+export function provenFigures(change: JanChange): string[] {
+  return figuresIn(change.detail).filter((figure) => change.quote.toLowerCase().includes(figure.toLowerCase()));
 }
 
 export const JAN_PAGE_LEAD = 'January 2027 changes read from the primary page on each card. The date is the date that page states. A prior figure is shown only when that page states it.';

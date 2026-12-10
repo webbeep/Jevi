@@ -16,7 +16,8 @@ import { deviceHash } from './auth/device';
 import type { Env } from './util';
 import type { AnswerCard, CardNode } from '../shared/card';
 import { citedFigure } from '../shared/citedFigure';
-import { amountAppears, junkSlug, ownHost, plansChangedOn, priceSlug, questionTitle, settlePrices, type PricePage, type PricePeriod } from '../shared/pricePage';
+import { quoteAround } from '../shared/ground';
+import { amountAppears, junkSlug, moneyText, ownHost, plansChangedOn, priceSlug, questionTitle, settlePrices, type PricePage, type PricePeriod } from '../shared/pricePage';
 import { annotateSplits, hubspotPages, isFeeAmount, type HubPayload } from './priceSplit';
 import { vendorsNamed } from './vendorCatalog';
 
@@ -493,13 +494,39 @@ async function hubspotOfficial(vendorUrl: string, checked: string): Promise<Pric
   return hubspotPages(body.data ?? {}, vendorUrl, checked);
 }
 
+function plainPage(html: string): string {
+  return html.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+}
+
+/** A short slice of the page that contains this dollar. Undefined when the page does not state it. */
+export function quoteForAmount(plain: string, amount: number): string | undefined {
+  const shown = moneyText(amount);
+  const bare = shown.slice(1);
+  const forms = [shown, bare];
+  if (!bare.includes('.')) forms.push(`${bare}.00`, `$${bare}.00`);
+  for (const form of forms) {
+    const quote = quoteAround(plain, form);
+    if (quote) return quote;
+  }
+  return undefined;
+}
+
+function withQuotes(pages: PricePage[], html: string): PricePage[] {
+  const plain = plainPage(html);
+  return pages.map((page) => {
+    const quote = quoteForAmount(plain, page.amount);
+    return quote ? { ...page, quote } : page;
+  });
+}
+
 /** Read the vendor pricing page and return the rates it states, including an add-on the stored table missed. */
 export async function vendorPagesNow(vendor: VendorPage): Promise<PricePage[]> {
   const checked = new Date().toISOString().slice(0, 10);
   let pages: PricePage[] = [];
+  let html = '';
   try {
-    const html = await readHtml(vendor.url);
-    pages = await pagesFromVendor(vendor, html, checked);
+    html = await readHtml(vendor.url);
+    pages = withQuotes(await pagesFromVendor(vendor, html, checked), html);
   } catch (err) {
     if (vendor.id !== 'hubspot') throw err;
   }
@@ -511,17 +538,18 @@ export async function vendorPagesNow(vendor: VendorPage): Promise<PricePage[]> {
 
 /** Insert rows the vendor page just stated. Does not delete any other row. */
 function packExtra(page: PricePage): string | null {
-  if (!page.each && !page.extra?.length && !page.card) return null;
-  return JSON.stringify({ each: page.each, lines: page.extra ?? [], ...(page.card ? { card: page.card } : {}) });
+  if (!page.each && !page.extra?.length && !page.card && !page.quote) return null;
+  return JSON.stringify({ each: page.each, lines: page.extra ?? [], ...(page.card ? { card: page.card } : {}), ...(page.quote ? { quote: page.quote } : {}) });
 }
 
-function unpackExtra(raw: unknown): { each?: string; extra?: string[]; card?: PricePage['card'] } {
+function unpackExtra(raw: unknown): { each?: string; extra?: string[]; card?: PricePage['card']; quote?: string } {
   if (typeof raw !== 'string' || !raw) return {};
   try {
-    const parsed = JSON.parse(raw) as { each?: unknown; lines?: unknown; card?: unknown };
+    const parsed = JSON.parse(raw) as { each?: unknown; lines?: unknown; card?: unknown; quote?: unknown };
     const lines = Array.isArray(parsed.lines) ? parsed.lines.filter((line): line is string => typeof line === 'string' && line.length > 0) : [];
     const card = parsed.card && typeof parsed.card === 'object' ? parsed.card as PricePage['card'] : undefined;
-    return { each: typeof parsed.each === 'string' ? parsed.each : undefined, extra: lines.length ? lines : undefined, card };
+    const quote = typeof parsed.quote === 'string' && parsed.quote.length > 0 ? parsed.quote : undefined;
+    return { each: typeof parsed.each === 'string' ? parsed.each : undefined, extra: lines.length ? lines : undefined, card, quote };
   } catch {
     return {};
   }

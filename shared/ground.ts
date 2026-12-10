@@ -82,7 +82,14 @@ function dropFigure(text: string, figure: string): string {
 /** Keeps a figure only when the page snapshot contains it, and puts that slice next to the figure. */
 export function groundAnswer(text: string, hero: string | undefined, snapshot: string): GroundedAnswer {
   const plain = collapse(snapshot);
-  if (!plain) return { text, hero, quotes: [], dropped: figuresIn(`${hero ?? ''} ${text}`) };
+  if (!plain) {
+    const dropped = figuresIn(`${hero ?? ''} ${text}`);
+    let next = text;
+    for (const figure of dropped) next = dropFigure(next, figure);
+    next = next.replace(/\s{2,}/g, ' ').replace(/\s+([.,])/g, '$1').replace(/\b(?:Checked|Published)\s*\./g, '').trim();
+    const heroHasFigure = !!hero && figuresIn(hero).some((figure) => dropped.some((item) => item.toLowerCase() === figure.toLowerCase()));
+    return { text: next, hero: heroHasFigure ? undefined : hero, quotes: [], dropped };
+  }
   let next = text;
   const dropped: string[] = [];
   const quotes: FigureQuote[] = [];

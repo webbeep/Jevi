@@ -1,6 +1,7 @@
 import { changeLine, listPriceChanges } from '../../server/priceChanges';
 import { deskPageLines } from '../../shared/desk72';
-import { JAN_CHANGES, JAN_PAGE_LEAD } from '../../shared/jan2027';
+import { figuresIn } from '../../shared/ground';
+import { JAN_CHANGES, JAN_PAGE_LEAD, provenFigures, type JanChange } from '../../shared/jan2027';
 import type { PriceChange } from '../../shared/priceChange';
 import type { Env } from '../../server/util';
 
@@ -143,9 +144,27 @@ function jsonFeed(changes: PriceChange[]): Response {
   });
 }
 
+function januaryArticle(change: JanChange): string {
+  const id = `proof-${change.id}`;
+  const shown = provenFigures(change);
+  let linked = escapeHtml(change.detail);
+  for (const figure of shown) {
+    const safe = escapeHtml(figure);
+    linked = linked.replace(safe, `<a href="#${id}">${safe}</a>`);
+  }
+  const hidden = figuresIn(change.detail).filter((figure) => !shown.some((item) => item.toLowerCase() === figure.toLowerCase()));
+  for (const figure of hidden) linked = linked.replace(escapeHtml(figure), '');
+  return `<article>
+  <h2>${escapeHtml(change.name)}</h2>
+  <p>${linked}</p>
+  <blockquote id="${id}">${escapeHtml(change.quote)}</blockquote>
+  <p class="src"><a href="${escapeHtml(change.url)}">${escapeHtml(change.url)}</a></p>
+</article>`;
+}
+
 function january(origin: string, markdown: boolean): Response {
   if (markdown) {
-    const body = `# January 2027 changes\n\n${JAN_PAGE_LEAD}\n\n${JAN_CHANGES.map((change) => `- ${change.detail}`).join('\n')}\n`;
+    const body = `# January 2027 changes\n\n${JAN_PAGE_LEAD}\n\n${JAN_CHANGES.map((change) => `- ${change.detail}\n\n  > ${change.quote}`).join('\n\n')}\n`;
     return new Response(body, { headers: { 'content-type': 'text/markdown; charset=utf-8', 'cache-control': 'public, max-age=600' } });
   }
   const faq = {
@@ -157,11 +176,7 @@ function january(origin: string, markdown: boolean): Response {
       acceptedAnswer: { '@type': 'Answer', text: change.detail },
     })),
   };
-  const articles = JAN_CHANGES.map((change) => `<article>
-  <h2>${escapeHtml(change.name)}</h2>
-  <p>${escapeHtml(change.detail)}</p>
-  <p class="src"><a href="${escapeHtml(change.url)}">${escapeHtml(change.url)}</a></p>
-</article>`).join('\n');
+  const articles = JAN_CHANGES.map((change) => januaryArticle(change)).join('\n');
   const html = `<!doctype html>
 <html lang="en">
 <head>
@@ -179,6 +194,7 @@ function january(origin: string, markdown: boolean): Response {
   .lead { margin: 0 0 28px; color: #6b6862; }
   article { margin: 0 0 22px; }
   p { margin: 0 0 4px; }
+  blockquote { margin: 4px 0 0; color: #6b6862; font-size: 14px; }
   a { color: inherit; }
   .src { font-size: 13px; color: #6b6862; overflow-wrap: anywhere; }
   .foot { margin-top: 32px; font-size: 13px; color: #6b6862; }

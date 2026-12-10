@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { figuresIn } from '../shared/ground.ts';
+import { readFileSync } from 'node:fs';
 import { JAN_CHANGES, janApiFact, janChangesFor, janPageLines } from '../shared/jan2027.ts';
 
 const ASKS: { q: string; ids: string[] }[] = [
@@ -91,7 +92,7 @@ test('every January card figure is on its quote, and no Forever stamp dollar is 
   assert.equal(blob.includes('0.82'), false);
   assert.equal(blob.toLowerCase().includes('forever stamp price is $'), false);
   for (const change of JAN_CHANGES) {
-    const missing = figuresIn(change.detail).filter((figure) => figure !== 'Dec 10, 2026' && !change.quote.toLowerCase().includes(figure.toLowerCase()));
+    const missing = figuresIn(change.detail).filter((figure) => !change.quote.toLowerCase().includes(figure.toLowerCase()));
     assert.deepEqual(missing, [], change.id);
   }
 });
@@ -119,6 +120,16 @@ test('an HSA card does not invent a prior figure, and the UPS average is not a J
   const ups = janChangesFor(ASKS[4]!.q);
   assert.ok(ups.every((change) => change.effective === '2026-12-21'));
   assert.equal(janPageLines().length, JAN_CHANGES.length);
+});
+
+test('cite-proof questions each name a stored figure on their primary url', () => {
+  const rows = JSON.parse(readFileSync(new URL('../bench/browser/h2h-cite-proof.json', import.meta.url), 'utf8')) as { id: string; question: string; figure: string; gold_url: string }[];
+  assert.equal(rows.length, 20);
+  for (const row of rows) {
+    const hit = janChangesFor(row.question).find((change) => change.url === row.gold_url && change.quote.includes(row.figure) && change.detail.includes(row.figure));
+    assert.ok(hit, row.id);
+    assert.equal(hit.detail.includes(row.figure), true, row.id);
+  }
 });
 
 test('a postage piece question is not a January card', () => {

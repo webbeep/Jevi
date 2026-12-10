@@ -18,6 +18,8 @@ export interface PricePage {
   each?: string;
   /** Other figures the same page states: first year, list price, a promo, a credit offer. */
   extra?: string[];
+  /** A short slice of the vendor page that contains this amount. */
+  quote?: string;
   /** Issuer annual-fee labels. Absent on a software price. */
   card?: CardFeeMeta;
 }
@@ -165,6 +167,7 @@ export interface BillingView {
   each?: string;
   extra?: string[];
   card?: CardFeeMeta;
+  quotes?: string[];
   slugs: string[];
 }
 
@@ -191,6 +194,7 @@ export function billingViews(pages: readonly PricePage[]): BillingView[] {
     if (page.changed && (!view.changed || page.changed > view.changed)) view.changed = page.changed;
     if (page.each) view.each = page.each;
     if (page.extra?.length) view.extra = [...new Set([...(view.extra ?? []), ...page.extra])];
+    if (page.quote) view.quotes = [...new Set([...(view.quotes ?? []), page.quote])];
     if (page.card) view.card = page.card;
     const yearlyName = /\bannual\b/i.test(page.plan);
     if (yearlyName && page.period === 'month') view.yearlyPerMonth = page.amount;

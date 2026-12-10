@@ -38,6 +38,10 @@ export interface PriceReply {
   missing?: string;
   url: string;
   source: string;
+  /** Page text that contains the figures. Empty means the figures are not shown. */
+  proof?: string;
+  /** Other primary pages the same answer cites. Each one is a result the card can point at. */
+  sources?: { url: string; title: string }[];
   /** A second official link when the Federal Register document amends a CFR section. */
   ecfr?: string;
   /** Hero label. The plan name stays in `plan` so a billing period can be named beside it. */
@@ -194,6 +198,7 @@ function replyFrom(query: string, view: BillingView): PriceReply {
     caption: note,
     url: view.vendorUrl,
     source: hostLabel(view.vendorUrl),
+    proof: (view.quotes ?? []).join('\n'),
   };
 }
 
@@ -295,6 +300,10 @@ function seatPrice(view: BillingView, total: SeatTotal): PriceReply {
 function emitPrice(send: Send, query: string, reply: PriceReply): void {
   const snippet = reply.caption || reply.missing || reply.product;
   const results = [{ title: reply.source, url: reply.url, snippet, domain: reply.source, engines: ['web'] }];
+  for (const extra of reply.sources ?? []) {
+    if (results.some((row) => row.url === extra.url)) continue;
+    results.push({ title: extra.title, url: extra.url, snippet, domain: extra.title, engines: ['web'] });
+  }
   if (reply.ecfr) results.push({ title: 'ecfr.gov', url: reply.ecfr, snippet, domain: 'ecfr.gov', engines: ['web'] });
   const search: SearchResponse = {
     query,
@@ -307,7 +316,8 @@ function emitPrice(send: Send, query: string, reply: PriceReply): void {
   const label = reply.label ?? reply.plan;
   send('search', search);
   send('head', { title: `${reply.product} ${label}` });
-  const marks = reply.ecfr ? '[1] [2]' : '[1]';
+  const cited = results.length;
+  const marks = Array.from({ length: cited }, (_, i) => `[${i + 1}]`).join(' ');
   if (reply.missing) {
     send('node', { index: 0, node: { type: 'text', text: `${reply.missing} ${marks}` } });
   } else if (reply.hero) {
@@ -429,6 +439,7 @@ export async function serveVerifiedPrice(
       caption: quote.sentence,
       url: quote.url,
       source: hostLabel(quote.url),
+      sources: quote.cards.map((change) => ({ url: change.url, title: hostLabel(change.url) })),
     };
     const stamp = catalogStamp(quote.url, JAN_CHECKED, quote.snapshot, quote.sentence);
     return emitCatalog(send, query, reply, started, `jan:${quote.id}`, stamp, quote.snapshot);
@@ -659,8 +670,9 @@ export async function serveVerifiedPrice(
     }
   }
   if ((stored?.hero || stored?.missing) && stored) {
-    emitPrice(send, query, stored);
-    finish(send, stored, started, refresh);
+    const shown = stored.missing ? stored : applySource(stored, stored.proof ?? '');
+    emitPrice(send, query, shown);
+    finish(send, shown, started, refresh);
     if (refresh && vendor) {
       const job = refreshVendor(env, vendor).catch(() => undefined);
       if (waitUntil) waitUntil(job);
@@ -675,8 +687,9 @@ export async function serveVerifiedPrice(
   }
   const reply = priceReply(query, await listPricePages(env));
   if (!reply || (!reply.missing && !reply.hero)) return false;
-  emitPrice(send, query, reply);
-  finish(send, reply, started, false);
+  const shown = reply.missing ? reply : applySource(reply, reply.proof ?? '');
+  emitPrice(send, query, shown);
+  finish(send, shown, started, false);
   return true;
 }
 
