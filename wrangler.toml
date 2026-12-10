@@ -10,6 +10,10 @@ binding = "AI"
 [limits]
 cpu_ms = 30000
 
+# Workers Cache. This bills every request, including static assets. Fact pages still use the path-scoped Cache API.
+[cache]
+enabled = true
+
 # zo2-db (D1): G users/sessions/usage/saves, AI neuron budget, search cache. One block only; migrations 0001–0005 share it.
 [[d1_databases]]
 binding = "DB"
