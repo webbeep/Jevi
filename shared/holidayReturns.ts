@@ -253,6 +253,25 @@ export function returnAsk(query: string): boolean {
   return returnFactsFor(query).length === 1;
 }
 
+export interface ReturnDocument {
+  question: string;
+  answer: string;
+  quote: string;
+  url: string;
+}
+
+/** The question, the sentence that answers it, the verbatim quote, and the full source URL. */
+export function returnDocument(query: string): ReturnDocument | undefined {
+  const fact = returnFactsFor(query)[0];
+  if (!fact) return undefined;
+  return {
+    question: query.trim(),
+    answer: fact.detail,
+    quote: fact.quote,
+    url: fact.url,
+  };
+}
+
 export interface ReturnQuote {
   id: string;
   plan: string;

@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { onRequestGet } from '../functions/returns.ts';
-import { returnAsk, returnFactsFor, unquotedReturnFigures } from '../shared/holidayReturns.ts';
+import { keptAnswerSlugs } from '../server/publicAnswer.ts';
+import { renderCitedHtml } from '../shared/publicPage.ts';
+import { returnAsk, returnDocument, returnFactsFor, unquotedReturnFigures } from '../shared/holidayReturns.ts';
 
 test('every return figure is in the retailer quote', () => {
   assert.deepEqual(unquotedReturnFigures(), []);
@@ -59,4 +61,47 @@ test('the returns page keeps each fact in its own paragraph and the json-ld matc
   assert.equal(html.includes('January 31, 2027'), true);
   assert.equal(html.includes('December 26, 2026'), true);
   assert.equal(html.includes('December 04, 2026'), true);
+});
+
+test('a return answer page states the question once and quotes the retailer page', () => {
+  const rows = JSON.parse(readFileSync('bench/browser/h2h-holiday-returns.json', 'utf8')) as {
+    id: string;
+    question: string;
+    figure: string;
+    gold_url: string;
+  }[];
+  for (const row of rows) {
+    const doc = returnDocument(row.question);
+    assert.ok(doc, row.id);
+    assert.equal(doc.question, row.question);
+    assert.equal(doc.answer.includes(row.figure), true, row.id);
+    assert.equal(doc.url, row.gold_url);
+    assert.equal(doc.quote.toLowerCase().includes(row.figure.toLowerCase()), true, row.id);
+    const html = renderCitedHtml({ ...doc, slug: 'sample' }, 'https://zo.fyi');
+    const decode = (value: string) => value.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+    const title = decode(html.match(/<title>(.*?)<\/title>/)?.[1] ?? '');
+    const h1 = decode(html.match(/<h1>(.*?)<\/h1>/)?.[1] ?? '');
+    assert.equal(title, row.question);
+    assert.equal(h1, row.question);
+    assert.equal(html.includes('class="ask"'), false);
+    assert.equal(html.includes(row.gold_url), true, row.id);
+  }
+});
+
+test('retail and return pages stay listed after newer answers', () => {
+  const retail = JSON.parse(readFileSync('bench/browser/h2h-retail-deals.json', 'utf8')) as { question: string }[];
+  const holiday = JSON.parse(readFileSync('bench/browser/h2h-holiday-returns.json', 'utf8')) as { question: string }[];
+  const rows = [
+    ...Array.from({ length: 50 }, (_, index) => ({
+      slug: `newer-${index}`,
+      query: 'What is the Slack Pro price per user per month when paying annually?',
+      title: 'Slack Pro',
+    })),
+    { slug: 'leesa-kept', query: retail[0]!.question, title: 'Leesa' },
+    { slug: 'return-kept', query: holiday[0]!.question, title: 'Walmart' },
+  ];
+  const listed = keptAnswerSlugs(rows, 50);
+  assert.equal(listed.some((row) => row.slug === 'leesa-kept'), true);
+  assert.equal(listed.some((row) => row.slug === 'return-kept'), true);
+  assert.equal(listed.filter((row) => row.slug.startsWith('newer-')).length, 50);
 });

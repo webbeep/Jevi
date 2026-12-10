@@ -1,6 +1,7 @@
 import { shareDocument } from '../../shared/crawler';
 import { isFollowupSlug, renderAnswerHtml, renderAnswerMarkdown, renderCitedHtml, renderCitedMarkdown } from '../../shared/publicPage';
 import { retailAsk, retailDocument, retailFactBySlug } from '../../shared/retailDeals';
+import { returnAsk, returnDocument } from '../../shared/holidayReturns';
 import { loadPublicAnswer } from '../../server/publicAnswer';
 import type { Env } from '../../server/util';
 
@@ -27,13 +28,15 @@ async function appShell(request: Request, env: AssetEnv): Promise<Response> {
   return new Response(asset.body, { status: asset.status, headers: out });
 }
 
-/** The published answer. A retail question is HTML for every user agent. Other browsers get the app. `/a/{slug}.md` is markdown for everyone. */
+/** The published answer. A retail or return question is HTML for every user agent. Other browsers get the app. `/a/{slug}.md` is markdown for everyone. */
 export const onRequestGet: PagesFunction<AssetEnv> = async ({ params, env, request }) => {
   const raw = String(params.slug ?? '').toLowerCase();
   const markdown = raw.endsWith('.md');
   const slug = markdown ? raw.slice(0, -3) : raw;
   const page = await loadPublicAnswer(env, slug).catch(() => undefined);
-  const cited = (page && retailAsk(page.query) ? retailDocument(page.query) : undefined) ?? retailFactBySlug(slug);
+  const cited = (page && retailAsk(page.query) ? retailDocument(page.query) : undefined)
+    ?? (page && returnAsk(page.query) ? returnDocument(page.query) : undefined)
+    ?? retailFactBySlug(slug);
   const citedPage = cited ? { ...cited, slug } : undefined;
   if (markdown) {
     if (citedPage) {

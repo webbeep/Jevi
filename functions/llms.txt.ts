@@ -13,13 +13,13 @@ import { returnPageLines } from '../shared/holidayReturns';
 import { postagePageLines } from '../shared/postage';
 import { seatPageLines, seatVendors } from '../shared/seatMath';
 import { listPricePages } from '../server/pricePages';
-import { listPublicAnswers } from '../server/publicAnswer';
+import { listSitemapAnswers } from '../server/publicAnswer';
 import type { Env } from '../server/util';
 
 export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   const origin = new URL(request.url).origin;
   const views = billingViews(await listPricePages(env));
-  const answers = await listPublicAnswers(env).catch(() => []);
+  const answers = await listSitemapAnswers(env).catch(() => []);
   const answerLinks = answers.map((row) => `- [${row.title.replace(/[\[\]]/g, '')}](${origin}/a/${row.slug}.md)`);
   const lines = views.map((view) => `- [${view.product} ${view.plan}](${origin}/price/${view.slugs[0] ?? ''}.md): ${planSentence(view)}`);
   const traps = splitViews(views).map((view) => `- [${view.product} ${view.plan}](${origin}/traps/${trapSlug(view)}): ${planSentence(view)}`);

@@ -1,4 +1,4 @@
-import { listPublicAnswers } from '../server/publicAnswer';
+import { listSitemapAnswers } from '../server/publicAnswer';
 import { listPricePages } from '../server/pricePages';
 import { OFFICIAL_DECK } from '../server/officialDeckData';
 import { vendorsNamed } from '../server/vendorCatalog';
@@ -12,7 +12,7 @@ const PAGES = ['/', '/about', '/vs', '/price', '/cards', '/seats', '/domains', '
 
 export const onRequestGet: PagesFunction<Env> = async ({ env, request }) => {
   const origin = new URL(request.url).origin;
-  const answers = await listPublicAnswers(env).catch(() => []);
+  const answers = await listSitemapAnswers(env).catch(() => []);
   const prices = await listPricePages(env).catch(() => []);
   const urls = [
     ...PAGES.map((path) => `${origin}${path}`),
