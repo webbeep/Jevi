@@ -18,6 +18,9 @@ test('fact cache covers the public fact paths and not the ask path', () => {
   assert.equal(factCachePath('/2027.md'), true);
   assert.equal(factCachePath('/changes'), true);
   assert.equal(factCachePath('/changes.md'), true);
+  assert.equal(factCachePath('/changes/2027-01'), true);
+  assert.equal(factCachePath('/changes/2027-01.md'), true);
+  assert.equal(factCachePath('/api'), true);
   assert.equal(factCachePath('/superseded'), true);
   assert.equal(factCachePath('/superseded.md'), true);
   assert.equal(factCachePath('/rules'), true);
@@ -32,6 +35,7 @@ test('fact cache covers the public fact paths and not the ask path', () => {
   assert.equal(factCachePath('/price'), false);
   assert.equal(factCachePath('/price/chase-freedom-flex-annual-fee.md'), false);
   assert.equal(factCachePath('/api/stream'), false);
+  assert.equal(factCachePath('/api/v1/answer'), false);
   assert.equal(factCachePath('/'), false);
 });
 

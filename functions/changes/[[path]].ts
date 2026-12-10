@@ -1,5 +1,6 @@
 import { changeLine, listPriceChanges } from '../../server/priceChanges';
 import { deskPageLines } from '../../shared/desk72';
+import { JAN_CHANGES, JAN_PAGE_LEAD } from '../../shared/jan2027';
 import type { PriceChange } from '../../shared/priceChange';
 import type { Env } from '../../server/util';
 
@@ -65,7 +66,7 @@ function page(origin: string, changes: PriceChange[]): Response {
   <h2>Vendor ledger</h2>
   <p class="lead">One sentence per change. The old figure is an archived page. The new figure is the vendor page.</p>
   ${rows}
-  <p class="foot"><a href="/changes.md">Markdown</a> · <a href="/changes/feed.xml">RSS</a> · <a href="/changes/feed.json">JSON</a> · <a href="/2027">2027 changes</a> · <a href="/superseded">Superseded rules</a> · <a href="/postage">Postage</a> · <a href="/price">Prices</a> · <a href="/cards">Card fees</a> · <a href="/traps">Price traps</a></p>
+  <p class="foot"><a href="/changes.md">Markdown</a> · <a href="/changes/feed.xml">RSS</a> · <a href="/changes/feed.json">JSON</a> · <a href="/changes/2027-01">January 2027 changes</a> · <a href="/2027">2027 changes</a> · <a href="/superseded">Superseded rules</a> · <a href="/postage">Postage</a> · <a href="/price">Prices</a> · <a href="/cards">Card fees</a> · <a href="/traps">Price traps</a></p>
 </main>
 </body>
 </html>`;
@@ -142,10 +143,65 @@ function jsonFeed(changes: PriceChange[]): Response {
   });
 }
 
+function january(origin: string, markdown: boolean): Response {
+  if (markdown) {
+    const body = `# January 2027 changes\n\n${JAN_PAGE_LEAD}\n\n${JAN_CHANGES.map((change) => `- ${change.detail}`).join('\n')}\n`;
+    return new Response(body, { headers: { 'content-type': 'text/markdown; charset=utf-8', 'cache-control': 'public, max-age=600' } });
+  }
+  const faq = {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: JAN_CHANGES.map((change) => ({
+      '@type': 'Question',
+      name: change.name,
+      acceptedAnswer: { '@type': 'Answer', text: change.detail },
+    })),
+  };
+  const articles = JAN_CHANGES.map((change) => `<article>
+  <h2>${escapeHtml(change.name)}</h2>
+  <p>${escapeHtml(change.detail)}</p>
+  <p class="src"><a href="${escapeHtml(change.url)}">${escapeHtml(change.url)}</a></p>
+</article>`).join('\n');
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>January 2027 changes</title>
+<link rel="canonical" href="${origin}/changes/2027-01">
+<meta name="description" content="${escapeHtml(JAN_PAGE_LEAD)}">
+<script type="application/ld+json">${JSON.stringify(faq).replace(/</g, '\\u003c')}</script>
+<style>
+  body { margin: 0; background: #f6f5f2; color: #1c1b19; font: 16px/1.45 ui-sans-serif, system-ui, sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 22px; font-weight: 600; margin: 0 0 8px; }
+  h2 { font-size: 16px; font-weight: 600; margin: 0 0 4px; }
+  .lead { margin: 0 0 28px; color: #6b6862; }
+  article { margin: 0 0 22px; }
+  p { margin: 0 0 4px; }
+  a { color: inherit; }
+  .src { font-size: 13px; color: #6b6862; overflow-wrap: anywhere; }
+  .foot { margin-top: 32px; font-size: 13px; color: #6b6862; }
+</style>
+</head>
+<body>
+<main>
+  <h1>January 2027 changes</h1>
+  <p class="lead">${escapeHtml(JAN_PAGE_LEAD)}</p>
+  ${articles}
+  <p class="foot"><a href="/changes/2027-01.md">Markdown</a> · <a href="/changes">72-hour changes</a> · <a href="/2027">2027 dollar changes</a> · <a href="/postage">Postage</a> · <a href="/api">API</a></p>
+</main>
+</body>
+</html>`;
+  return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=600' } });
+}
+
 export const onRequestGet: PagesFunction<Env> = async ({ request, env, params }) => {
   const origin = new URL(request.url).origin;
   const raw = params.path;
   const path = Array.isArray(raw) ? raw.join('/') : typeof raw === 'string' ? raw : '';
+  if (path === '2027-01') return january(origin, false);
+  if (path === '2027-01.md') return january(origin, true);
   const changes = await listPriceChanges(env);
   if (!path) return page(origin, changes);
   if (path === 'feed.xml') return rss(origin, changes);
