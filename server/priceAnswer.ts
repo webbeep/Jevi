@@ -16,7 +16,9 @@ import { planAsk, planQuote, PLAN_CHECKED } from '../shared/planPrice';
 import { usps2027Ask, usps2027Quote, USPS_2027_CHECKED } from '../shared/usps2027';
 import { JAN_CHECKED, jan2027Ask, jan2027Quote } from '../shared/jan2027';
 import { PROMO_CHECKED, promoAsk, promoQuote } from '../shared/promoWindow';
-import { RETAIL_CHECKED, retailAsk, retailQuote } from '../shared/retailDeals';
+import { fnv1a, normalizeAnswerQuery } from '../shared/answerKey';
+import { RETAIL_CHECKED, retailAnswerLine, retailAsk, retailQuote } from '../shared/retailDeals';
+import { RETURN_CHECKED, returnAsk, returnQuote } from '../shared/holidayReturns';
 import { sourceStamp, type SourceStamp } from '../shared/sourceStamp';
 import { edgeAnswerStale, readEdgeAnswer, writeEdgeAnswer } from './edgeAnswer';
 import { groundAnswer } from '../shared/ground';
@@ -48,6 +50,8 @@ export interface PriceReply {
   ecfr?: string;
   /** Hero label. The plan name stays in `plan` so a billing period can be named beside it. */
   label?: string;
+  /** Document title. When set, the card heading is this question once. */
+  heading?: string;
 }
 
 function digits(text: string): number[] {
@@ -317,7 +321,7 @@ function emitPrice(send: Send, query: string, reply: PriceReply): void {
   };
   const label = reply.label ?? reply.plan;
   send('search', search);
-  send('head', { title: `${reply.product} ${label}` });
+  send('head', { title: reply.heading ?? `${reply.product} ${label}`.replace(/\s+/g, ' ').trim() });
   const cited = results.length;
   const marks = Array.from({ length: cited }, (_, i) => `[${i + 1}]`).join(' ');
   if (reply.missing) {
@@ -434,16 +438,30 @@ export async function serveVerifiedPrice(
 ): Promise<boolean> {
   if (retailAsk(query)) {
     const quote = retailQuote(query);
+    const line = retailAnswerLine(query, quote.sentence);
     const reply: PriceReply = {
       product: quote.plan,
       plan: quote.plan,
-      hero: quote.hero || undefined,
+      caption: line,
+      url: quote.url,
+      source: quote.url,
+      heading: query.trim(),
+    };
+    const stamp = catalogStamp(quote.url, RETAIL_CHECKED, quote.snapshot, `${quote.sentence}\n${line}`);
+    return emitCatalog(send, query, reply, started, `deal:${quote.id}:${fnv1a(normalizeAnswerQuery(query))}`, stamp, quote.snapshot);
+  }
+  if (returnAsk(query)) {
+    const quote = returnQuote(query);
+    const reply: PriceReply = {
+      product: quote.plan,
+      plan: quote.plan,
       caption: quote.sentence,
       url: quote.url,
-      source: hostLabel(quote.url),
+      source: quote.url,
+      heading: query.trim(),
     };
-    const stamp = catalogStamp(quote.url, RETAIL_CHECKED, quote.snapshot, quote.sentence);
-    return emitCatalog(send, query, reply, started, `deal:${quote.id}`, stamp, quote.snapshot);
+    const stamp = catalogStamp(quote.url, RETURN_CHECKED, quote.snapshot, quote.sentence);
+    return emitCatalog(send, query, reply, started, `return:${quote.id}`, stamp, quote.snapshot);
   }
   if (promoAsk(query)) {
     const quote = promoQuote(query);

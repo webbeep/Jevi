@@ -1,6 +1,6 @@
 import { shareDocument } from '../../shared/crawler';
-import { isFollowupSlug, renderAnswerHtml, renderAnswerMarkdown } from '../../shared/publicPage';
-import { retailAsk } from '../../shared/retailDeals';
+import { isFollowupSlug, renderAnswerHtml, renderAnswerMarkdown, renderCitedHtml, renderCitedMarkdown } from '../../shared/publicPage';
+import { retailAsk, retailDocument, retailFactBySlug } from '../../shared/retailDeals';
 import { loadPublicAnswer } from '../../server/publicAnswer';
 import type { Env } from '../../server/util';
 
@@ -33,8 +33,14 @@ export const onRequestGet: PagesFunction<AssetEnv> = async ({ params, env, reque
   const markdown = raw.endsWith('.md');
   const slug = markdown ? raw.slice(0, -3) : raw;
   const page = await loadPublicAnswer(env, slug).catch(() => undefined);
-  const retail = Boolean(page && retailAsk(page.query));
+  const cited = (page && retailAsk(page.query) ? retailDocument(page.query) : undefined) ?? retailFactBySlug(slug);
+  const citedPage = cited ? { ...cited, slug } : undefined;
   if (markdown) {
+    if (citedPage) {
+      return new Response(renderCitedMarkdown(citedPage), {
+        headers: { 'content-type': 'text/markdown; charset=utf-8', 'cache-control': 'public, max-age=300' },
+      });
+    }
     if (!page) {
       return new Response(NOT_FOUND_MD, {
         status: 404,
@@ -45,8 +51,17 @@ export const onRequestGet: PagesFunction<AssetEnv> = async ({ params, env, reque
       headers: { 'content-type': 'text/markdown; charset=utf-8', 'cache-control': 'public, max-age=300' },
     });
   }
-  if (!retail && shareDocument(request.headers.get('user-agent')) === 'app') return appShell(request, env);
   const origin = new URL(request.url).origin;
+  if (citedPage) {
+    return new Response(renderCitedHtml(citedPage, origin), {
+      headers: {
+        'content-type': 'text/html; charset=utf-8',
+        'cache-control': 'public, max-age=300',
+        'x-robots-tag': 'index, follow',
+      },
+    });
+  }
+  if (shareDocument(request.headers.get('user-agent')) === 'app') return appShell(request, env);
   if (!page) {
     return new Response(NOT_FOUND_HTML, {
       status: 404,

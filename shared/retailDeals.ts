@@ -1,3 +1,4 @@
+import { fnv1a, normalizeAnswerQuery } from './answerKey';
 import { figuresIn } from './ground';
 
 /** Read on 2026-12-10 from the retailer page. */
@@ -222,6 +223,149 @@ ${items}
 `;
 }
 
+const LEAD_STOP = new Set(['what', 'whats', 'which', 'does', 'did', 'the', 'and', 'for', 'from', 'with', 'that', 'this', 'how', 'much', 'when', 'where', 'who', 'can', 'its', 'are', 'off', 'leesa', 'nintendo', 'state', 'states', 'say', 'says', 'said', 'page', 'sale', 'offer', 'terms', 'about']);
+const LEAD_GENERIC = new Set(['switch', 'sports', 'resort', 'bundle', 'adjustable', 'twin', 'mattress', 'mattresses']);
+
+function leadWords(text: string): string[] {
+  return text.toLowerCase().split(/[^a-z0-9%]+/).filter((word) => word.length > 2 && !LEAD_STOP.has(word));
+}
+
+function wordHit(asked: string, word: string): boolean {
+  return asked === word || word.startsWith(asked) || asked.startsWith(word);
+}
+
+const ABBREV = /(?:Dec|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Mr|Mrs|Ms|Dr|St|vs)$/i;
+
+function sentencesOf(detail: string): string[] {
+  const parts: string[] = [];
+  let start = 0;
+  for (let i = 0; i < detail.length; i++) {
+    if (detail[i] !== '.') continue;
+    const before = detail.slice(Math.max(0, i - 8), i);
+    if (ABBREV.test(before)) continue;
+    if (/\d$/.test(before) && /\d/.test(detail[i + 1] ?? '')) continue;
+    const next = detail[i + 1];
+    if (next !== undefined && next !== ' ') continue;
+    parts.push(detail.slice(start, i + 1).trim());
+    start = i + 1;
+  }
+  const tail = detail.slice(start).trim();
+  if (tail) parts.push(tail);
+  return parts.filter(Boolean);
+}
+
+/** The sentence that answers this question. A bare price from another fact stays off the first line. */
+export function retailAnswerLine(query: string, detail: string): string {
+  const sentences = sentencesOf(detail);
+  if (sentences.length < 2) return detail.trim();
+  const asked = leadWords(query);
+  const figures = figuresIn(query);
+  let best = sentences[0] ?? detail.trim();
+  let bestScore = -1;
+  for (const sentence of sentences) {
+    const bag = leadWords(sentence);
+    const elsewhere = sentences.filter((other) => other !== sentence);
+    let score = 0;
+    for (const word of asked) {
+      if (!bag.some((item) => wordHit(word, item))) continue;
+      const shared = elsewhere.some((other) => leadWords(other).some((item) => wordHit(word, item)));
+      if (LEAD_GENERIC.has(word)) score += 1;
+      else score += shared ? 1 : 5;
+    }
+    for (const figure of figures) {
+      if (sentence.toLowerCase().includes(figure.toLowerCase())) score += 4;
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      best = sentence;
+    }
+  }
+  return best;
+}
+
+export interface RetailDocument {
+  question: string;
+  answer: string;
+  quote: string;
+  url: string;
+}
+
+/** The question, the sentence that answers it, the verbatim quote, and the full source URL. */
+export function retailDocument(query: string): RetailDocument | undefined {
+  const cards = retailDealsFor(query);
+  const card = cards.length === 1 ? cards[0] : undefined;
+  if (!card) return undefined;
+  return {
+    question: query.trim(),
+    answer: retailAnswerLine(query, card.detail),
+    quote: card.quote,
+    url: card.url,
+  };
+}
+
+export interface RetailFactPage {
+  slug: string;
+  question: string;
+  answer: string;
+  quote: string;
+  url: string;
+}
+
+const NINTENDO_ITEM = 'Nintendo Switch 2 Sports Resort bundle';
+
+const NINTENDO_FACTS: { focus: string; answer: string }[] = [
+  {
+    focus: 'the suggested retail price',
+    answer: 'Nintendo states the suggested retail price of $499.99 (previously $529.99) for the Nintendo Switch 2 + Nintendo Switch Sports Resort Bundle.',
+  },
+  {
+    focus: 'the amount labeled previously',
+    answer: 'Nintendo states the suggested retail price of $499.99 (previously $529.99) for the Nintendo Switch 2 + Nintendo Switch Sports Resort Bundle.',
+  },
+  {
+    focus: 'the combined value',
+    answer: 'The page says that is $30 off the suggested retail price, for a combined value of $57.98.',
+  },
+  {
+    focus: 'the date in Offer Ends',
+    answer: 'Nintendo says Offer Ends Dec. 19.',
+  },
+  {
+    focus: 'the dates of the additional amount off',
+    answer: 'From Dec. 13-19, shoppers can save an additional $30 off the suggested retail price of the Nintendo Switch 2 + Nintendo Switch Sports Resort Bundle, plus $20 off the suggested retail price of select games.',
+  },
+  {
+    focus: 'the amount off select games',
+    answer: 'From Dec. 13-19, shoppers can save an additional $30 off the suggested retail price of the Nintendo Switch 2 + Nintendo Switch Sports Resort Bundle, plus $20 off the suggested retail price of select games.',
+  },
+  {
+    focus: 'a start date for the $499.99 suggested retail price',
+    answer: 'The page does not state a start date for the $499.99 suggested retail price.',
+  },
+  {
+    focus: 'whether the additional discount window has started',
+    answer: 'The page places the additional $30 on Dec. 13-19 and does not say that window has started.',
+  },
+];
+
+function factSlug(question: string): string {
+  const norm = normalizeAnswerQuery(question);
+  const words = norm.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48);
+  return `${words || 'answer'}-${fnv1a(norm)}`;
+}
+
+/** Question-titled pages for the Nintendo bundle facts. The question is built from the fact, not a stored list of asks. */
+export function retailFactPages(): RetailFactPage[] {
+  return NINTENDO_FACTS.map((fact) => {
+    const question = `What does Nintendo state about ${fact.focus} for the ${NINTENDO_ITEM}?`;
+    return { slug: factSlug(question), question, answer: fact.answer, quote: NINTENDO_QUOTE, url: NINTENDO };
+  });
+}
+
+export function retailFactBySlug(slug: string): RetailFactPage | undefined {
+  return retailFactPages().find((page) => page.slug === slug);
+}
+
 /** Figures in a sale sentence that the stored quote does not contain. */
 export function unquotedRetailFigures(): string[] {
   const missing: string[] = [];
@@ -234,6 +378,11 @@ export function unquotedRetailFigures(): string[] {
   for (const sale of RETAIL_SALES) {
     for (const figure of figuresIn(sale.text)) {
       if (!sale.quote.toLowerCase().includes(figure.toLowerCase())) missing.push(`${sale.id}:${figure}`);
+    }
+  }
+  for (const page of retailFactPages()) {
+    for (const figure of figuresIn(page.answer)) {
+      if (!page.quote.toLowerCase().includes(figure.toLowerCase())) missing.push(`${page.slug}:${figure}`);
     }
   }
   return missing;
