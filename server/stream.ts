@@ -107,6 +107,7 @@ import { dropClinicPages, dropStrayDois, isPaperAsk, leadPreprints, scholarlyRes
 import { variantChoices, variantConflict } from './productModel';
 import { recallClips, wantsVideo, withProductClips, withVideos } from './videoSearch';
 import { guessFreshness, preferFresh, staleComplaint, stricter } from './freshness';
+import { priceText } from '../shared/ticker';
 import { isQuoteRow, liveQuote, quoteRow, tickerNode } from './liveQuote';
 import { noteSeenCard } from './priceWatch';
 import { nwsForecastRow } from './weatherService';
@@ -907,6 +908,11 @@ async function design(send: Send, env: Env, req: DesignArgs, started: number, sc
       head = title === h.title ? h : { ...h, title };
       // The live chart shows the price. A subtitle saying none came back is false.
       if (designReq.ticker && deniesPrice(head.subtitle)) head = { ...head, subtitle: undefined };
+      // The chart draws a dollar sign. The card text has to carry it too, or a USD quote scores as if it had no price.
+      const ticker = designReq.ticker?.type === 'ticker' ? designReq.ticker : undefined;
+      if (ticker?.currency === 'USD' && ticker.kind !== 'fx' && ticker.kind !== 'index' && !/\$\s?\d/.test(`${head.title ?? ''} ${head.subtitle ?? ''}`)) {
+        head = { ...head, subtitle: `$${priceText(ticker.series.price)}` };
+      }
       // "Chair and CEO since October 2014": each role keeps the start date its sources give.
       if (head.subtitle) {
         const subtitle = withRoleDates(head.subtitle, factCorpus);
