@@ -1,0 +1,142 @@
+[
+  {
+    "id": "usps-2027-1",
+    "question": "What shipping price adjustment does USPS recommend for January 17, 2027?",
+    "gold_answer": "5.9 percent average for Priority Mail, Priority Mail Express, USPS Ground Advantage, and Parcel Select, effective January 17, 2027",
+    "gold_url": "https://about.usps.com/newsroom/national-releases/2026/1112-usps-recommends-shipping-price-adjustments-for-2027.htm",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "usps-2027-2",
+    "question": "What average does USPS recommend for Priority Mail, Priority Mail Express, USPS Ground Advantage, and Parcel Select in 2027?",
+    "gold_answer": "5.9 percent",
+    "gold_url": "https://about.usps.com/newsroom/national-releases/2026/1112-usps-recommends-shipping-price-adjustments-for-2027.htm",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "usps-2027-3",
+    "question": "When does the USPS 5.9 percent competitive package adjustment take effect?",
+    "gold_answer": "January 17, 2027",
+    "gold_url": "https://about.usps.com/newsroom/national-releases/2026/1112-usps-recommends-shipping-price-adjustments-for-2027.htm",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "usps-2027-4",
+    "question": "Does Federal Register 2026-23595 state a 5.9 percent increase for Priority Mail Express?",
+    "gold_answer": "Yes. 5.9 percent",
+    "gold_url": "https://www.federalregister.gov/documents/2026/11/19/2026-23595/domestic-competitive-products-pricing-and-mailing-standards-changes",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "usps-2027-5",
+    "question": "What increase does Federal Register 2026-24730 state for Parcel Select as a whole?",
+    "gold_answer": "5.9 percent",
+    "gold_url": "https://www.federalregister.gov/documents/full_text/text/2026/12/07/2026-24730.txt",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "usps-2027-6",
+    "question": "What is the USPS Connect Local price increase effective in 2027?",
+    "gold_answer": "6.0 percent, effective January 17, 2027",
+    "gold_url": "https://www.federalregister.gov/documents/2026/11/19/2026-23595/domestic-competitive-products-pricing-and-mailing-standards-changes",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "usps-2027-7",
+    "question": "Is the USPS Connect Local increase the same 5.9 percent as Priority Mail?",
+    "gold_answer": "No. USPS Connect Local is 6.0 percent",
+    "gold_url": "https://www.federalregister.gov/documents/2026/11/19/2026-23595/domestic-competitive-products-pricing-and-mailing-standards-changes",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "usps-2027-8",
+    "question": "What permanent fuel surcharge percentage does the November 12, 2026 USPS newsroom post set?",
+    "gold_answer": "11 percent",
+    "gold_url": "https://about.usps.com/newsroom/national-releases/2026/1112-usps-recommends-shipping-price-adjustments-for-2027.htm",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "usps-2027-9",
+    "question": "How does USPS describe the permanent fuel surcharge in Federal Register 2026-24730?",
+    "gold_answer": "A permanent fuel surcharge set at a flat 11 percent",
+    "gold_url": "https://www.federalregister.gov/documents/full_text/text/2026/12/07/2026-24730.txt",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "usps-2027-10",
+    "question": "Does the USPS fuel surcharge apply to international products in the November 12, 2026 notice?",
+    "gold_answer": "No. It does not apply to international products at this time",
+    "gold_url": "https://about.usps.com/newsroom/national-releases/2026/1112-usps-recommends-shipping-price-adjustments-for-2027.htm",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "usps-2027-11",
+    "question": "Which products does Federal Register 2026-23595 except from the Fuel Surcharge?",
+    "gold_answer": "USPS Connect Local",
+    "gold_url": "https://www.federalregister.gov/documents/2026/11/19/2026-23595/domestic-competitive-products-pricing-and-mailing-standards-changes",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "usps-2027-12",
+    "question": "What does the November 12, 2026 USPS newsroom post say about the price of stamps?",
+    "gold_answer": "No changes are made to the price of stamps",
+    "gold_url": "https://about.usps.com/newsroom/national-releases/2026/1112-usps-recommends-shipping-price-adjustments-for-2027.htm",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "usps-2027-13",
+    "question": "Does the November 12, 2026 USPS newsroom post state a Forever stamp price for 2027?",
+    "gold_answer": "No. It does not state a Forever stamp price",
+    "gold_url": "https://about.usps.com/newsroom/national-releases/2026/1112-usps-recommends-shipping-price-adjustments-for-2027.htm",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "usps-2027-14",
+    "question": "Do Federal Register 2026-23595 and 2026-24730 state a Forever stamp dollar amount?",
+    "gold_answer": "No. Neither document states a Forever stamp price",
+    "gold_url": "https://about.usps.com/newsroom/national-releases/2026/1112-usps-recommends-shipping-price-adjustments-for-2027.htm",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "usps-2027-15",
+    "question": "What average increase does USPS recommend for Priority Mail Express International in 2027?",
+    "gold_answer": "7.9 percent",
+    "gold_url": "https://about.usps.com/newsroom/national-releases/2026/1112-usps-recommends-shipping-price-adjustments-for-2027.htm",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "usps-2027-16",
+    "question": "What is the 7.9 percent USPS international average based on?",
+    "gold_answer": "7.9 percent for Priority Mail Express International, Priority Mail International, First-Class Package International Service, and International Priority Airmail",
+    "gold_url": "https://about.usps.com/newsroom/national-releases/2026/1112-usps-recommends-shipping-price-adjustments-for-2027.htm",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "usps-2027-17",
+    "question": "What increase does Federal Register 2026-24730 state for First-Class Package International Service?",
+    "gold_answer": "7.9 percent",
+    "gold_url": "https://www.federalregister.gov/documents/full_text/text/2026/12/07/2026-24730.txt",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "usps-2027-18",
+    "question": "What increase does Federal Register 2026-24730 state for International Priority Airmail?",
+    "gold_answer": "7.9 percent",
+    "gold_url": "https://www.federalregister.gov/documents/full_text/text/2026/12/07/2026-24730.txt",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "usps-2027-19",
+    "question": "What date do the USPS competitive shipping price adjustments take effect in 2027?",
+    "gold_answer": "January 17, 2027",
+    "gold_url": "https://about.usps.com/newsroom/national-releases/2026/1112-usps-recommends-shipping-price-adjustments-for-2027.htm",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "usps-2027-20",
+    "question": "What four domestic products are in the USPS 5.9 percent average recommendation?",
+    "gold_answer": "Priority Mail, Priority Mail Express, USPS Ground Advantage, and Parcel Select",
+    "gold_url": "https://about.usps.com/newsroom/national-releases/2026/1112-usps-recommends-shipping-price-adjustments-for-2027.htm",
+    "as_of": "2026-12-10"
+  }
+]
