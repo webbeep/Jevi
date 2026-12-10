@@ -4,7 +4,7 @@
  * This is not Workers Cache (`cache.enabled`), which would bill every request.
  */
 
-export const FACT_CACHE_EPOCH = '36';
+export const FACT_CACHE_EPOCH = '37';
 
 const FACT_PATH = /^\/(?:cards|llms\.txt|traps|domains(?:\.md)?|postage(?:\.md)?|2027(?:\.md)?|changes(?:\.md)?|superseded(?:\.md)?|rules(?:\.md)?|price-changes(?:\.md)?|q\/[a-z0-9-]{8,80}|seats(?:\/[a-z0-9-]{2,40}(?:\.md)?)?|price\/[a-z0-9-]{4,80})$/;
 
@@ -12,10 +12,11 @@ export function factCachePath(pathname: string): boolean {
   return FACT_PATH.test(pathname);
 }
 
-/** Lookup key. The host is part of the key so one deployment URL cannot fill another. */
-export function factCacheRequest(pathname: string, host: string): Request {
+/** Lookup key. The host is part of the key so one deployment URL cannot fill another. A source stamp makes a changed official page a different key. */
+export function factCacheRequest(pathname: string, host: string, stamp?: { hash: string; date: string }): Request {
   const name = host.toLowerCase().replace(/[^a-z0-9.-]/g, '') || 'unknown';
-  return new Request(`https://fact-cache.zo.internal${pathname}?epoch=${FACT_CACHE_EPOCH}&host=${name}`);
+  const source = stamp ? `&src=${stamp.hash}&asof=${encodeURIComponent(stamp.date)}` : '';
+  return new Request(`https://fact-cache.zo.internal${pathname}?epoch=${FACT_CACHE_EPOCH}&host=${name}${source}`);
 }
 
 export function factCacheStatus(response: Response, status: 'HIT' | 'MISS'): Response {
@@ -46,11 +47,11 @@ function cacheable(request: Request, pathname: string): boolean {
 }
 
 /** A stored body for this path. `x-zo-refresh: 1` deletes it in this data center first. */
-export async function readFactCache(request: Request, pathname: string): Promise<Response | undefined> {
+export async function readFactCache(request: Request, pathname: string, stamp?: { hash: string; date: string }): Promise<Response | undefined> {
   if (!cacheable(request, pathname)) return undefined;
   const cache = defaultCache();
   if (!cache) return undefined;
-  const key = factCacheRequest(pathname, new URL(request.url).hostname);
+  const key = factCacheRequest(pathname, new URL(request.url).hostname, stamp);
   if (request.headers.get('x-zo-refresh') === '1') {
     await cache.delete(key);
     return undefined;
@@ -61,13 +62,13 @@ export async function readFactCache(request: Request, pathname: string): Promise
 }
 
 /** Store a 200 fact page and mark this response MISS. A failed put still returns the page. */
-export async function storeFactCache(request: Request, pathname: string, response: Response): Promise<Response> {
+export async function storeFactCache(request: Request, pathname: string, response: Response, stamp?: { hash: string; date: string }): Promise<Response> {
   if (!cacheable(request, pathname) || response.status !== 200) return response;
   if (response.headers.has('set-cookie')) return response;
   if ((response.headers.get('vary') ?? '').trim() === '*') return response;
   const cache = defaultCache();
   if (!cache) return response;
-  const key = factCacheRequest(pathname, new URL(request.url).hostname);
+  const key = factCacheRequest(pathname, new URL(request.url).hostname, stamp);
   try {
     await cache.put(key, factCacheStore(response.clone()));
   } catch {

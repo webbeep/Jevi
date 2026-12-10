@@ -34,7 +34,12 @@ test('a missing figure is dropped and not given a quote', () => {
 
 test('each plan and superseded item has a question page', () => {
   const pages = askedPages();
-  assert.equal(pages.length, 25 + 16);
+  assert.equal(pages.length, 25 + 16 + 1);
+  const shipping = askedPage('usps-2027-shipping');
+  assert.ok(shipping);
+  assert.equal(shipping.question.includes('January 17, 2027'), true);
+  assert.equal(shipping.answer.includes('5.9 percent'), true);
+  assert.equal(shipping.answer.includes('$0.82'), false);
   const slugs = new Set(pages.map((page) => page.slug));
   assert.equal(slugs.size, pages.length);
   const peacock = askedPage('price-peacock-select-monthly');

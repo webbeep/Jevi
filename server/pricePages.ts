@@ -48,6 +48,35 @@ const GONE = `CREATE TABLE IF NOT EXISTS price_gone (
   slug TEXT PRIMARY KEY NOT NULL
 )`;
 
+/** The dollar next to this plan is the yearly rate when that same window says billed yearly. */
+function sameMoney(shown: string, amount: number): boolean {
+  const value = Number(shown);
+  return Number.isFinite(value) && (value === amount || value.toFixed(2) === amount.toFixed(2));
+}
+
+/** True when this plan's own dollar is the one the page calls billed yearly, not a yearly total and not the monthly price beside it. */
+export function priceIsYearly(plain: string, plan: string, amount: number): boolean {
+  const text = plain.replace(/[.#:@a-z-]*\{[^}]*\}/gi, ' ').replace(/\s+/g, ' ');
+  const marker = /billed\s+(?:yearly|annually)|paying\s+annually|paid\s+annually/gi;
+  const planRe = new RegExp(`\\b${plan.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i');
+  for (const hit of text.matchAll(marker)) {
+    const start = hit.index ?? 0;
+    const after = text.slice(start, start + 56);
+    const before = text.slice(Math.max(0, start - 120), start);
+    if (!planRe.test(text.slice(Math.max(0, start - 240), start))) continue;
+    if (/a year|per year/i.test(after)) continue;
+    const afterDollar = after.match(/\$\s?(\d+(?:\.\d{1,2})?)/);
+    const perMonthAfter = afterDollar && /per month|\/\s?mo|a month/i.test(after);
+    const beforeDollar = perMonthAfter ? undefined : [...before.matchAll(/\$\s?(\d+(?:\.\d{1,2})?)/g)].at(-1);
+    const chosen = (perMonthAfter ? afterDollar?.[1] : undefined) ?? beforeDollar?.[1];
+    if (!chosen || !sameMoney(chosen, amount)) continue;
+    const gap = perMonthAfter ? after : before;
+    if (/billed\s+monthly|paying\s+monthly|paid\s+monthly/i.test(gap)) continue;
+    return true;
+  }
+  return false;
+}
+
 function planLabel(product: string, label: string, annual: boolean): string {
   const stripped = label.replace(/[()]/g, ' ').replace(new RegExp(`\\b${product.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'ig'), ' ').replace(/\s+/g, ' ').trim();
   const base = stripped || label.trim();
@@ -69,6 +98,7 @@ function draft(product: string, plan: string, amount: number, period: PricePerio
 /** Monthly and annual rates the vendor page states, plus a plan price sitting next to a monthly label. */
 export async function pagesFromVendor(vendor: VendorPage, html: string, checked: string): Promise<PricePage[]> {
   const product = vendor.names[0] ?? vendor.id;
+  const plain = html.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   const stated = await statedRateLines(vendor.id, html);
   const out: PricePage[] = [];
   const seen = new Set<string>();
@@ -89,11 +119,13 @@ export async function pagesFromVendor(vendor: VendorPage, html: string, checked:
   }
   for (const line of pricingExcerpt(html).split('\n')) {
     if (!/\/\s?mo|per month|a month|billed monthly/i.test(line)) continue;
+    const yearlyLine = /billed\s+(?:yearly|annually)|paying\s+annually|paid\s+annually/i.test(line) && !/billed\s+monthly|paying\s+monthly|paid\s+monthly/i.test(line);
     for (const plan of plansIn(line)) {
       if (named.has(plan.plan.toLowerCase())) continue;
       if (/^free$/i.test(plan.plan) && plan.amount !== 0) continue;
-      named.add(plan.plan.toLowerCase());
-      keep(draft(product, planLabel(product, plan.plan, false), plan.amount, 'month', vendor.url, html, checked));
+      const yearly = yearlyLine || priceIsYearly(plain, plan.plan, plan.amount);
+      named.add(yearly ? `${plan.plan.toLowerCase()} annual` : plan.plan.toLowerCase());
+      keep(draft(product, planLabel(product, plan.plan, yearly), plan.amount, 'month', vendor.url, html, checked));
     }
   }
   for (const seat of seatPrices(html)) {
@@ -130,7 +162,6 @@ export async function pagesFromVendor(vendor: VendorPage, html: string, checked:
     }
     keep(draft(product, planLabel(product, pair.plan, false), pair.amount, 'month', vendor.url, html, checked));
   }
-  const plain = html.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   const totals = new Set([...plain.matchAll(/Total of \$(\d+(?:\.\d{2})?)/gi)].map((match) => Number(match[1])));
   const kept = out.filter((page) => {
     if (!totals.has(page.amount)) return true;
@@ -147,7 +178,16 @@ export async function pagesFromVendor(vendor: VendorPage, html: string, checked:
     named.add(key);
     annotated.push(page);
   }
-  const priced = annotated.filter((page) => {
+  const labeled = annotated.map((page) => {
+    if (/\bannual$/i.test(page.plan)) return page;
+    if (!priceIsYearly(plain, page.plan, page.amount)) return page;
+    return draft(product, planLabel(product, page.plan, true), page.amount, page.period, vendor.url, html, checked) ?? page;
+  });
+  const priced = labeled.filter((page) => {
+    if (!/\bannual$/i.test(page.plan)) {
+      const annual = labeled.find((other) => other.plan.toLowerCase() === `${page.plan.toLowerCase()} annual`);
+      if (annual && annual.amount === page.amount) return false;
+    }
     if (!totals.has(page.amount)) return true;
     const base = page.plan.replace(/\s+annual$/i, '').toLowerCase();
     return !annotated.some((other) => other.plan.replace(/\s+annual$/i, '').toLowerCase() === base && other.amount < page.amount);

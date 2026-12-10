@@ -202,7 +202,40 @@ export function billingViews(pages: readonly PricePage[]): BillingView[] {
   return [...groups.values()];
 }
 
-/** "billed monthly $X" and "billed yearly $Y/mo" only when that figure is stored. */
+const RENAME_DATE = /(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},?\s+20\d{2}|\d{1,2}\s+(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+20\d{2}/i;
+
+function titleName(sentence: string, pattern: RegExp): string | undefined {
+  const name = sentence.match(pattern)?.[1]?.trim().replace(/[,:;]$/, '');
+  if (!name || name.length < 2) return undefined;
+  if (/^(January|February|March|April|May|June|July|August|September|October|November|December)$/i.test(name)) return undefined;
+  return name;
+}
+
+/**
+ * A plan rename the page states, with the date in that same sentence.
+ * A rename with no date, or a date with no earlier name, is not a rename line.
+ */
+export function renameLine(plan: string, raw: string): string | undefined {
+  const name = plan.replace(/\s+annual$/i, '').replace(/, billed (?:monthly|annually)$/i, '').trim();
+  if (name.length < 2) return undefined;
+  const text = raw.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  const named = new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i');
+  for (const sentence of text.split(/(?<=[.!?])\s+/)) {
+    if (!named.test(sentence)) continue;
+    if (!/\b(?:renamed|formerly|previously called|now called)\b/i.test(sentence)) continue;
+    const date = sentence.match(RENAME_DATE)?.[0];
+    if (!date) continue;
+    const from = titleName(sentence, /\bformerly(?:\s+called)?\s+([A-Z][A-Za-z0-9+]*(?:\s+[A-Z][A-Za-z0-9+]*){0,3})/)
+      ?? titleName(sentence, /\bpreviously called\s+([A-Z][A-Za-z0-9+]*(?:\s+[A-Z][A-Za-z0-9+]*){0,3})/)
+      ?? titleName(sentence, /\brenamed\s+from\s+([A-Z][A-Za-z0-9+]*(?:\s+[A-Z][A-Za-z0-9+]*){0,3})/)
+      ?? titleName(sentence, /\brenamed\s+([A-Z][A-Za-z0-9+]*(?:\s+[A-Z][A-Za-z0-9+]*){0,2})\s+to\b/)
+      ?? titleName(sentence, /\b([A-Z][A-Za-z0-9+]*(?:\s+[A-Z][A-Za-z0-9+]*){0,2})\s+is now called\b/);
+    if (!from || from.toLowerCase() === name.toLowerCase()) continue;
+    return `renamed from ${from} on ${date}`;
+  }
+  return undefined;
+}
+
 /** One sentence a reader can quote without the rest of the page. */
 function rate(amount: number, each: string | undefined): string {
   return each ? `${moneyText(amount)}/${each}/month` : `${moneyText(amount)}/month`;

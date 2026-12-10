@@ -1,4 +1,4 @@
-import { askedPage } from '../../shared/questionPage';
+import { askedPage, questionStamp } from '../../shared/questionPage';
 
 function escapeHtml(value: string): string {
   return value
@@ -47,5 +47,13 @@ export const onRequestGet: PagesFunction = async ({ request, params }) => {
 </main>
 </body>
 </html>`;
-  return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=600' } });
+  const stamp = questionStamp(page);
+  return new Response(html, {
+    headers: {
+      'content-type': 'text/html; charset=utf-8',
+      'cache-control': 'public, max-age=600',
+      'x-zo-source-hash': stamp.hash,
+      'x-zo-source-date': stamp.date,
+    },
+  });
 };

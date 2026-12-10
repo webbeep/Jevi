@@ -5,14 +5,17 @@
 
 import type { SearchResponse } from '../shared/types';
 import type { PricePage } from '../shared/pricePage';
-import { billingViews, checkedLabel, moneyText as groupedMoney, planBase, planSentence, type BillingView } from '../shared/pricePage';
+import { billingViews, checkedLabel, moneyText as groupedMoney, planBase, planSentence, renameLine, type BillingView } from '../shared/pricePage';
 import { aiTermAsk, aiTermMissing, aiTermQuote, aiTermSentence, compareAsk, compareHeroCents, compareMissing, compareQuote, compareSentence, domainAsk, domainMissing, domainQuote, domainSentence, AI_PAGE, PORKBUN_URL } from '../shared/domainPrice';
 import { registrarAsk, registrarMissing, registrarQuote, NAMECHEAP_DOMAINS } from '../shared/registrarPrice';
-import { chainAsk, chainQuote } from '../shared/superseded';
-import { deskAsk, deskQuote } from '../shared/desk72';
-import { freshAsk, freshMissing, freshQuote } from '../shared/fresh2027';
+import { chainAsk, chainQuote, CHAIN_CHECKED } from '../shared/superseded';
+import { deskAsk, deskQuote, DESK_CHECKED } from '../shared/desk72';
+import { freshAsk, freshMissing, freshQuote, FRESH_CHECKED } from '../shared/fresh2027';
 import { postageAsk, postageMissing, postageQuote, HOLIDAY_PAGE } from '../shared/postage';
-import { planAsk, planQuote } from '../shared/planPrice';
+import { planAsk, planQuote, PLAN_CHECKED } from '../shared/planPrice';
+import { usps2027Ask, usps2027Quote, USPS_2027_CHECKED } from '../shared/usps2027';
+import { sourceStamp, type SourceStamp } from '../shared/sourceStamp';
+import { edgeAnswerStale, readEdgeAnswer, writeEdgeAnswer } from './edgeAnswer';
 import { groundAnswer } from '../shared/ground';
 import { pageSnapshot } from './pageSnapshot';
 import { basisAsked, displayPlan, growthAsk, growthSentence, peopleAsked, periodAsked, seatAsk, seatGrowth, seatSentence, seatTotal, type SeatTotal } from '../shared/seatMath';
@@ -36,6 +39,8 @@ export interface PriceReply {
   source: string;
   /** A second official link when the Federal Register document amends a CFR section. */
   ecfr?: string;
+  /** Hero label. The plan name stays in `plan` so a billing period can be named beside it. */
+  label?: string;
 }
 
 function digits(text: string): number[] {
@@ -106,7 +111,9 @@ export function priceReply(query: string, pages: readonly PricePage[]): PriceRep
       source: hostLabel(page.vendorUrl),
     };
   }
-  const pool = mentioned;
+  const product = (vendor.names[0] ?? vendor.id).toLowerCase();
+  const specific = mentioned.filter((view) => planBase(view.plan).toLowerCase() !== product);
+  const pool = specific.length ? specific : mentioned;
   if (!pool.length) return undefined;
   const asked = digits(query);
   const bucket = asked.length ? pool.filter((view) => digits(view.plan).some((n) => asked.includes(n))) : [];
@@ -143,22 +150,47 @@ function askedAside(query: string, view: BillingView): number | undefined {
 }
 
 function replyFrom(query: string, view: BillingView): PriceReply {
-  const yearly = /\b(?:yearly|annually|annual|per year)\b/i.test(query);
-  const monthly = /\bmonthly\b/i.test(query) || /\beach month\b/i.test(query);
+  const billedYear = /\b(?:billed yearly|billed annually|annually|per year)\b/i.test(query);
+  const billedMonth = /\bbilled monthly\b/i.test(query);
+  const yearly = billedYear || /\b(?:yearly|annual)\b/i.test(query);
+  const monthly = billedMonth || /\b(?:monthly|per month|a month|each month)\b/i.test(query);
+  const wantYear = billedYear || (yearly && !monthly);
+  const wantMonth = billedMonth || (monthly && !yearly);
   const aside = askedAside(query, view);
   let hero: string | undefined;
+  let period: 'month' | 'year' | undefined;
   if (aside !== undefined) hero = moneyText(aside);
-  else if (yearly && !monthly && view.yearlyPerMonth !== undefined) hero = moneyText(view.yearlyPerMonth);
-  else if (yearly && !monthly && view.yearlyTotal !== undefined) hero = moneyText(view.yearlyTotal);
-  else if (view.monthly !== undefined && (monthly || !yearly)) hero = moneyText(view.monthly);
-  else if (view.yearlyPerMonth !== undefined) hero = moneyText(view.yearlyPerMonth);
-  else if (view.yearlyTotal !== undefined) hero = moneyText(view.yearlyTotal);
+  else if (wantYear && view.yearlyPerMonth !== undefined) {
+    hero = moneyText(view.yearlyPerMonth);
+    period = 'year';
+  } else if (wantYear && view.yearlyTotal !== undefined) {
+    hero = moneyText(view.yearlyTotal);
+    period = 'year';
+  } else if (wantMonth && view.monthly !== undefined) {
+    hero = moneyText(view.monthly);
+    period = 'month';
+  } else if (view.monthly !== undefined && !wantYear) {
+    hero = moneyText(view.monthly);
+    period = 'month';
+  } else if (view.yearlyPerMonth !== undefined) {
+    hero = moneyText(view.yearlyPerMonth);
+    period = 'year';
+  } else if (view.yearlyTotal !== undefined) {
+    hero = moneyText(view.yearlyTotal);
+    period = 'year';
+  }
   if (hero && view.each) hero = `${hero}/${view.each}`;
+  const separateMonthly = monthly && !yearly && period === 'year';
+  const caption = planSentence(view);
+  const note = separateMonthly ? `${caption}. The page does not state a separate monthly price` : caption;
+  const name = displayPlan(view);
+  const label = period === 'month' ? `${name}, billed monthly` : period === 'year' ? `${name}, billed annually` : undefined;
   return {
     product: view.product,
     plan: view.plan,
+    label,
     hero,
-    caption: planSentence(view),
+    caption: note,
     url: view.vendorUrl,
     source: hostLabel(view.vendorUrl),
   };
@@ -178,7 +210,9 @@ function chosenView(query: string, pages: readonly PricePage[]): BillingView | u
   const mine = pages.filter((page) => page.product.toLowerCase() === (vendor.names[0] ?? vendor.id).toLowerCase());
   const views = billingViews(mine);
   const mentioned = views.filter((view) => planMentioned(query, view.plan) || (displayPlan(view) !== planBase(view.plan) && planMentioned(query, displayPlan(view))));
-  const pool = mentioned.sort((a, b) => shortName(b.plan).length - shortName(a.plan).length);
+  const product = (vendor.names[0] ?? vendor.id).toLowerCase();
+  const specific = mentioned.filter((view) => planBase(view.plan).toLowerCase() !== product);
+  const pool = (specific.length ? specific : mentioned).sort((a, b) => shortName(b.plan).length - shortName(a.plan).length);
   if (!pool.length) return undefined;
   const chosen = pool.filter((view) => !view.plan.includes(','));
   return (chosen[0] ?? pool[0])!;
@@ -269,17 +303,26 @@ function emitPrice(send: Send, query: string, reply: PriceReply): void {
     discussions: [],
     engines: [],
   };
+  const label = reply.label ?? reply.plan;
   send('search', search);
-  send('head', { title: `${reply.product} ${reply.plan}` });
+  send('head', { title: `${reply.product} ${label}` });
   const marks = reply.ecfr ? '[1] [2]' : '[1]';
   if (reply.missing) {
     send('node', { index: 0, node: { type: 'text', text: `${reply.missing} ${marks}` } });
   } else if (reply.hero) {
-    send('node', { index: 0, node: { type: 'hero', value: reply.hero, label: reply.plan, caption: reply.caption } });
+    send('node', { index: 0, node: { type: 'hero', value: reply.hero, label, caption: reply.caption } });
     send('node', { index: 1, node: { type: 'text', text: `${reply.caption} ${marks}` } });
   } else {
     send('node', { index: 0, node: { type: 'text', text: `${reply.caption} ${marks}` } });
   }
+}
+
+/** Keeps a figure only when the snapshot contains it, and adds a rename the same snapshot dates. */
+function applySource(reply: PriceReply, snapshot: string): PriceReply {
+  const rename = renameLine(reply.plan, snapshot);
+  const caption = rename && !/renamed from /i.test(reply.caption) ? `${reply.caption}. ${rename}` : reply.caption;
+  const grounded = groundAnswer(caption, reply.hero, snapshot);
+  return { ...reply, caption: grounded.text, hero: grounded.hero };
 }
 
 /** Drops a figure the cited page does not contain, and places a page quote next to each figure that stays. */
@@ -288,8 +331,21 @@ async function groundReply(reply: PriceReply, local = ''): Promise<PriceReply> {
   const live = await pageSnapshot(reply.url).catch(() => undefined);
   const snapshot = [live, local].filter(Boolean).join('\n');
   if (!snapshot) return reply;
-  const grounded = groundAnswer(reply.caption, reply.hero, snapshot);
-  return { ...reply, caption: grounded.text, hero: grounded.hero };
+  return applySource(reply, snapshot);
+}
+
+/**
+ * A catalog answer stored for this source stamp.
+ * Nothing stored yet is precomputed from the catalog snapshot, with no page fetch.
+ * A stored answer whose hash or date differs is a miss, and the old body is not returned.
+ */
+async function shownCatalog(id: string, stamp: SourceStamp, reply: PriceReply, snapshot: string): Promise<PriceReply | undefined> {
+  if (await edgeAnswerStale(id, stamp)) return undefined;
+  const hit = await readEdgeAnswer<PriceReply>(id, stamp);
+  if (hit) return hit;
+  const shown = applySource(reply, snapshot || reply.caption);
+  await writeEdgeAnswer(id, stamp, shown);
+  return shown;
 }
 
 const SPLIT_VENDORS = new Set(['surfer', 'learnworlds', 'clickup', 'dropbox', 'hubspot', 'keap', 'slack', 'klaviyo', 'elevenlabs', 'sortly', 'otter', 'synthesia']);
@@ -333,6 +389,28 @@ function finish(send: Send, reply: PriceReply, started: number, live: boolean): 
   send('done', { engine: 'composed', removed: 0, pagesRead: reply.ecfr ? 2 : 1, ms: Date.now() - started, ...(live ? { live: true } : {}) });
 }
 
+function catalogStamp(url: string, date: string, source: string, sentence: string): SourceStamp {
+  return sourceStamp({ url, date, text: `${source}\n${sentence}` });
+}
+
+/** A precomputed catalog card when the source stamp matches. A changed source falls through to the live read. */
+async function emitCatalog(
+  send: Send,
+  query: string,
+  reply: PriceReply,
+  started: number,
+  id: string,
+  stamp: SourceStamp,
+  snapshot: string,
+): Promise<boolean> {
+  const fast = await shownCatalog(id, stamp, reply, snapshot);
+  const shown = fast ?? await groundReply(reply, snapshot);
+  if (!fast) await writeEdgeAnswer(id, stamp, shown);
+  emitPrice(send, query, shown);
+  finish(send, shown, started, false);
+  return true;
+}
+
 /** Sends the verified price card. A stored card is flushed before the live page is read again. */
 export async function serveVerifiedPrice(
   send: Send,
@@ -341,6 +419,19 @@ export async function serveVerifiedPrice(
   started: number,
   waitUntil?: (promise: Promise<unknown>) => void,
 ): Promise<boolean> {
+  if (usps2027Ask(query)) {
+    const quote = usps2027Quote(query);
+    const reply: PriceReply = {
+      product: 'USPS',
+      plan: quote.plan,
+      hero: quote.hero,
+      caption: quote.sentence,
+      url: quote.url,
+      source: hostLabel(quote.url),
+    };
+    const stamp = catalogStamp(quote.url, USPS_2027_CHECKED, quote.snapshot, quote.sentence);
+    return emitCatalog(send, query, reply, started, `usps:${quote.id}`, stamp, `${quote.snapshot}\n${quote.sentence}`);
+  }
   if (chainAsk(query)) {
     const quote = chainQuote(query);
     if (quote) {
@@ -353,10 +444,8 @@ export async function serveVerifiedPrice(
         source: 'federalregister.gov',
         ecfr: quote.ecfr,
       };
-      const shown = await groundReply(reply);
-      emitPrice(send, query, shown);
-      finish(send, shown, started, false);
-      return true;
+      const stamp = catalogStamp(quote.url, CHAIN_CHECKED, quote.sentence, quote.sentence);
+      return emitCatalog(send, query, reply, started, `rule:${quote.id}`, stamp, quote.sentence);
     }
   }
   if (deskAsk(query)) {
@@ -370,10 +459,8 @@ export async function serveVerifiedPrice(
         url: quote.url,
         source: 'federalregister.gov',
       };
-      const shown = await groundReply(reply);
-      emitPrice(send, query, shown);
-      finish(send, shown, started, false);
-      return true;
+      const stamp = catalogStamp(quote.url, DESK_CHECKED, quote.sentence, quote.sentence);
+      return emitCatalog(send, query, reply, started, `desk:${quote.id}`, stamp, quote.sentence);
     }
   }
   if (freshAsk(query)) {
@@ -395,10 +482,14 @@ export async function serveVerifiedPrice(
           url: 'https://www.federalregister.gov/',
           source: 'federalregister.gov',
         };
-    const shown = await groundReply(reply);
-    emitPrice(send, query, shown);
-    finish(send, shown, started, false);
-    return true;
+    if (!quote) {
+      const shown = await groundReply(reply);
+      emitPrice(send, query, shown);
+      finish(send, shown, started, false);
+      return true;
+    }
+    const stamp = catalogStamp(quote.url, FRESH_CHECKED, quote.sentence, quote.sentence);
+    return emitCatalog(send, query, reply, started, `fresh:${quote.id}`, stamp, quote.sentence);
   }
   if (postageAsk(query)) {
     const quote = postageQuote(query);
@@ -434,10 +525,8 @@ export async function serveVerifiedPrice(
         url: quote.url,
         source: new URL(quote.url).host.replace(/^www\./, ''),
       };
-      const shown = await groundReply(reply, quote.snapshot);
-      emitPrice(send, query, shown);
-      finish(send, shown, started, false);
-      return true;
+      const stamp = catalogStamp(quote.url, PLAN_CHECKED, quote.snapshot, quote.sentence);
+      return emitCatalog(send, query, reply, started, `plan:${quote.id}`, stamp, quote.snapshot);
     }
   }
   if (registrarAsk(query)) {
@@ -545,7 +634,7 @@ export async function serveVerifiedPrice(
   const vendor = vendorsNamed(query)[0];
   const canRead = Boolean(vendor && vendor.quote !== false);
   const refresh = Boolean(canRead && vendor && needsSplitRefresh(vendor.id, pages, stored?.product ?? vendor.names[0] ?? ''));
-  const reread = Boolean(canRead && vendor && (!stored?.hero || planLeftOut(query, vendor, stored)));
+  const reread = Boolean(canRead && vendor && (!stored?.hero || planLeftOut(query, vendor, stored) || monthlyOnlyYearlyAsk(query, pages, stored)));
   if (reread && vendor) {
     try {
       await refreshVendor(env, vendor);
@@ -575,6 +664,21 @@ export async function serveVerifiedPrice(
   emitPrice(send, query, reply);
   finish(send, reply, started, false);
   return true;
+}
+
+/**
+ * A yearly ask against a monthly-only stored row has not been checked against the page.
+ * A yearly-default page stores that dollar as the annual price after the re-read.
+ */
+function monthlyOnlyYearlyAsk(query: string, pages: readonly PricePage[], stored: PriceReply | undefined): boolean {
+  if (!stored?.hero || !stored.plan) return false;
+  if (!/\b(?:yearly|annually|annual)\b/i.test(query)) return false;
+  const base = stored.plan.replace(/\s+annual$/i, '').toLowerCase();
+  const product = stored.product.toLowerCase();
+  const mine = pages.filter((page) => page.product.toLowerCase() === product);
+  const hasAnnual = mine.some((page) => page.plan.toLowerCase() === `${base} annual`);
+  const hasMonthly = mine.some((page) => page.plan.toLowerCase() === base && page.plan.toLowerCase() !== `${base} annual`);
+  return hasMonthly && !hasAnnual;
 }
 
 /** A capitalized word in the question that the chosen plan does not contain. The product name is not one. */
