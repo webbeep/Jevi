@@ -5,6 +5,8 @@
 import { isCrawler } from '../shared/crawler';
 import { crawlerName, referrerClass } from '../shared/pricePage';
 import { noteDataFetch } from '../server/dataAccess';
+import { readFactCache, storeFactCache } from '../server/factCache';
+import { questionStampForPath } from '../shared/questionPage';
 import { landingSubject, noteCrawler, notePriceLanding } from '../server/pricePages';
 import type { Env } from '../server/util';
 
@@ -14,10 +16,14 @@ export const onRequest: PagesFunction<Env> = async (context) => {
     url.hostname = 'zo.fyi';
     return Response.redirect(url.toString(), 301);
   }
-  const response = await context.next();
+  const stamp = questionStampForPath(url.pathname);
+  const hit = await readFactCache(context.request, url.pathname, stamp);
+  const response = hit ?? await storeFactCache(context.request, url.pathname, await context.next(), stamp);
   const ua = context.request.headers.get('user-agent');
   const bot = crawlerName(ua);
-  const ref = url.pathname.startsWith('/price') ? referrerClass(context.request.headers.get('referer')) : undefined;
+  const priceLanding = url.pathname.startsWith('/price') && url.pathname !== '/price-check';
+  const counted = priceLanding || url.pathname === '/cards' || url.pathname === '/seats' || url.pathname.startsWith('/seats/') || url.pathname === '/domains' || url.pathname === '/domains.md' || url.pathname === '/postage' || url.pathname === '/postage.md' || url.pathname.startsWith('/changes') || url.pathname.startsWith('/q/') || url.pathname === '/api' || url.pathname.startsWith('/api/');
+  const ref = counted ? referrerClass(context.request.headers.get('referer')) : undefined;
   const dataFile = url.pathname === '/data/prices.json';
   if (bot || ref || dataFile) {
     const cookie = context.request.headers.get('cookie');
