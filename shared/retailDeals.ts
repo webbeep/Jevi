@@ -267,7 +267,7 @@ function openWithAsked(query: string, sentence: string): string {
   if (range && /\bend\b/.test(text)) return finishLine(`${range[2] ?? ''} is the end Leesa prints for the offer`);
   if (/\bpreviously\b/.test(text)) {
     const marked = sentence.match(new RegExp(`previously\\s+${MONEY}`, 'i'));
-    if (marked) return finishLine(`${marked[0]} is the amount labeled on the suggested retail price`);
+    if (marked) return finishLine(`Nintendo labels the suggested retail price ${marked[0]}`);
   }
   if (/combined value/.test(text)) {
     const dollars = [...sentence.matchAll(new RegExp(MONEY, 'g'))].map((match) => match[0]);
@@ -276,7 +276,7 @@ function openWithAsked(query: string, sentence: string): string {
   }
   if (/select games/.test(text)) {
     const games = sentence.match(new RegExp(`${MONEY}\\s+off the suggested retail price of select games`, 'i'));
-    if (games) return finishLine(games[0]);
+    if (games) return finishLine(`Nintendo says shoppers can save ${games[0]}`);
   }
   if (/\bmsrp\b/.test(text) && !/down to/.test(text)) {
     const msrp = sentence.match(new RegExp(`MSRP of ${MONEY}`));
@@ -284,39 +284,41 @@ function openWithAsked(query: string, sentence: string): string {
   }
   if (/down to/.test(text)) {
     const down = sentence.match(new RegExp(`down to ${MONEY}`, 'i'));
-    if (down) {
-      const money = down[0].match(new RegExp(MONEY))?.[0] ?? '';
-      return finishLine(`${money}. ${down[0]} is the price Leesa states for the Twin XL Adjustable Bundle`);
-    }
+    if (down) return finishLine(`Leesa says the Twin XL Adjustable Bundle is ${down[0]}`);
   }
   if (/exclud/.test(text)) {
     const excluded = sentence.match(/excluding [^.)]+/i);
-    if (excluded) return finishLine(excluded[0]);
+    if (excluded) return finishLine(`Leesa lists the bundle as ${excluded[0]}`);
   }
   if (/strike|reference price|\bsrp\b/.test(text) && !/former/.test(text)) {
     return finishLine('suggested retail price (SRP) is what Leesa says a strike-through or reference price indicates');
   }
   if (/former price/.test(text)) {
     const former = sentence.match(/may not necessarily be the former price/i);
-    if (former) return finishLine(former[0]);
+    if (former) return finishLine(`Leesa says the strike-through price ${former[0]}`);
   }
   if (/has started|have started/.test(text)) {
     const started = sentence.match(/does not say that window has started/i);
-    if (started) return finishLine(started[0]);
+    if (started) return finishLine(`Nintendo ${started[0]}`);
+  }
+  if (/start date/.test(text)) {
+    const at = sentence.toLowerCase().indexOf('does not state a start date');
+    if (at >= 0) return finishLine(`Nintendo ${sentence.slice(at).replace(/\.+$/, '')}`);
   }
   if (/\bpercent\b/.test(text) || /\d+%\s+off/.test(text)) {
-    const phrase = sentence.match(/\d+(?:\.\d+)?%(?:\s+[Oo]ff\s+[^.,]+)?/);
-    if (phrase) {
-      const body = sentence.trim().replace(/\.+$/, '');
-      const at = body.toLowerCase().indexOf(phrase[0].toLowerCase());
-      if (at <= 0) return finishLine(body);
-      return finishLine(`${phrase[0]}. ${body}`);
+    const named = namedPercent(text, sentence);
+    if (named) return named;
+  }
+  if ((/dec\.?\s*13/.test(text) || (/additional/.test(text) && /\bdate/.test(text))) && !/select games/.test(text)) {
+    const at = sentence.indexOf('Dec. 13-19');
+    if (at >= 0) {
+      const from = sentence.slice(Math.max(0, sentence.lastIndexOf('From ', at))).trim().replace(/\.+$/, '');
+      const line = /Nintendo/.test(from) ? from : `Nintendo says ${from.charAt(0).toLowerCase()}${from.slice(1)}`;
+      return finishLine(line);
     }
   }
   const opened = openAt(sentence, [
     [/offer ends/.test(text), 'Offer Ends Dec. 19'],
-    [/dec\.?\s*13/.test(text) || (/additional/.test(text) && /\bdate/.test(text)), 'Dec. 13-19'],
-    [/start date/.test(text), 'does not state a start date'],
     [/offer valid/.test(text), 'Offer valid'],
   ]);
   if (opened) return opened;
@@ -327,15 +329,32 @@ function openWithAsked(query: string, sentence: string): string {
   return sentence.trim();
 }
 
+function phraseCount(text: string, phrase: string): number {
+  return text.toLowerCase().split(phrase.toLowerCase()).length - 1;
+}
+
+/** A percent line names Leesa or Nintendo and states the percent once. */
+function namedPercent(query: string, sentence: string): string | undefined {
+  const phrase = sentence.match(/\d+(?:\.\d+)?%(?:\s+[Oo]ff\s+[^.,]+)?/);
+  if (!phrase) return undefined;
+  const body = sentence.trim().replace(/\.+$/, '');
+  if (/(Nintendo|Leesa)/.test(body) && phraseCount(body, phrase[0]) === 1) return finishLine(body);
+  const at = body.toLowerCase().indexOf(phrase[0].toLowerCase());
+  const rest = at >= 0 ? body.slice(at) : body;
+  const prefix = at > 0 ? body.slice(0, at).trim() : '';
+  const subject = /\bleesa\b/.test(query.toLowerCase()) ? 'Leesa' : 'Nintendo';
+  if (/^up to$/i.test(prefix)) return finishLine(`${subject} states up to ${rest}`);
+  return finishLine(`${subject} says ${rest.charAt(0).toLowerCase()}${rest.slice(1)}`);
+}
+
 function openAt(sentence: string, rules: [boolean, string][]): string | undefined {
   for (const [on, phrase] of rules) {
     if (!on) continue;
     const body = sentence.trim().replace(/\.+$/, '');
-    const at = body.toLowerCase().indexOf(phrase.toLowerCase());
-    if (at < 0) continue;
-    const slice = body.slice(at).trim();
-    if (at === 0 || slice.split(/\s+/).length > 4) return finishLine(slice);
-    return finishLine(`${slice}. ${body}`);
+    if (phraseCount(body, phrase) !== 1) continue;
+    if (/(Nintendo|Leesa)/.test(body)) return finishLine(body);
+    const subject = /\bleesa\b/i.test(body) ? 'Leesa' : 'Nintendo';
+    return finishLine(`${subject} says ${phrase}`);
   }
   return undefined;
 }

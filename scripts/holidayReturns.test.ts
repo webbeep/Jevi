@@ -108,9 +108,13 @@ test('a purchase date uses only the stored holiday window', () => {
   const early = lookupPurchase('Best Buy', '2026-10-30');
   const late = lookupPurchase('Best Buy', '2026-12-31');
   assert.ok(early && late);
-  assert.equal(early.answer.includes('Jan. 31, 2027'), true);
-  assert.equal(late.answer.includes('60 days'), true);
-  assert.equal(late.answer.includes('Jan. 31, 2027'), false);
+  assert.equal(early.answer.startsWith('Most Best Buy purchases Jan. 15, 2027.'), true);
+  assert.equal(late.answer.startsWith('Most Best Buy purchases Jan. 15, 2027.'), true);
+  assert.equal(early.answer.includes('Purchases made Oct. 30 - Dec. 3, 2026: Jan. 31, 2027.'), true);
+  assert.equal(early.answer.includes('Purchases on, or after, Dec. 4, 2026: 60 days.'), true);
+  assert.equal(late.answer.includes('Purchases made Oct. 30 - Dec. 3, 2026: Jan. 31, 2027.'), true);
+  assert.equal(late.answer.includes('60 days.'), true);
+  assert.equal(lookupPurchase("Macy's", '2026-10-01')?.answer, "Macy's holiday page does not state a window for that date.");
   assert.equal(lookupPurchase('Target', '2026-12-24')?.answer.includes('January 8, 2027'), true);
   assert.equal(lookupPurchase('Target', '2026-12-25')?.inside, false);
   assert.equal(lookupPurchase('Amazon', '2026-11-01')?.answer.includes('January 15, 2027'), true);
@@ -147,8 +151,28 @@ test('the dated return questions are new and follow the stored window', () => {
       assert.equal(found.quote.toLowerCase().includes(figure.toLowerCase()), true, `${row.id}:${figure}`);
     }
   }
-  assert.equal(purchaseFromQuery(rows.find((row) => row.id === 'bestbuy-close')!.question)?.answer.includes('Jan. 31, 2027'), false);
-  assert.equal(purchaseFromQuery(rows.find((row) => row.id === 'bestbuy-open')!.question)?.answer.includes('Jan. 31, 2027'), true);
+  const open = purchaseFromQuery(rows.find((row) => row.id === 'bestbuy-open')!.question);
+  const close = purchaseFromQuery(rows.find((row) => row.id === 'bestbuy-close')!.question);
+  assert.equal(open?.answer.startsWith('Most Best Buy purchases Jan. 15, 2027.'), true);
+  assert.equal(close?.answer.includes('Jan. 31, 2027'), true);
+  assert.equal(close?.answer.includes('60 days.'), true);
+});
+
+test('a Best Buy lookup states most and member dates once each and does not repeat a quote', async () => {
+  const res = await onRequestGet({ request: new Request('https://zo.fyi/returns?retailer=Best+Buy&date=2026-12-10') } as Parameters<typeof onRequestGet>[0]);
+  const html = await res.text();
+  const section = html.match(/<section>([\s\S]*?)<\/section>/)?.[1] ?? '';
+  const first = section.match(/<p>(.*?)<\/p>/)?.[1] ?? '';
+  assert.equal(first.startsWith('Most Best Buy purchases Jan. 15, 2027.'), true);
+  assert.equal(first.includes('Purchases made Oct. 30 - Dec. 3, 2026: Jan. 31, 2027.'), true);
+  assert.equal(first.includes('Purchases on, or after, Dec. 4, 2026: 60 days.'), true);
+  const blocks = [...section.matchAll(/<blockquote>(.*?)<\/blockquote>/g)].map((match) => match[1] ?? '');
+  assert.equal(new Set(blocks).size, blocks.length);
+  assert.equal(blocks.filter((block) => block.includes('Purchases made Oct. 30 through Dec. 31')).length, 1);
+  const macys = await onRequestGet({ request: new Request("https://zo.fyi/returns?retailer=Macy's&date=2026-10-01") } as Parameters<typeof onRequestGet>[0]);
+  const macysHtml = await macys.text();
+  const macysFirst = macysHtml.match(/<section>([\s\S]*?)<\/section>/)?.[1]?.match(/<p>(.*?)<\/p>/)?.[1] ?? '';
+  assert.equal(macysFirst, "Macy's holiday page does not state a window for that date.");
 });
 
 test('the returns lookup is a GET form without an email field', async () => {

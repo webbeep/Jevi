@@ -306,13 +306,51 @@ function statedDay(detail: string): string | undefined {
   return match?.[0];
 }
 
-function memberLine(detail: string, iso: string): string {
-  const cut = detail.indexOf('Purchases on, or after,');
-  if (cut < 0) return detail;
-  const early = detail.slice(0, cut).trim();
-  const later = detail.slice(cut).trim();
-  if (iso <= '2026-12-03') return early.endsWith('.') ? early : `${early}.`;
-  return later.endsWith('.') ? later : `${later}.`;
+function possessive(retailer: string): string {
+  return /['’]s$/i.test(retailer) ? retailer : `${retailer}'s`;
+}
+
+/** Most-purchases last day, then the two member clauses, in the words the Best Buy quote already uses. */
+function bestBuyLead(): string {
+  const member = BESTBUY_MEMBER.replace('2027 Purchases', '2027. Purchases');
+  const closed = member.endsWith('.') ? member : `${member}.`;
+  return `${BESTBUY_MOST}. ${closed}`;
+}
+
+const QUOTE_ABBREV = /(?:Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec|Mr|Mrs|Ms|Dr|St|vs|e\.g|etc)$/i;
+
+/** One block for each stored sentence. A sentence that appears in more than one fact quote is kept once. */
+function sentencesOfQuote(text: string): string[] {
+  const input = text.replace(/\s+/g, ' ').trim();
+  const parts: string[] = [];
+  let start = 0;
+  for (let i = 0; i < input.length; i++) {
+    if (input[i] !== '.') continue;
+    const before = input.slice(Math.max(0, i - 12), i);
+    if (QUOTE_ABBREV.test(before)) continue;
+    if (/\d$/.test(before) && /\d/.test(input[i + 1] ?? '')) continue;
+    const next = input[i + 1];
+    if (next !== undefined && next !== ' ') continue;
+    parts.push(input.slice(start, i + 1).trim());
+    start = i + 1;
+  }
+  const tail = input.slice(start).trim();
+  if (tail) parts.push(tail);
+  return parts.flatMap((part) => part.split(/(?<=\bdays) (?=[A-Z])/).map((piece) => piece.trim()).filter(Boolean));
+}
+
+/** One block for each stored sentence. A sentence that appears in more than one fact quote is kept once. */
+export function distinctQuoteSentences(text: string): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const chunk of text.split('\n')) {
+    for (const part of sentencesOfQuote(chunk)) {
+      if (seen.has(part)) continue;
+      seen.add(part);
+      out.push(part);
+    }
+  }
+  return out;
 }
 
 /** The last return day and the stored exceptions for a purchase date. Outside the stated window, no return day is invented. */
@@ -328,18 +366,22 @@ export function lookupPurchase(retailer: string, iso: string): PurchaseLookup | 
       retailer,
       date: iso,
       inside: false,
-      answer: `${retailer}'s holiday page does not state a window for that date.`,
+      answer: `${possessive(retailer)} holiday page does not state a window for that date.`,
       quote,
       url,
     };
   }
   const last = facts.filter((fact) => fact.part === 'last');
   const exceptions = facts.filter((fact) => fact.part === 'exception' && fact.id !== 'amazon-updated');
+  if (retailer === 'Best Buy') {
+    const rest = exceptions.filter((fact) => fact.id !== 'bestbuy-member').map((fact) => fact.detail);
+    return { retailer, date: iso, inside: true, answer: [bestBuyLead(), ...rest].join(' '), quote, url };
+  }
   const day = statedDay(last[0]?.detail ?? '');
   const lines = [
     ...(day ? [`${day}.`] : []),
     ...last.map((fact) => fact.detail),
-    ...exceptions.map((fact) => (fact.id === 'bestbuy-member' ? memberLine(fact.detail, iso) : fact.detail)),
+    ...exceptions.map((fact) => fact.detail),
   ];
   return { retailer, date: iso, inside: true, answer: lines.join(' '), quote, url };
 }

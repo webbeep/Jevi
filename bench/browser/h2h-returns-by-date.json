@@ -99,7 +99,7 @@
     "id": "macys-before",
     "question": "I bought a blender at Macy's on October 4, 2026, what is the last day to return it?",
     "figure": "does not state a window",
-    "gold_answer": "Macy's's holiday page does not state a window for that date.",
+    "gold_answer": "Macy's holiday page does not state a window for that date.",
     "gold_url": "https://www.macys.com/customer-service/articles/macys-holiday-2026-return-policy",
     "as_of": "2026-12-10"
   },
@@ -123,7 +123,7 @@
     "id": "macys-after",
     "question": "I bought a frame at Macy's on January 1, 2027, what is the last day to return it?",
     "figure": "does not state a window",
-    "gold_answer": "Macy's's holiday page does not state a window for that date.",
+    "gold_answer": "Macy's holiday page does not state a window for that date.",
     "gold_url": "https://www.macys.com/customer-service/articles/macys-holiday-2026-return-policy",
     "as_of": "2026-12-10"
   },
@@ -139,7 +139,7 @@
     "id": "bestbuy-open",
     "question": "I bought a radio at Best Buy on October 30, 2026, what is the last day to return it?",
     "figure": "Jan. 15, 2027",
-    "gold_answer": "Jan. 15, 2027. Best Buy says most Best Buy purchases have a last day of Jan. 15, 2027. Best Buy lists holiday decorations at 15 days and excludes them from the extended return period through Jan. 15, 2027. Best Buy lists activatable devices at 14 days. Verizon activatable devices have a 30-day return period for all customers. The extended period excludes activatable devices and AppleCare+ plans. Best Buy says My Best Buy Plus and My Best Buy Total member purchases made Oct. 30 - Dec. 3, 2026 have a last day of Jan. 31, 2027.",
+    "gold_answer": "Most Best Buy purchases Jan. 15, 2027. Purchases made Oct. 30 - Dec. 3, 2026: Jan. 31, 2027. Purchases on, or after, Dec. 4, 2026: 60 days. Best Buy lists holiday decorations at 15 days and excludes them from the extended return period through Jan. 15, 2027. Best Buy lists activatable devices at 14 days. Verizon activatable devices have a 30-day return period for all customers. The extended period excludes activatable devices and AppleCare+ plans.",
     "gold_url": "https://www.bestbuy.com/site/help-topics/return-exchange-policy/pcmcat260800050014.c?id=pcmcat260800050014",
     "as_of": "2026-12-10"
   },
@@ -147,7 +147,7 @@
     "id": "bestbuy-close",
     "question": "I bought a globe at Best Buy on December 31, 2026, what is the last day to return it?",
     "figure": "Jan. 15, 2027",
-    "gold_answer": "Jan. 15, 2027. Best Buy says most Best Buy purchases have a last day of Jan. 15, 2027. Best Buy lists holiday decorations at 15 days and excludes them from the extended return period through Jan. 15, 2027. Best Buy lists activatable devices at 14 days. Verizon activatable devices have a 30-day return period for all customers. The extended period excludes activatable devices and AppleCare+ plans. Purchases on, or after, Dec. 4, 2026 have 60 days.",
+    "gold_answer": "Most Best Buy purchases Jan. 15, 2027. Purchases made Oct. 30 - Dec. 3, 2026: Jan. 31, 2027. Purchases on, or after, Dec. 4, 2026: 60 days. Best Buy lists holiday decorations at 15 days and excludes them from the extended return period through Jan. 15, 2027. Best Buy lists activatable devices at 14 days. Verizon activatable devices have a 30-day return period for all customers. The extended period excludes activatable devices and AppleCare+ plans.",
     "gold_url": "https://www.bestbuy.com/site/help-topics/return-exchange-policy/pcmcat260800050014.c?id=pcmcat260800050014",
     "as_of": "2026-12-10"
   },

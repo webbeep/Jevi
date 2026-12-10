@@ -328,15 +328,24 @@ export function renderCitedMarkdown(page: CitedAnswer): string {
 /** The same paragraphs the HTML page shows, as markdown. */
 export function renderAnswerMarkdown(page: PublicAnswer): string {
   const lines = visibleAnswerLines(page.body);
-  return [`# ${page.title}`, '', page.query, '', ...lines, ''].join('\n');
+  const heading = answerHeading(page);
+  const ask = heading === page.query ? [] : [page.query, ''];
+  return [`# ${heading}`, '', ...ask, ...lines, ''].join('\n');
+}
+
+/** A stored title cut off with an ellipsis is the question. Title and h1 use that full question once. */
+function answerHeading(page: Pick<PublicAnswer, 'title' | 'query'>): string {
+  return page.title.endsWith('…') ? page.query : page.title;
 }
 
 /** Full HTML for one answer. The text is in the document, not only in a script. */
 export function renderAnswerHtml(page: PublicAnswer, origin: string): string {
   const url = `${origin}/a/${page.slug}`;
   const image = `${origin}/og/${page.slug}.png`;
+  const heading = answerHeading(page);
   const lines = visibleAnswerLines(page.body);
   const sentence = answerSentence(lines);
+  const ask = heading === page.query ? '' : `    <p class="ask">${esc(page.query)}</p>\n`;
   const paragraphs = lines.map((line) => `    <p>${esc(line)}</p>`).join('\n');
   const jsonLd = JSON.stringify({
     '@context': 'https://schema.org',
@@ -352,23 +361,23 @@ export function renderAnswerHtml(page: PublicAnswer, origin: string): string {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>${esc(page.title)}</title>
+  <title>${esc(heading)}</title>
   <meta name="description" content="${esc(sentence)}" />
   <link rel="canonical" href="${esc(url)}" />
   <meta name="robots" content="${isFollowupSlug(page.slug) ? 'noindex, follow' : 'index, follow'}" />
   <meta property="og:type" content="article" />
-  <meta property="og:title" content="${esc(page.title)}" />
+  <meta property="og:title" content="${esc(heading)}" />
   <meta property="og:description" content="${esc(sentence)}" />
   <meta property="og:url" content="${esc(url)}" />
   <meta property="og:image" content="${esc(image)}" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="${esc(page.title)}" />
+  <meta property="og:image:alt" content="${esc(heading)}" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="${esc(page.title)}" />
+  <meta name="twitter:title" content="${esc(heading)}" />
   <meta name="twitter:description" content="${esc(sentence)}" />
   <meta name="twitter:image" content="${esc(image)}" />
-  <meta name="twitter:image:alt" content="${esc(page.title)}" />
+  <meta name="twitter:image:alt" content="${esc(heading)}" />
   <script type="application/ld+json">${jsonLd}</script>
   <style>
     body { margin: 0; font: 18px/1.5 Georgia, serif; background: #f7f7f5; color: #141414; }
@@ -381,9 +390,8 @@ export function renderAnswerHtml(page: PublicAnswer, origin: string): string {
 </head>
 <body>
   <main>
-    <h1>${esc(page.title)}</h1>
-    <p class="ask">${esc(page.query)}</p>
-${paragraphs}
+    <h1>${esc(heading)}</h1>
+${ask}${paragraphs}
   </main>
 </body>
 </html>`;

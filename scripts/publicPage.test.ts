@@ -58,6 +58,23 @@ test('a repeated caption is one sentence, with the source URL left whole', () =>
   assert.match(markdown, /^# \.ai transfer/m);
 });
 
+test('a clipped question title is the full question once', () => {
+  const query = 'I bought a globe at Best Buy on December 31, 2026, what is the last day to return it?';
+  const page = {
+    slug: 'i-bought-a-globe-at-best-buy-on-december-31-2026-3409ecf7',
+    query,
+    title: `${query.slice(0, 69).trim()}…`,
+    description: 'Jan. 15, 2027.',
+    body: 'Jan. 15, 2027 is the last day Best Buy states for most purchases.',
+  };
+  const html = renderAnswerHtml(page, 'https://zo.fyi');
+  assert.match(html, /<title>I bought a globe at Best Buy on December 31, 2026, what is the last day to return it\?<\/title>/);
+  assert.equal(html.match(/<h1>(.*?)<\/h1>/)?.[1], query);
+  assert.equal(html.includes('class="ask"'), false);
+  assert.equal(html.includes('…'), false);
+  assert.equal((html.match(/<h1>/g) ?? []).length, 1);
+});
+
 test('a picker, an empty shell, and a degraded answer are not published', () => {
   assert.equal(
     publicAnswerFromFrames('Who is Ray Lee', [frame('done', { choices: [{ name: 'A' }] })]),

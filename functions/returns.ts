@@ -1,5 +1,5 @@
 import { noteReturnLookup } from '../server/auth/events';
-import { RETURN_FACTS, lookupPurchase, returnPartLabel, type ReturnFact, type ReturnPart } from '../shared/holidayReturns';
+import { RETURN_FACTS, distinctQuoteSentences, lookupPurchase, returnPartLabel, type ReturnFact, type ReturnPart } from '../shared/holidayReturns';
 import type { Env } from '../server/util';
 
 function escapeHtml(value: string): string {
@@ -49,7 +49,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       const paragraphs = facts.map((fact) => `  <p>${escapeHtml(fact.detail)}</p>`).join('\n');
       return [`  <h3>${escapeHtml(returnPartLabel(part))}</h3>`, paragraphs];
     }).join('\n');
-    const quotes = [...new Set(RETURN_FACTS.filter((fact) => fact.retailer === retailer).map((fact) => fact.quote))];
+    const quotes = distinctQuoteSentences(RETURN_FACTS.filter((fact) => fact.retailer === retailer).map((fact) => fact.quote).join('\n'));
     const url = RETURN_FACTS.find((fact) => fact.retailer === retailer)?.url ?? '';
     const blocks = quotes.map((quote) => `  <blockquote>${escapeHtml(quote)}</blockquote>`).join('\n');
     return `<article>
@@ -60,7 +60,7 @@ ${blocks}
 </article>`;
   }).join('\n');
   const options = retailers().map((name) => `<option${name === retailer ? ' selected' : ''}>${escapeHtml(name)}</option>`).join('');
-  const quotes = lookup ? [...new Set(lookup.quote.split('\n').filter(Boolean))] : [];
+  const quotes = lookup ? distinctQuoteSentences(lookup.quote) : [];
   const result = lookup ? `<section>
   <h2>Last day to return</h2>
   <p>${escapeHtml(lookup.answer)}</p>
