@@ -168,6 +168,60 @@ export function retailPageLines(): string[] {
   return RETAIL_DEALS.map((card) => card.detail);
 }
 
+/** One dated sale. The text uses only figures the retailer page states. */
+export interface RetailSale {
+  id: string;
+  product: string;
+  text: string;
+  url: string;
+  quote: string;
+}
+
+export const RETAIL_SALES: RetailSale[] = [
+  {
+    id: 'nintendo-switch-2-sports-resort',
+    product: 'Nintendo Switch 2 + Nintendo Switch Sports Resort Bundle',
+    text: 'Sale price $499.99. Previously $529.99. Offer Ends Dec. 19. From Dec. 13-19, an additional $30 off the suggested retail price, plus $20 off the suggested retail price of select games.',
+    url: NINTENDO,
+    quote: NINTENDO_QUOTE,
+  },
+  {
+    id: 'leesa-sale-offer',
+    product: 'Leesa Adjustable Bundle',
+    text: 'MSRP of $2,205 down to $1,544. Offer valid 12/08/26 8:00 AM ET – 12/15/26 8:00 AM ET. The strike-through or reference price indicates the Product’s suggested retail price (SRP) and may not necessarily be the former price.',
+    url: LEESA,
+    quote: LEESA_QUOTE,
+  },
+];
+
+export function retailSalesMarkdown(): string {
+  const items = RETAIL_SALES.map((sale) => `## ${sale.product}\n\n${sale.text}\n\nSource: ${sale.url}`);
+  return `# Retail sales\n\nThe sale price, the reference price in the page's own words, and the dates the page states.\n\n${items.join('\n\n')}\n`;
+}
+
+function escapeXml(value: string): string {
+  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+export function retailSalesRss(origin: string): string {
+  const items = RETAIL_SALES.map((sale) => `  <item>
+    <title>${escapeXml(sale.product)}</title>
+    <link>${escapeXml(sale.url)}</link>
+    <guid>${escapeXml(`${origin}/deals#${sale.id}`)}</guid>
+    <description>${escapeXml(`${sale.product}. ${sale.text}`)}</description>
+  </item>`).join('\n');
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+<channel>
+  <title>Retail sales</title>
+  <link>${escapeXml(origin)}/deals</link>
+  <description>The sale price, the reference price in the page's own words, and the dates the page states.</description>
+${items}
+</channel>
+</rss>
+`;
+}
+
 /** Figures in a sale sentence that the stored quote does not contain. */
 export function unquotedRetailFigures(): string[] {
   const missing: string[] = [];
@@ -176,6 +230,11 @@ export function unquotedRetailFigures(): string[] {
       if (!card.quote.toLowerCase().includes(figure.toLowerCase())) missing.push(`${card.id}:${figure}`);
     }
     if (card.hero && !card.quote.includes(card.hero)) missing.push(`${card.id}:hero`);
+  }
+  for (const sale of RETAIL_SALES) {
+    for (const figure of figuresIn(sale.text)) {
+      if (!sale.quote.toLowerCase().includes(figure.toLowerCase())) missing.push(`${sale.id}:${figure}`);
+    }
   }
   return missing;
 }

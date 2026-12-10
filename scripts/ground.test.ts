@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { figuresIn, groundAnswer, quoteAround } from '../shared/ground.ts';
+import { figuresIn, groundAnswer, quoteAround, unspliceQuote } from '../shared/ground.ts';
 import { askedPage, askedPages } from '../shared/questionPage.ts';
 
 const PAGE = 'Effective August 18, 2026, a Peacock Select monthly subscription is now $8.99/month (up from $7.99).';
@@ -15,8 +15,11 @@ test('a figure stays only when the page contains it, with that slice as the quot
   for (const item of grounded.quotes) {
     assert.equal(PAGE.toLowerCase().includes(item.quote.toLowerCase()), true);
     assert.equal(item.quote.toLowerCase().includes(item.figure.toLowerCase()), true);
-    assert.equal(grounded.text.includes(`(“${item.quote}”)`), true);
+    assert.equal(grounded.text.includes(`“${item.quote}”`), true);
+    assert.equal(grounded.text.includes(`(“${item.quote}”)`), false);
   }
+  assert.equal(grounded.text.includes('$8.99 (“'), false);
+  assert.match(grounded.text, /\$8\.99\./);
   const shown = figuresIn(grounded.text.replace(/“[^”]*”/g, ''));
   for (const figure of shown) {
     assert.equal(PAGE.toLowerCase().includes(figure.toLowerCase()), true, figure);
@@ -30,6 +33,13 @@ test('a missing figure is dropped and not given a quote', () => {
   assert.equal(grounded.quotes.length, 0);
   assert.equal(grounded.text.includes('$4.50'), false);
   assert.equal(quoteAround('The listed price is $8.99.', '$4.50'), undefined);
+});
+
+test('a parenthetical quote does not split the sentence that states the figure', () => {
+  const broken = 'Leesa says 25% (“valid for items purchased separately. 25% Off Mattresses Discount automatically”) Off Furniture. Discount automatically applied to furniture.';
+  const plain = unspliceQuote(broken);
+  assert.equal(plain, 'Leesa says 25% Off Furniture. Discount automatically applied to furniture.');
+  assert.equal(plain.includes('(“'), false);
 });
 
 test('each plan and superseded item has a question page', () => {

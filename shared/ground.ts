@@ -107,23 +107,15 @@ export function groundAnswer(text: string, hero: string | undefined, snapshot: s
   if (nextHero && figuresIn(nextHero).some((figure) => dropped.some((item) => item.toLowerCase() === figure.toLowerCase()))) {
     nextHero = undefined;
   }
-  const shown = mapProse(next, (prose) => {
-    const hits: { start: number; end: number; figure: string; quote: string }[] = [];
-    const used = new Set<string>();
-    for (const match of prose.matchAll(FIGURE)) {
-      const figure = match[0]!.replace(/\s+/g, ' ').trim();
-      const key = figure.toLowerCase();
-      if (used.has(key)) continue;
-      const item = quotes.find((quote) => quote.figure.toLowerCase() === key);
-      if (!item || match.index === undefined) continue;
-      used.add(key);
-      hits.push({ start: match.index, end: match.index + match[0]!.length, figure: item.figure, quote: item.quote });
-    }
-    let out = prose;
-    for (const hit of hits.sort((a, b) => b.start - a.start)) {
-      out = `${out.slice(0, hit.start)}${hit.figure} (“${hit.quote}”)${out.slice(hit.end)}`;
-    }
-    return out;
-  });
-  return { text: shown.replace(/\s{2,}/g, ' ').trim(), hero: nextHero, quotes, dropped };
+  const attached: string[] = [];
+  for (const item of quotes) {
+    if (!attached.some((quote) => quote.toLowerCase() === item.quote.toLowerCase())) attached.push(item.quote);
+  }
+  const lines = [next, ...attached.map((quote) => `“${quote}”`)].filter(Boolean);
+  return { text: lines.join('\n'), hero: nextHero, quotes, dropped };
+}
+
+/** A quote parked inside a sentence is removed. The sentence keeps its own figure. */
+export function unspliceQuote(text: string): string {
+  return text.replace(/\s*\(“[^”]*”\)/g, '').replace(/[ \t]{2,}/g, ' ').trim();
 }

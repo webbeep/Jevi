@@ -1,4 +1,5 @@
 import { fnv1a, normalizeAnswerQuery } from './answerKey';
+import { unspliceQuote } from './ground';
 import type { AnswerCard, CardNode, ImageCredit, Tone } from './card';
 import { packHistorySources, type HistorySource } from './historyCard';
 import { liveBody } from './liveBody';
@@ -52,7 +53,7 @@ export function visibleAnswerLines(body: string): string[] {
   const seen = new Set<string>();
   const lines: string[] = [];
   for (const raw of body.split('\n')) {
-    const line = raw.replace(TRAILING_CITE, '').replace(/\s+/g, ' ').trim();
+    const line = unspliceQuote(raw.replace(TRAILING_CITE, '')).replace(/\s+/g, ' ').trim();
     if (!line || seen.has(line)) continue;
     seen.add(line);
     lines.push(line);

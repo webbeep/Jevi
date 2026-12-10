@@ -114,6 +114,23 @@ test('an older share with no stored card still opens as a card', () => {
   assert.equal(view.card.body[0]?.type, 'text');
 });
 
+test('a spliced quote is one sentence that states the figure once', () => {
+  const page = {
+    slug: 'what-percent-off-furniture-does-leesa-state-on-t-3585af3d',
+    query: 'What percent off furniture does Leesa state on the sale offer terms?',
+    title: 'Leesa Furniture',
+    description: 'Leesa says 25% (“valid for items purchased separately. 25% Off Mattresses Discount automatically”) Off Furniture.',
+    body: 'Leesa says 25% (“valid for items purchased separately. 25% Off Mattresses Discount automatically”) Off Furniture. Discount automatically applied to furniture.',
+  };
+  const html = renderAnswerHtml(page, 'https://zo.fyi');
+  assert.match(html, /rel="canonical" href="https:\/\/zo\.fyi\/a\/what-percent-off-furniture-does-leesa-state-on-t-3585af3d"/);
+  assert.match(html, /What percent off furniture does Leesa state on the sale offer terms\?/);
+  assert.match(html, /25% Off Furniture/);
+  assert.doesNotMatch(html, /“valid for items purchased separately/);
+  const paragraphs = html.match(/<p>(.*?)<\/p>/gs) ?? [];
+  assert.equal(paragraphs.filter((line) => line.includes('25%')).length, 1);
+});
+
 test('a browser opens the app and a crawler gets the page', () => {
   const chrome = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
   assert.equal(shareDocument(chrome), 'app');

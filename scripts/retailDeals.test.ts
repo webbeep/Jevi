@@ -2,10 +2,22 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { landingPath } from '../server/pricePages.ts';
-import { retailAsk, retailDealsFor, unquotedRetailFigures } from '../shared/retailDeals.ts';
+import { retailAsk, retailDealsFor, retailSalesMarkdown, retailSalesRss, unquotedRetailFigures } from '../shared/retailDeals.ts';
 
 test('every retail sale figure is in the retailer quote', () => {
   assert.deepEqual(unquotedRetailFigures(), []);
+});
+
+test('the sale feed states the Nintendo price and the Leesa window', () => {
+  const markdown = retailSalesMarkdown();
+  const rss = retailSalesRss('https://zo.fyi');
+  for (const body of [markdown, rss]) {
+    assert.equal(body.includes('$499.99'), true);
+    assert.equal(body.includes('Offer valid 12/08/26 8:00 AM ET – 12/15/26 8:00 AM ET'), true);
+    assert.equal(body.includes('affiliate'), false);
+  }
+  assert.equal(rss.includes('<item>'), true);
+  assert.equal(rss.split('<item>').length - 1, 2);
 });
 
 test('a plain annual price stays off the retail sale list', () => {

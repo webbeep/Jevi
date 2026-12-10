@@ -24,7 +24,7 @@ export const onRequestGet: PagesFunction = async ({ request }) => {
   <h2>${escapeHtml(card.retailer)} ${escapeHtml(card.item)}</h2>
   <p>${escapeHtml(card.detail)}</p>
   <blockquote>${escapeHtml(card.quote)}</blockquote>
-  <p class="src"><a href="${escapeHtml(card.url)}">retailer page</a></p>
+  <p class="src"><a href="${escapeHtml(card.url)}" data-deal="${escapeHtml(new URL(card.url).hostname.replace(/^www\./, ''))}">retailer page</a></p>
 </article>`).join('\n');
   const html = `<!doctype html>
 <html lang="en">
@@ -54,8 +54,9 @@ export const onRequestGet: PagesFunction = async ({ request }) => {
   <h1>Retail sales</h1>
   <p class="lead">The sale price, the reference price in the page's own words, and the dates the page states.</p>
   ${articles}
-  <p class="foot"><a href="/promos">Promo windows</a> · <a href="/llms.txt">llms.txt</a></p>
+  <p class="foot"><a href="/deals.md">Markdown</a> · <a href="/deals.rss">RSS</a> · <a href="/promos">Promo windows</a> · <a href="/llms.txt">llms.txt</a></p>
 </main>
+<script>document.querySelectorAll('a[data-deal]').forEach(function(a){a.addEventListener('click',function(){var b=JSON.stringify({name:'deals_outbound',props:{host:a.getAttribute('data-deal')||''}});if(navigator.sendBeacon)navigator.sendBeacon('/api/events',new Blob([b],{type:'application/json'}));});});</script>
 </body>
 </html>`;
   return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=600' } });
