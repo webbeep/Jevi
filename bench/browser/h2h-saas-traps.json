@@ -190,16 +190,16 @@
   },
   {
     "id": "saas-trap-28",
-    "question": "What is the beehiiv Lite price per month when billed yearly?",
-    "gold_answer": "$49, billed annually",
-    "gold_url": "https://www.beehiiv.com/pricing",
+    "question": "What is the Slack Pro annual price per user?",
+    "gold_answer": "$7.25 per user, billed annually",
+    "gold_url": "https://slack.com/pricing",
     "as_of": "2026-12-10"
   },
   {
     "id": "saas-trap-29",
-    "question": "What is the beehiiv Pro price per month when billed yearly?",
-    "gold_answer": "$95, billed annually",
-    "gold_url": "https://www.beehiiv.com/pricing",
+    "question": "What is the Help Scout Pro annual price per user?",
+    "gold_answer": "$75, billed annually",
+    "gold_url": "https://www.helpscout.com/pricing/",
     "as_of": "2026-12-10"
   },
   {
