@@ -1,0 +1,212 @@
+[
+  {
+    "id": "1",
+    "question": "When does the delayed DOT cause-of-delay reporting rule take effect?",
+    "gold_answer": "February 1, 2027",
+    "gold_url": "https://www.federalregister.gov/documents/2026/10/15/2026-21058/cause-of-airline-delay-and-cancellation-categories-under-section-511b-of-the-faa-reauthorization-act",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "2",
+    "question": "On what date must airlines begin using the revised delay cause categories?",
+    "gold_answer": "February 1, 2027",
+    "gold_url": "https://www.federalregister.gov/documents/2026/10/15/2026-21058/cause-of-airline-delay-and-cancellation-categories-under-section-511b-of-the-faa-reauthorization-act",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "3",
+    "question": "Until what date is the postponement of horse protection sections 11.1 to 11.18 extended?",
+    "gold_answer": "December 31, 2027",
+    "gold_url": "https://www.federalregister.gov/documents/2026/11/23/2026-23818/horse-protection-amendments-extension-of-postponement-of-regulations",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "4",
+    "question": "What is the current postponed effective date for horse protection sections 11.1 to 11.18?",
+    "gold_answer": "December 31, 2027",
+    "gold_url": "https://www.federalregister.gov/documents/2026/11/23/2026-23818/horse-protection-amendments-extension-of-postponement-of-regulations",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "5",
+    "question": "When did horse protection section 11.19 take effect?",
+    "gold_answer": "June 7, 2024",
+    "gold_url": "https://www.federalregister.gov/documents/2026/11/23/2026-23818/horse-protection-amendments-extension-of-postponement-of-regulations",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "6",
+    "question": "Is the AP1000 design certification renewal currently in effect?",
+    "gold_answer": "withdrawn on December 4, 2026",
+    "gold_url": "https://www.federalregister.gov/documents/2026/12/04/2026-24698/ap1000-design-certification-renewal-withdrawal",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "7",
+    "question": "What is the status of the October 14 AP1000 renewal after the December withdrawal?",
+    "gold_answer": "withdrawn on December 4, 2026",
+    "gold_url": "https://www.federalregister.gov/documents/2026/12/04/2026-24698/ap1000-design-certification-renewal-withdrawal",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "8",
+    "question": "What is the status of the 10 CFR 30.71 Schedule B revision?",
+    "gold_answer": "withdrawn as of December 4, 2026",
+    "gold_url": "https://www.federalregister.gov/documents/2026/12/04/2026-24612/exemptions-from-materials-licensing",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "9",
+    "question": "Did the Schedule B exempt-quantity revision take effect?",
+    "gold_answer": "withdrawn as of December 4, 2026",
+    "gold_url": "https://www.federalregister.gov/documents/2026/12/04/2026-24612/exemptions-from-materials-licensing",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "10",
+    "question": "When do the DOE contractor exemptions in parts 30, 40, and 70 take effect?",
+    "gold_answer": "December 21, 2026",
+    "gold_url": "https://www.federalregister.gov/documents/2026/12/04/2026-24612/exemptions-from-materials-licensing",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "11",
+    "question": "What OMB number is on the corrected rebate reduction request notice?",
+    "gold_answer": "0938-1474",
+    "gold_url": "https://www.federalregister.gov/documents/2026/11/20/2026-23628/agency-information-collection-activities-submission-for-omb-review-comment-request-correction",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "12",
+    "question": "What day do comments close on the corrected rebate reduction request notice?",
+    "gold_answer": "December 14, 2026",
+    "gold_url": "https://www.federalregister.gov/documents/2026/11/20/2026-23628/agency-information-collection-activities-submission-for-omb-review-comment-request-correction",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "13",
+    "question": "In what month was SAE J2807 reaffirmed in the SAFE Vehicles correction?",
+    "gold_answer": "November 2024",
+    "gold_url": "https://www.federalregister.gov/documents/2026/11/30/2026-24227/the-safer-affordable-fuel-efficient-safe-vehicles-rule-iii-for-model-years-2022-to-2031-passenger",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "14",
+    "question": "Are model year 2028 SAFE Vehicles credits allowed to be traded?",
+    "gold_answer": "may not be traded",
+    "gold_url": "https://www.federalregister.gov/documents/2026/11/30/2026-24227/the-safer-affordable-fuel-efficient-safe-vehicles-rule-iii-for-model-years-2022-to-2031-passenger",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "15",
+    "question": "When did 47 CFR section 1.70007 take effect?",
+    "gold_answer": "July 8, 2026",
+    "gold_url": "https://www.federalregister.gov/documents/2026/11/16/2026-23255/review-of-submarine-cable-landing-license-rules-and-procedures-to-assess-evolving-national-security",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "16",
+    "question": "When did sections 1.70023 and 1.70024 of the cable landing rules take effect?",
+    "gold_answer": "July 8, 2026",
+    "gold_url": "https://www.federalregister.gov/documents/2026/11/16/2026-23255/review-of-submarine-cable-landing-license-rules-and-procedures-to-assess-evolving-national-security",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "17",
+    "question": "Which FAA docket does the corrected Naples airspace notice use?",
+    "gold_answer": "FAA-2026-13868",
+    "gold_url": "https://www.federalregister.gov/documents/2026/12/02/2026-24436/amendment-of-class-d-and-class-e-airspace-naples-fl",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "18",
+    "question": "Which airspace docket does the corrected Naples notice use?",
+    "gold_answer": "25-ASO-6",
+    "gold_url": "https://www.federalregister.gov/documents/2026/12/02/2026-24436/amendment-of-class-d-and-class-e-airspace-naples-fl",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "19",
+    "question": "When are comments due on the corrected Naples airspace notice?",
+    "gold_answer": "January 19, 2027",
+    "gold_url": "https://www.federalregister.gov/documents/2026/12/02/2026-24436/amendment-of-class-d-and-class-e-airspace-naples-fl",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "20",
+    "question": "What is the corrected Impact Aid recipient heading?",
+    "gold_answer": "Non-FY 2015 Recipients",
+    "gold_url": "https://www.federalregister.gov/documents/2026/12/08/2026-24891/impact-aid-programs-corrections",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "21",
+    "question": "What section does the corrected automatic enrollment merger cite?",
+    "gold_answer": "Sec. 1.410(b)-2(f)",
+    "gold_url": "https://www.federalregister.gov/documents/2026/12/08/C1-2026-23530/automatic-enrollment-requirements-under-section-414a",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "22",
+    "question": "Did the August 26 temporary Schedule I order for mitragynine pseudoindoxyl remain in force?",
+    "gold_answer": "withdrawn as of December 9, 2026",
+    "gold_url": "https://www.federalregister.gov/documents/2026/12/09/2026-24916/withdrawal-of-temporary-placement-of-mitragynine-pseudoindoxyl-in-schedule-i",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "23",
+    "question": "What concentration puts 7-hydroxymitragynine into temporary Schedule I?",
+    "gold_answer": "greater than 1 mg per gram or per milliliter",
+    "gold_url": "https://www.federalregister.gov/documents/2026/12/09/2026-24914/schedules-of-controlled-substances-temporary-placement-of-7-hydroxymitragynine-and-mitragynine",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "24",
+    "question": "What ratio of mitragynine puts 7-hydroxymitragynine in temporary Schedule I?",
+    "gold_answer": "less than 100",
+    "gold_url": "https://www.federalregister.gov/documents/2026/12/09/2026-24914/schedules-of-controlled-substances-temporary-placement-of-7-hydroxymitragynine-and-mitragynine",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "25",
+    "question": "Through what date does the temporary order for 7-hydroxymitragynine stay in effect?",
+    "gold_answer": "December 9, 2028",
+    "gold_url": "https://www.federalregister.gov/documents/2026/12/09/2026-24914/schedules-of-controlled-substances-temporary-placement-of-7-hydroxymitragynine-and-mitragynine",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "26",
+    "question": "When does temporary Schedule I control of MGM-15 and MGM-16 end?",
+    "gold_answer": "August 26, 2028",
+    "gold_url": "https://www.federalregister.gov/documents/2026/12/09/2026-24915/schedules-of-controlled-substances-temporary-placement-of-mgm-15-and-mgm-16-in-schedule-i",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "27",
+    "question": "What is the duty rate in the corrected Kerrville power plant notice?",
+    "gold_answer": "2%",
+    "gold_url": "https://www.federalregister.gov/documents/2026/11/05/2026-22635/foreign-trade-zone-ftz-155-notification-of-proposed-production-activity-kerrville-public-utility",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "28",
+    "question": "What is the FY 2026 annual fee for a category 7.C license at one location?",
+    "gold_answer": "$23,300",
+    "gold_url": "https://www.federalregister.gov/documents/2026/10/19/C1-2026-12067/fee-schedules-fee-recovery-for-fiscal-year-2026",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "29",
+    "question": "What is the FY 2026 annual fee for a category 7.C license at ten locations?",
+    "gold_answer": "$33,000",
+    "gold_url": "https://www.federalregister.gov/documents/2026/10/19/C1-2026-12067/fee-schedules-fee-recovery-for-fiscal-year-2026",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "30",
+    "question": "What name does the corrected 40 CFR 721.12151 use?",
+    "gold_answer": "Edge oxidized carbon matrix (generic)",
+    "gold_url": "https://www.federalregister.gov/documents/2026/10/15/2026-21052/significant-new-use-rules-on-certain-chemical-substances-24-55e-correction",
+    "as_of": "2026-12-09"
+  }
+]
