@@ -37,7 +37,16 @@ const DDL = `CREATE TABLE IF NOT EXISTS price_pages (
 const LANDINGS = `CREATE TABLE IF NOT EXISTS price_landings (
   ref TEXT NOT NULL,
   subject TEXT NOT NULL,
+  path TEXT,
   PRIMARY KEY (ref, subject)
+)`;
+
+const LANDING_PATHS = `CREATE TABLE IF NOT EXISTS landing_paths (
+  path TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  label TEXT NOT NULL,
+  hits INTEGER NOT NULL,
+  PRIMARY KEY (path, kind, label)
 )`;
 
 const CRAWLERS = `CREATE TABLE IF NOT EXISTS crawler_counts (
@@ -782,16 +791,53 @@ export async function landingSubject(cookie: string | null): Promise<string | un
   return deviceHash(cookie);
 }
 
-export async function notePriceLanding(env: Env, ref: string, subject: string): Promise<void> {
+/** A public path key. /q stays /q so the question is not stored. */
+export function landingPath(pathname: string): string | undefined {
+  if (pathname === '/promos') return '/promos';
+  if (pathname === '/deals') return '/deals';
+  if (pathname === '/rules' || pathname === '/rules.md') return '/rules';
+  if (pathname === '/api' || pathname.startsWith('/api/')) return '/api';
+  if (pathname.startsWith('/price') && pathname !== '/price-check') return '/price';
+  if (pathname === '/cards') return '/cards';
+  if (pathname === '/seats' || pathname.startsWith('/seats/')) return '/seats';
+  if (pathname === '/domains' || pathname === '/domains.md') return '/domains';
+  if (pathname === '/postage' || pathname === '/postage.md') return '/postage';
+  if (pathname === '/changes' || pathname.startsWith('/changes/')) return '/changes';
+  if (pathname.startsWith('/q/')) return '/q';
+  return undefined;
+}
+
+export async function notePriceLanding(env: Env, ref: string, subject: string, path?: string): Promise<void> {
   const db = d1(env);
   if (!db || !ref || !subject) return;
+  const stored = path ? path.slice(0, 32) : null;
   try {
     await db.prepare(LANDINGS).bind().run();
+    try {
+      await db.prepare('ALTER TABLE price_landings ADD COLUMN path TEXT').run();
+    } catch {
+      /* the column is already there */
+    }
     await db.prepare(
-      `INSERT INTO price_landings (ref, subject) VALUES (?1, ?2) ON CONFLICT(ref, subject) DO NOTHING`,
-    ).bind(ref.slice(0, 24), subject.slice(0, 80)).run();
+      `INSERT INTO price_landings (ref, subject, path) VALUES (?1, ?2, ?3) ON CONFLICT(ref, subject) DO NOTHING`,
+    ).bind(ref.slice(0, 24), subject.slice(0, 80), stored).run();
   } catch {
     /* the page still renders */
+  }
+}
+
+/** Human or crawler hits by path. The label is a referrer class or a bot name, never a question. */
+export async function notePathHit(env: Env, path: string, kind: 'human' | 'crawler', label: string): Promise<void> {
+  const db = d1(env);
+  if (!db || !path || !label) return;
+  try {
+    await db.prepare(LANDING_PATHS).bind().run();
+    await db.prepare(
+      `INSERT INTO landing_paths (path, kind, label, hits) VALUES (?1, ?2, ?3, 1)
+       ON CONFLICT(path, kind, label) DO UPDATE SET hits = hits + 1`,
+    ).bind(path.slice(0, 32), kind, label.slice(0, 32)).run();
+  } catch {
+    /* a count is not worth failing the request */
   }
 }
 
