@@ -1,4 +1,5 @@
 import { fnv1a, normalizeAnswerQuery } from './answerKey';
+import { unspliceQuote } from './ground';
 import type { AnswerCard, CardNode, ImageCredit, Tone } from './card';
 import { packHistorySources, type HistorySource } from './historyCard';
 import { liveBody } from './liveBody';
@@ -44,6 +45,34 @@ export interface ShareCard {
 const TONES = new Set<Tone>(['default', 'muted', 'primary', 'positive', 'negative', 'warning']);
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);
+
+const TRAILING_CITE = /(?:\s*\[\d+\])+\s*$/;
+
+/** Body lines with a trailing citation marker removed, and a repeated line kept once. */
+export function visibleAnswerLines(body: string): string[] {
+  const seen = new Set<string>();
+  const lines: string[] = [];
+  for (const raw of body.split('\n')) {
+    const line = unspliceQuote(raw.replace(TRAILING_CITE, '')).replace(/\s+/g, ' ').trim();
+    if (!line || seen.has(line)) continue;
+    seen.add(line);
+    lines.push(line);
+  }
+  return lines;
+}
+
+/**
+ * The sentence a page stands behind. A line that names its source or its checked date
+ * wins over a price label. The full line is kept, including the source URL.
+ */
+export function answerSentence(lines: readonly string[]): string {
+  const pick = (matches: readonly string[]) => matches.reduce((best, line) => (line.length > best.length ? line : best));
+  const sourced = lines.filter((line) => /https?:\/\//.test(line));
+  if (sourced.length) return pick(sourced);
+  const checked = lines.filter((line) => /\bchecked\b/i.test(line));
+  if (checked.length) return pick(checked);
+  return lines.length ? pick(lines) : '';
+}
 
 function clip(s: string, max: number): string {
   const t = s.replace(/\s+/g, ' ').trim();
@@ -228,33 +257,119 @@ export function shareView(page: PublicAnswer, share: ShareCard | undefined): Sha
   };
 }
 
+export interface CitedAnswer {
+  slug: string;
+  question: string;
+  answer: string;
+  quote: string;
+  url: string;
+}
+
+/** Title and h1 are the question, once. The first paragraph answers it. The quote and the full source URL follow. */
+export function renderCitedHtml(page: CitedAnswer, origin: string): string {
+  const url = `${origin}/a/${page.slug}`;
+  const image = `${origin}/og/${page.slug}.png`;
+  const jsonLd = JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: [{
+      '@type': 'Question',
+      name: page.question,
+      acceptedAnswer: { '@type': 'Answer', text: page.answer },
+    }],
+  }).replace(/</g, '\\u003c');
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>${esc(page.question)}</title>
+  <meta name="description" content="${esc(page.answer)}" />
+  <link rel="canonical" href="${esc(url)}" />
+  <meta name="robots" content="index, follow" />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="${esc(page.question)}" />
+  <meta property="og:description" content="${esc(page.answer)}" />
+  <meta property="og:url" content="${esc(url)}" />
+  <meta property="og:image" content="${esc(image)}" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="${esc(page.question)}" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="${esc(page.question)}" />
+  <meta name="twitter:description" content="${esc(page.answer)}" />
+  <meta name="twitter:image" content="${esc(image)}" />
+  <meta name="twitter:image:alt" content="${esc(page.question)}" />
+  <script type="application/ld+json">${jsonLd}</script>
+  <style>
+    body { margin: 0; font: 18px/1.5 Georgia, serif; background: #f7f7f5; color: #141414; }
+    main { max-width: 40rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+    a { color: inherit; }
+    h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 1rem; }
+    p { margin: .6rem 0; }
+    blockquote { margin: 1rem 0; padding-left: 12px; border-left: 2px solid #d5d1c9; color: #3f3d39; font-size: 16px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>${esc(page.question)}</h1>
+    <p>${esc(page.answer)}</p>
+    <blockquote>${esc(page.quote)}</blockquote>
+    <p class="src"><a href="${esc(page.url)}">${esc(page.url)}</a></p>
+  </main>
+</body>
+</html>`;
+}
+
+export function renderCitedMarkdown(page: CitedAnswer): string {
+  return [`# ${page.question}`, '', page.answer, '', `> ${page.quote}`, '', page.url, ''].join('\n');
+}
+
+/** The same paragraphs the HTML page shows, as markdown. */
+export function renderAnswerMarkdown(page: PublicAnswer): string {
+  const lines = visibleAnswerLines(page.body);
+  return [`# ${page.title}`, '', page.query, '', ...lines, ''].join('\n');
+}
+
 /** Full HTML for one answer. The text is in the document, not only in a script. */
 export function renderAnswerHtml(page: PublicAnswer, origin: string): string {
   const url = `${origin}/a/${page.slug}`;
   const image = `${origin}/og/${page.slug}.png`;
-  const paragraphs = page.body.split('\n').map((line) => `    <p>${esc(line)}</p>`).join('\n');
+  const lines = visibleAnswerLines(page.body);
+  const sentence = answerSentence(lines);
+  const paragraphs = lines.map((line) => `    <p>${esc(line)}</p>`).join('\n');
+  const jsonLd = JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: [{
+      '@type': 'Question',
+      name: page.query,
+      acceptedAnswer: { '@type': 'Answer', text: sentence },
+    }],
+  }).replace(/</g, '\\u003c');
   return `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>${esc(page.title)}</title>
-  <meta name="description" content="${esc(page.description)}" />
+  <meta name="description" content="${esc(sentence)}" />
   <link rel="canonical" href="${esc(url)}" />
   <meta name="robots" content="${isFollowupSlug(page.slug) ? 'noindex, follow' : 'index, follow'}" />
   <meta property="og:type" content="article" />
-  <meta property="og:title" content="zo" />
-  <meta property="og:description" content="${esc(page.description)}" />
+  <meta property="og:title" content="${esc(page.title)}" />
+  <meta property="og:description" content="${esc(sentence)}" />
   <meta property="og:url" content="${esc(url)}" />
   <meta property="og:image" content="${esc(image)}" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="${esc(page.description ? `${page.title}. ${page.description}` : page.title)}" />
+  <meta property="og:image:alt" content="${esc(page.title)}" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="zo" />
-  <meta name="twitter:description" content="${esc(page.description)}" />
+  <meta name="twitter:title" content="${esc(page.title)}" />
+  <meta name="twitter:description" content="${esc(sentence)}" />
   <meta name="twitter:image" content="${esc(image)}" />
   <meta name="twitter:image:alt" content="${esc(page.title)}" />
+  <script type="application/ld+json">${jsonLd}</script>
   <style>
     body { margin: 0; font: 18px/1.5 Georgia, serif; background: #f7f7f5; color: #141414; }
     main { max-width: 40rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }

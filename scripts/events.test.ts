@@ -95,6 +95,28 @@ test('a vendor click stores the slug, the host, and a device hash', async () => 
   assert.match(row.subject_key, /^[0-9a-f]{16}$/);
 });
 
+test('a deals click stores the retailer host and a human or crawler kind', async () => {
+  const { db, env } = mem();
+  const human = await recordEvent(post(JSON.stringify({
+    name: 'deals_outbound',
+    props: { host: 'www.nintendo.com', query: 'Switch bundle price' },
+  })), env);
+  assert.equal(human.status, 204);
+  const bot = await recordEvent(post(JSON.stringify({
+    name: 'deals_outbound',
+    props: { host: 'leesa.com' },
+  }), { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' }), env);
+  assert.equal(bot.status, 204);
+  const rows = db.prepare('SELECT props_json FROM events').all() as { props_json: string }[];
+  const props = rows.map((row) => JSON.parse(row.props_json) as { host?: string; kind?: string; query?: string });
+  assert.deepEqual(props[0], { host: 'nintendo.com', kind: 'human' });
+  assert.equal(props[0]?.query, undefined);
+  assert.deepEqual(props[1], { host: 'leesa.com', kind: 'crawler' });
+  const stray = await recordEvent(post(JSON.stringify({ name: 'deals_outbound', props: { host: 'example.com' } })), env);
+  assert.equal(stray.status, 204);
+  assert.equal((db.prepare('SELECT COUNT(*) AS n FROM events WHERE props_json IS NULL').get() as { n: number }).n, 1);
+});
+
 test('a body over 1024 bytes is dropped and pii stays out', async () => {
   const { db, env } = mem();
   const big = JSON.stringify({ name: 'search_submitted', props: { q: 'x'.repeat(EVENT_MAX_BYTES) } });

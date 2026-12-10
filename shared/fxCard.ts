@@ -209,12 +209,18 @@ export function withinQuote(node: CardNode, quote: LiveQuoteFacts): CardNode | u
  * The day and 52-week ranges a live quote row states ("day range 81,942.16–82,682.14; 52-week range …"), as tiles
  * cited to that row. Undefined when the row states neither.
  */
+/** A USD range is written with dollar signs, the same marks the chart header uses. */
+function markedRange(raw: string, currency?: string): string {
+  if (currency !== 'USD') return raw;
+  return raw.replace(/\d[\d,]*(?:\.\d+)?/g, (n) => `$${n}`);
+}
+
 export function quoteRanges(text: string, ref: number, currency?: string): CardNode | undefined {
   const range = (label: RegExp) => text.match(new RegExp(`${label.source}\\s+(\\d[\\d,]*(?:\\.\\d+)?\\s?[–-]\\s?\\d[\\d,]*(?:\\.\\d+)?)`, 'i'))?.[1];
   const day = range(/\bday(?:'s)? range/);
   const year = range(/\b52-week range/);
   const tiles: CardNode[] = [];
-  if (day) tiles.push({ type: 'tile', label: 'Day range', value: day, sub: currency, icon: 'arrow-up-down', source: ref });
-  if (year) tiles.push({ type: 'tile', label: '52-week range', value: year, sub: currency, icon: 'calendar-range', source: ref });
+  if (day) tiles.push({ type: 'tile', label: 'Day range', value: markedRange(day, currency), sub: currency, icon: 'arrow-up-down', source: ref });
+  if (year) tiles.push({ type: 'tile', label: '52-week range', value: markedRange(year, currency), sub: currency, icon: 'calendar-range', source: ref });
   return tiles.length ? { type: 'grid', cols: 2, children: tiles } : undefined;
 }

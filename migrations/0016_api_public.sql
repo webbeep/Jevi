@@ -1,0 +1,12 @@
+CREATE TABLE IF NOT EXISTS api_callers (
+  id TEXT PRIMARY KEY NOT NULL,
+  ip_hash TEXT NOT NULL UNIQUE,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS api_waitlist (
+  id TEXT PRIMARY KEY NOT NULL,
+  email TEXT NOT NULL UNIQUE,
+  kind TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);

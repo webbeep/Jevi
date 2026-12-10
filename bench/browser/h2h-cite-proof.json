@@ -1,0 +1,162 @@
+[
+  {
+    "id": "connect-6",
+    "question": "What is the USPS Connect Local average price increase effective January 17, 2027?",
+    "gold_answer": "USPS Connect Local: 6.0 percent. Effective January 17, 2027. From https://www.federalregister.gov/documents/full_text/text/2026/12/07/2026-24730.txt.",
+    "gold_url": "https://www.federalregister.gov/documents/full_text/text/2026/12/07/2026-24730.txt",
+    "as_of": "2026-12-10",
+    "figure": "6.0"
+  },
+  {
+    "id": "usps-59",
+    "question": "What average percent does USPS recommend for domestic competitive packages effective January 17, 2027?",
+    "gold_answer": "USPS domestic competitive packages: 5.9 percent on average. Effective January 17, 2027. From https://about.usps.com/newsroom/national-releases/2026/1112-usps-recommends-shipping-price-adjustments-for-2027.htm.",
+    "gold_url": "https://about.usps.com/newsroom/national-releases/2026/1112-usps-recommends-shipping-price-adjustments-for-2027.htm",
+    "as_of": "2026-12-10",
+    "figure": "5.9"
+  },
+  {
+    "id": "usps-79",
+    "question": "What is the USPS international competitive average percent increase effective January 17, 2027?",
+    "gold_answer": "USPS international competitive packages: 7.9 percent on average. Effective January 17, 2027. From https://about.usps.com/newsroom/national-releases/2026/1112-usps-recommends-shipping-price-adjustments-for-2027.htm.",
+    "gold_url": "https://about.usps.com/newsroom/national-releases/2026/1112-usps-recommends-shipping-price-adjustments-for-2027.htm",
+    "as_of": "2026-12-10",
+    "figure": "7.9"
+  },
+  {
+    "id": "usps-11",
+    "question": "What permanent USPS fuel surcharge percent is effective January 17, 2027?",
+    "gold_answer": "USPS fuel surcharge: the April 8 percent transportation-related price change becomes a permanent 11 percent fuel surcharge, 8 percent plus 3 percent. It will not impact international products at this time. USPS Connect Local is excepted. Effective January 17, 2027. From https://about.usps.com/newsroom/national-releases/2026/1112-usps-recommends-shipping-price-adjustments-for-2027.htm. Also https://www.federalregister.gov/documents/full_text/text/2026/12/07/2026-24730.txt.",
+    "gold_url": "https://about.usps.com/newsroom/national-releases/2026/1112-usps-recommends-shipping-price-adjustments-for-2027.htm",
+    "as_of": "2026-12-10",
+    "figure": "11 percent"
+  },
+  {
+    "id": "k25500",
+    "question": "What is the 2027 401(k) elective deferral limit?",
+    "gold_answer": "401(k) elective deferral: $24,500 to $25,500. Effective January 1, 2027. From https://www.irs.gov/irb/2026-48_IRB.",
+    "gold_url": "https://www.irs.gov/irb/2026-48_IRB",
+    "as_of": "2026-12-10",
+    "figure": "$25,500"
+  },
+  {
+    "id": "k24500",
+    "question": "What 401(k) elective deferral does the 2027 limit replace?",
+    "gold_answer": "401(k) elective deferral: $24,500 to $25,500. Effective January 1, 2027. From https://www.irs.gov/irb/2026-48_IRB.",
+    "gold_url": "https://www.irs.gov/irb/2026-48_IRB",
+    "as_of": "2026-12-10",
+    "figure": "$24,500"
+  },
+  {
+    "id": "c8500",
+    "question": "What is the 2027 401(k) catch-up for age 50 and over?",
+    "gold_answer": "401(k) catch-up, age 50 and over: $8,000 to $8,500. Effective January 1, 2027. From https://www.irs.gov/irb/2026-48_IRB.",
+    "gold_url": "https://www.irs.gov/irb/2026-48_IRB",
+    "as_of": "2026-12-10",
+    "figure": "$8,500"
+  },
+  {
+    "id": "c11750",
+    "question": "What is the 2027 401(k) catch-up for ages 60 to 63?",
+    "gold_answer": "401(k) catch-up, ages 60 to 63: $11,250 to $11,750. Effective January 1, 2027. From https://www.irs.gov/irb/2026-48_IRB.",
+    "gold_url": "https://www.irs.gov/irb/2026-48_IRB",
+    "as_of": "2026-12-10",
+    "figure": "$11,750"
+  },
+  {
+    "id": "c11250",
+    "question": "What 401(k) catch-up for ages 60 to 63 does the 2027 limit replace?",
+    "gold_answer": "401(k) catch-up, ages 60 to 63: $11,250 to $11,750. Effective January 1, 2027. From https://www.irs.gov/irb/2026-48_IRB.",
+    "gold_url": "https://www.irs.gov/irb/2026-48_IRB",
+    "as_of": "2026-12-10",
+    "figure": "$11,250"
+  },
+  {
+    "id": "ira7500",
+    "question": "What does Notice 2026-66 say the 2027 IRA contribution limit is?",
+    "gold_answer": "IRA contribution limit: remains $7,500. Notice 2026-66 does not state a different prior figure. From https://www.irs.gov/irb/2026-48_IRB. Also https://www.irs.gov/newsroom/401k-limit-increases-to-25500-for-2027-ira-limit-remains-7500.",
+    "gold_url": "https://www.irs.gov/irb/2026-48_IRB",
+    "as_of": "2026-12-10",
+    "figure": "$7,500"
+  },
+  {
+    "id": "ira1100",
+    "question": "What does Notice 2026-66 say the 2027 IRA age-50 catch-up is?",
+    "gold_answer": "IRA catch-up, age 50 and over: remains $1,100. From https://www.irs.gov/irb/2026-48_IRB. Also https://www.irs.gov/newsroom/401k-limit-increases-to-25500-for-2027-ira-limit-remains-7500.",
+    "gold_url": "https://www.irs.gov/irb/2026-48_IRB",
+    "as_of": "2026-12-10",
+    "figure": "$1,100"
+  },
+  {
+    "id": "simple17500",
+    "question": "What is the 2027 SIMPLE retirement account limit?",
+    "gold_answer": "SIMPLE retirement account: $17,000 to $17,500. Effective 2027. From https://www.irs.gov/irb/2026-48_IRB.",
+    "gold_url": "https://www.irs.gov/irb/2026-48_IRB",
+    "as_of": "2026-12-10",
+    "figure": "$17,500"
+  },
+  {
+    "id": "simple17000",
+    "question": "What SIMPLE retirement account limit does the 2027 amount replace?",
+    "gold_answer": "SIMPLE retirement account: $17,000 to $17,500. Effective 2027. From https://www.irs.gov/irb/2026-48_IRB.",
+    "gold_url": "https://www.irs.gov/irb/2026-48_IRB",
+    "as_of": "2026-12-10",
+    "figure": "$17,000"
+  },
+  {
+    "id": "simple19100",
+    "question": "What is the 2027 SIMPLE retirement limit for certain eligible employers?",
+    "gold_answer": "SIMPLE retirement account, certain eligible employers: $18,100 to $19,100. Effective 2027. From https://www.irs.gov/irb/2026-48_IRB.",
+    "gold_url": "https://www.irs.gov/irb/2026-48_IRB",
+    "as_of": "2026-12-10",
+    "figure": "$19,100"
+  },
+  {
+    "id": "simple18100",
+    "question": "What SIMPLE retirement limit for certain eligible employers does 2027 replace?",
+    "gold_answer": "SIMPLE retirement account, certain eligible employers: $18,100 to $19,100. Effective 2027. From https://www.irs.gov/irb/2026-48_IRB.",
+    "gold_url": "https://www.irs.gov/irb/2026-48_IRB",
+    "as_of": "2026-12-10",
+    "figure": "$18,100"
+  },
+  {
+    "id": "simple4000",
+    "question": "What is the 2027 SIMPLE retirement age-50 catch-up?",
+    "gold_answer": "SIMPLE catch-up, age 50 and over: remains $4,000. From https://www.irs.gov/irb/2026-48_IRB.",
+    "gold_url": "https://www.irs.gov/irb/2026-48_IRB",
+    "as_of": "2026-12-10",
+    "figure": "$4,000"
+  },
+  {
+    "id": "hsa4500",
+    "question": "What is the 2027 HSA self-only contribution limit?",
+    "gold_answer": "HSA self-only contribution limit: $4,500 for calendar year 2027. Rev. Proc. 2026-24 does not state the prior-year figure. From https://www.irs.gov/irb/2026-25_IRB.",
+    "gold_url": "https://www.irs.gov/irb/2026-25_IRB",
+    "as_of": "2026-12-10",
+    "figure": "$4,500"
+  },
+  {
+    "id": "hsa9000",
+    "question": "What is the 2027 HSA family contribution limit?",
+    "gold_answer": "HSA family contribution limit: $9,000 for calendar year 2027. Rev. Proc. 2026-24 does not state the prior-year figure. From https://www.irs.gov/irb/2026-25_IRB.",
+    "gold_url": "https://www.irs.gov/irb/2026-25_IRB",
+    "as_of": "2026-12-10",
+    "figure": "$9,000"
+  },
+  {
+    "id": "hdhp1750",
+    "question": "What is the 2027 HDHP self-only minimum deductible?",
+    "gold_answer": "HDHP minimum deductible, self-only: $1,750 for calendar year 2027. Rev. Proc. 2026-24 does not state the prior-year figure. From https://www.irs.gov/irb/2026-25_IRB.",
+    "gold_url": "https://www.irs.gov/irb/2026-25_IRB",
+    "as_of": "2026-12-10",
+    "figure": "$1,750"
+  },
+  {
+    "id": "hdhp17400",
+    "question": "What is the 2027 HDHP family out-of-pocket maximum?",
+    "gold_answer": "HDHP out-of-pocket maximum, family: $17,400 for calendar year 2027. Rev. Proc. 2026-24 does not state the prior-year figure. From https://www.irs.gov/irb/2026-25_IRB.",
+    "gold_url": "https://www.irs.gov/irb/2026-25_IRB",
+    "as_of": "2026-12-10",
+    "figure": "$17,400"
+  }
+]

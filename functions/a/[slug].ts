@@ -1,11 +1,14 @@
 import { shareDocument } from '../../shared/crawler';
-import { isFollowupSlug, renderAnswerHtml } from '../../shared/publicPage';
+import { isFollowupSlug, renderAnswerHtml, renderAnswerMarkdown, renderCitedHtml, renderCitedMarkdown } from '../../shared/publicPage';
+import { retailAsk, retailDocument, retailFactBySlug } from '../../shared/retailDeals';
+import { returnAsk, returnDocument } from '../../shared/holidayReturns';
 import { loadPublicAnswer } from '../../server/publicAnswer';
 import type { Env } from '../../server/util';
 
 type AssetEnv = Env & { ASSETS?: { fetch: (input: Request) => Promise<Response> } };
 
-const NOT_FOUND = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>zo</title><meta name="robots" content="noindex"></head><body><p>That answer is not published yet.</p></body></html>`;
+const NOT_FOUND_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>zo</title><meta name="robots" content="noindex"></head><body><p>That answer is not published yet.</p></body></html>`;
+const NOT_FOUND_MD = 'That answer is not published yet.\n';
 
 /** The app shell, at the share URL. A cached plain page must not be reused for a browser. */
 async function appShell(request: Request, env: AssetEnv): Promise<Response> {
@@ -25,13 +28,45 @@ async function appShell(request: Request, env: AssetEnv): Promise<Response> {
   return new Response(asset.body, { status: asset.status, headers: out });
 }
 
+/** The published answer. A retail or return question is HTML for every user agent. Other browsers get the app. `/a/{slug}.md` is markdown for everyone. */
 export const onRequestGet: PagesFunction<AssetEnv> = async ({ params, env, request }) => {
-  if (shareDocument(request.headers.get('user-agent')) === 'app') return appShell(request, env);
-  const slug = String(params.slug ?? '').toLowerCase();
+  const raw = String(params.slug ?? '').toLowerCase();
+  const markdown = raw.endsWith('.md');
+  const slug = markdown ? raw.slice(0, -3) : raw;
   const page = await loadPublicAnswer(env, slug).catch(() => undefined);
+  const cited = (page && retailAsk(page.query) ? retailDocument(page.query) : undefined)
+    ?? (page && returnAsk(page.query) ? returnDocument(page.query) : undefined)
+    ?? retailFactBySlug(slug);
+  const citedPage = cited ? { ...cited, slug } : undefined;
+  if (markdown) {
+    if (citedPage) {
+      return new Response(renderCitedMarkdown(citedPage), {
+        headers: { 'content-type': 'text/markdown; charset=utf-8', 'cache-control': 'public, max-age=300' },
+      });
+    }
+    if (!page) {
+      return new Response(NOT_FOUND_MD, {
+        status: 404,
+        headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' },
+      });
+    }
+    return new Response(renderAnswerMarkdown(page), {
+      headers: { 'content-type': 'text/markdown; charset=utf-8', 'cache-control': 'public, max-age=300' },
+    });
+  }
   const origin = new URL(request.url).origin;
+  if (citedPage) {
+    return new Response(renderCitedHtml(citedPage, origin), {
+      headers: {
+        'content-type': 'text/html; charset=utf-8',
+        'cache-control': 'public, max-age=300',
+        'x-robots-tag': 'index, follow',
+      },
+    });
+  }
+  if (shareDocument(request.headers.get('user-agent')) === 'app') return appShell(request, env);
   if (!page) {
-    return new Response(NOT_FOUND, {
+    return new Response(NOT_FOUND_HTML, {
       status: 404,
       headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' },
     });
@@ -40,7 +75,6 @@ export const onRequestGet: PagesFunction<AssetEnv> = async ({ params, env, reque
     headers: {
       'content-type': 'text/html; charset=utf-8',
       'cache-control': 'public, max-age=300',
-      // A shared follow-up only makes sense after the conversation before it: open to anyone, not indexed.
       'x-robots-tag': isFollowupSlug(slug) ? 'noindex, follow' : 'index, follow',
     },
   });
