@@ -73,8 +73,11 @@ test('a retail answer page states the question once and leads with the asked fig
     const money = row.figure.match(/\$[\d,.]+(?:\.\d+)?|\d+%/)?.[0];
     const at = money ? doc.answer.indexOf(money) : doc.answer.toLowerCase().indexOf(row.figure.toLowerCase());
     assert.equal(at >= 0 && at < 60, true, row.id);
+    const opens = doc.answer.toLowerCase().startsWith(row.figure.toLowerCase()) || (money !== undefined && doc.answer.startsWith(money));
+    assert.equal(opens, true, row.id);
     assert.equal(/[$%]/.test(doc.answer.slice(0, Math.max(0, at))), false, row.id);
     assert.equal(doc.answer.split(/\s+/).length > 4, true, row.id);
+    assert.equal(doc.answer.includes('..'), false, row.id);
     for (const figure of figuresIn(doc.answer)) {
       assert.equal(doc.quote.toLowerCase().includes(figure.toLowerCase()), true, `${row.id}:${figure}`);
     }

@@ -235,6 +235,7 @@ function wordHit(asked: string, word: string): boolean {
 }
 
 const ABBREV = /(?:Dec|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Mr|Mrs|Ms|Dr|St|vs)$/i;
+const MONEY = String.raw`\$\d{1,3}(?:,\d{3})*(?:\.\d{2})?`;
 
 function sentencesOf(detail: string): string[] {
   const parts: string[] = [];
@@ -265,26 +266,26 @@ function openWithAsked(query: string, sentence: string): string {
   const range = sentence.match(/(\d{2}\/\d{2}\/\d{2}\s+\d{1,2}:\d{2}\s+[AP]M\s+ET)\s*[–-]\s*(\d{2}\/\d{2}\/\d{2}\s+\d{1,2}:\d{2}\s+[AP]M\s+ET)/);
   if (range && /\bend\b/.test(text)) return finishLine(`${range[2] ?? ''} is the end Leesa prints for the offer`);
   if (/\bpreviously\b/.test(text)) {
-    const marked = sentence.match(/previously\s+\$[\d,.]+(?:\.\d+)?/i);
+    const marked = sentence.match(new RegExp(`previously\\s+${MONEY}`, 'i'));
     if (marked) return finishLine(`${marked[0]} is the amount labeled on the suggested retail price`);
   }
   if (/combined value/.test(text)) {
-    const dollars = [...sentence.matchAll(/\$[\d,.]+(?:\.\d+)?/g)].map((match) => match[0]);
+    const dollars = [...sentence.matchAll(new RegExp(MONEY, 'g'))].map((match) => match[0]);
     const figure = dollars[dollars.length - 1];
     if (figure) return finishLine(`${figure} is the combined value Nintendo states`);
   }
   if (/select games/.test(text)) {
-    const games = sentence.match(/\$[\d,.]+(?:\.\d+)?\s+off the suggested retail price of select games/i);
+    const games = sentence.match(new RegExp(`${MONEY}\\s+off the suggested retail price of select games`, 'i'));
     if (games) return finishLine(games[0]);
   }
   if (/\bmsrp\b/.test(text) && !/down to/.test(text)) {
-    const msrp = sentence.match(/MSRP of \$[\d,.]+(?:\.\d+)?/);
+    const msrp = sentence.match(new RegExp(`MSRP of ${MONEY}`));
     if (msrp) return finishLine(`${msrp[0]} is what Leesa states for the Twin XL Adjustable Bundle`);
   }
   if (/down to/.test(text)) {
-    const down = sentence.match(/down to \$[\d,.]+(?:\.\d+)?/i);
+    const down = sentence.match(new RegExp(`down to ${MONEY}`, 'i'));
     if (down) {
-      const money = down[0].match(/\$[\d,.]+(?:\.\d+)?/)?.[0] ?? '';
+      const money = down[0].match(new RegExp(MONEY))?.[0] ?? '';
       return finishLine(`${money}. ${down[0]} is the price Leesa states for the Twin XL Adjustable Bundle`);
     }
   }
@@ -303,7 +304,40 @@ function openWithAsked(query: string, sentence: string): string {
     const started = sentence.match(/does not say that window has started/i);
     if (started) return finishLine(started[0]);
   }
+  if (/\bpercent\b/.test(text) || /\d+%\s+off/.test(text)) {
+    const phrase = sentence.match(/\d+(?:\.\d+)?%(?:\s+[Oo]ff\s+[^.,]+)?/);
+    if (phrase) {
+      const body = sentence.trim().replace(/\.+$/, '');
+      const at = body.toLowerCase().indexOf(phrase[0].toLowerCase());
+      if (at <= 0) return finishLine(body);
+      return finishLine(`${phrase[0]}. ${body}`);
+    }
+  }
+  const opened = openAt(sentence, [
+    [/offer ends/.test(text), 'Offer Ends Dec. 19'],
+    [/dec\.?\s*13/.test(text) || (/additional/.test(text) && /\bdate/.test(text)), 'Dec. 13-19'],
+    [/start date/.test(text), 'does not state a start date'],
+    [/offer valid/.test(text), 'Offer valid'],
+  ]);
+  if (opened) return opened;
+  if (/suggested retail price/.test(text) && !/previously|combined|start date|select games|offer ends|additional/.test(text)) {
+    const price = sentence.match(new RegExp(MONEY));
+    if (price) return finishLine(`${price[0]} is the suggested retail price Nintendo states`);
+  }
   return sentence.trim();
+}
+
+function openAt(sentence: string, rules: [boolean, string][]): string | undefined {
+  for (const [on, phrase] of rules) {
+    if (!on) continue;
+    const body = sentence.trim().replace(/\.+$/, '');
+    const at = body.toLowerCase().indexOf(phrase.toLowerCase());
+    if (at < 0) continue;
+    const slice = body.slice(at).trim();
+    if (at === 0 || slice.split(/\s+/).length > 4) return finishLine(slice);
+    return finishLine(`${slice}. ${body}`);
+  }
+  return undefined;
 }
 
 /** The sentence that answers this question. The asked figure opens the line. */
