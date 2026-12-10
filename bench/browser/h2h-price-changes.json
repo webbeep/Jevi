@@ -1,0 +1,212 @@
+[
+  {
+    "id": "1",
+    "question": "What is the Peacock Select monthly price as of August 18, 2026?",
+    "gold_answer": "$8.99. Earlier price on the page: $7.99. Date: August 18, 2026",
+    "gold_url": "https://www.peacocktv.com/help/article/price-increase",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "2",
+    "question": "What was the Peacock Select monthly price before August 18, 2026?",
+    "gold_answer": "$7.99. Price in force as of August 18, 2026: $8.99",
+    "gold_url": "https://www.peacocktv.com/help/article/price-increase",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "3",
+    "question": "What is the Peacock Premium monthly price as of August 18, 2026?",
+    "gold_answer": "$12.99. Earlier price on the page: $10.99. Date: August 18, 2026",
+    "gold_url": "https://www.peacocktv.com/help/article/price-increase",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "4",
+    "question": "What was the Peacock Premium monthly price before that August 18 change?",
+    "gold_answer": "$10.99. Price in force as of August 18, 2026: $12.99",
+    "gold_url": "https://www.peacocktv.com/help/article/price-increase",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "5",
+    "question": "What is the Peacock Premium Plus monthly price as of August 18, 2026?",
+    "gold_answer": "$19.99. Earlier price on the page: $16.99. Date: August 18, 2026",
+    "gold_url": "https://www.peacocktv.com/help/article/price-increase",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "6",
+    "question": "What was the Peacock Premium Plus monthly price listed as the original price?",
+    "gold_answer": "$16.99. Price in force as of August 18, 2026: $19.99",
+    "gold_url": "https://www.peacocktv.com/help/article/price-increase",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "7",
+    "question": "What is the Peacock Select annual price as of August 18, 2026?",
+    "gold_answer": "$89.99. Earlier price on the page: $79.99. Date: August 18, 2026",
+    "gold_url": "https://www.peacocktv.com/help/article/price-increase",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "8",
+    "question": "What was the Peacock Select annual original price?",
+    "gold_answer": "$79.99. Price in force as of August 18, 2026: $89.99",
+    "gold_url": "https://www.peacocktv.com/help/article/price-increase",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "9",
+    "question": "What is the Peacock Premium annual price as of August 18, 2026?",
+    "gold_answer": "$129.99. Earlier price on the page: $109.99. Date: August 18, 2026",
+    "gold_url": "https://www.peacocktv.com/help/article/price-increase",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "10",
+    "question": "What was the Peacock Premium annual original price?",
+    "gold_answer": "$109.99. Price in force as of August 18, 2026: $129.99",
+    "gold_url": "https://www.peacocktv.com/help/article/price-increase",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "11",
+    "question": "What is the Peacock Premium Plus annual price as of August 18, 2026?",
+    "gold_answer": "$199.99. Earlier price on the page: $169.99. Date: August 18, 2026",
+    "gold_url": "https://www.peacocktv.com/help/article/price-increase",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "12",
+    "question": "What was the Peacock Premium Plus annual original price?",
+    "gold_answer": "$169.99. Price in force as of August 18, 2026: $199.99",
+    "gold_url": "https://www.peacocktv.com/help/article/price-increase",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "13",
+    "question": "What is the Apple TV and Peacock Premium bundle price as of September 1, 2026?",
+    "gold_answer": "$17.99. Earlier price on the page: $14.99. Date: September 1, 2026",
+    "gold_url": "https://www.peacocktv.com/help/article/price-increase",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "14",
+    "question": "What was the Apple TV and Peacock Premium bundle original price?",
+    "gold_answer": "$14.99. Price in force as of September 1, 2026: $17.99",
+    "gold_url": "https://www.peacocktv.com/help/article/price-increase",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "15",
+    "question": "What is the Apple TV and Peacock Premium Plus bundle price as of September 1, 2026?",
+    "gold_answer": "$22.99. Earlier price on the page: $19.99. Date: September 1, 2026",
+    "gold_url": "https://www.peacocktv.com/help/article/price-increase",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "16",
+    "question": "What was the Apple TV and Peacock Premium Plus bundle original price?",
+    "gold_answer": "$19.99. Price in force as of September 1, 2026: $22.99",
+    "gold_url": "https://www.peacocktv.com/help/article/price-increase",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "17",
+    "question": "What monthly price does the discovery+ ad-supported plan charge after the October 13, 2026 U.S. increase?",
+    "gold_answer": "$6.99/month. The page says the plan increased by $1. New U.S. subscriptions began October 13, 2026. A current subscriber billed by discovery+ or an app store is charged that price on the next billing date on or after November 12, 2026, unless a promotional discount is still in effect. The page does not print a prior dollar price",
+    "gold_url": "https://help.discoveryplus.com/hc/en-us/articles/44215500551191-discovery-plan-price-changes",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "18",
+    "question": "By how many dollars did the discovery+ ad-supported U.S. plan rise in the October 13, 2026 notice?",
+    "gold_answer": "$1. Price in force: $6.99/month. Dates: October 13, 2026 for new subscriptions, and the next billing date on or after November 12, 2026 for a current subscriber billed by discovery+ or an app store",
+    "gold_url": "https://help.discoveryplus.com/hc/en-us/articles/44215500551191-discovery-plan-price-changes",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "19",
+    "question": "What is the discovery+ ad-free monthly price after the October 13, 2026 U.S. increase?",
+    "gold_answer": "$11.99/month. The page says the plan increased by $2. Same dates as the ad-supported plan. The page does not print a prior dollar price",
+    "gold_url": "https://help.discoveryplus.com/hc/en-us/articles/44215500551191-discovery-plan-price-changes",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "20",
+    "question": "By how many dollars did the discovery+ ad-free U.S. plan rise in the October 13, 2026 notice?",
+    "gold_answer": "$2. Price in force: $11.99/month. Same dates as the ad-supported plan",
+    "gold_url": "https://help.discoveryplus.com/hc/en-us/articles/44215500551191-discovery-plan-price-changes",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "21",
+    "question": "What is the Monzo Plus monthly price on a billing date on or after 14 October 2026?",
+    "gold_answer": "\u00a36 per month. Earlier price: \u00a35 per month. Date: the first monthly billing cycle on or after 14 October 2026",
+    "gold_url": "https://monzo.com/help/monzo-plus/plus-premium-plan-price-changes",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "22",
+    "question": "What was the Monzo Plus monthly price before that billing change?",
+    "gold_answer": "\u00a35 per month. Price on a billing cycle on or after 14 October 2026: \u00a36 per month",
+    "gold_url": "https://monzo.com/help/monzo-plus/plus-premium-plan-price-changes",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "23",
+    "question": "What is the Monzo Premium monthly price on a billing date on or after 14 October 2026?",
+    "gold_answer": "\u00a317 per month. Earlier price: \u00a315 per month. Date: the first monthly billing cycle on or after 14 October 2026",
+    "gold_url": "https://monzo.com/help/monzo-plus/plus-premium-plan-price-changes",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "24",
+    "question": "What was the Monzo Premium monthly price before that billing change?",
+    "gold_answer": "\u00a315 per month. Price on a billing cycle on or after 14 October 2026: \u00a317 per month",
+    "gold_url": "https://monzo.com/help/monzo-plus/plus-premium-plan-price-changes",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "25",
+    "question": "What is the beIN SPORTS CONNECT Australia monthly price on a renewal after 1 September 2026?",
+    "gold_answer": "AUD $16.99. Earlier price: AUD $15.99. The new price applies on the first renewal after 1st September 2026",
+    "gold_url": "https://support.connect-au.beinsports.com/hc/en-us/articles/37954547171853-Notice-Australia-Price-Adjustment",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "26",
+    "question": "What was the beIN SPORTS CONNECT Australia monthly price before that adjustment?",
+    "gold_answer": "AUD $15.99. Price on the first renewal after 1st September 2026: AUD $16.99",
+    "gold_url": "https://support.connect-au.beinsports.com/hc/en-us/articles/37954547171853-Notice-Australia-Price-Adjustment",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "27",
+    "question": "What is the beIN SPORTS CONNECT Australia annual price on a renewal after 1 September 2026?",
+    "gold_answer": "AUD $169.99. Earlier price: AUD $159.99. The new price applies on the first renewal after 1st September 2026",
+    "gold_url": "https://support.connect-au.beinsports.com/hc/en-us/articles/37954547171853-Notice-Australia-Price-Adjustment",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "28",
+    "question": "What monthly rate does a new LOTRO 3-month VIP subscription in USD pay as of October 14th, 2026?",
+    "gold_answer": "$13.99 a month, $41.97 total. A subscriber from October 13th, 2026 or earlier stays at $9.99 a month, $29.97 total, through at least December 31, 2027",
+    "gold_url": "https://www.lotro.com/news/lotro-vip-pricing-adjustment-en",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "29",
+    "question": "What monthly rate does a LOTRO subscriber from October 13th, 2026 or earlier keep on the USD 12-month plan through December 31, 2027?",
+    "gold_answer": "$8.33 a month, $99.99 total. A subscription started on or after October 14th, 2026 is $11.99 a month, $143.88 total",
+    "gold_url": "https://www.lotro.com/news/lotro-vip-pricing-adjustment-en",
+    "as_of": "2026-12-09"
+  },
+  {
+    "id": "30",
+    "question": "What monthly rate does a new LOTRO 6-month VIP subscription in GBP pay as of October 14th, 2026?",
+    "gold_answer": "\u00a39.49 a month, \u00a356.94 total. A subscriber from October 13th, 2026 or earlier stays at \u00a36.99 a month, \u00a341.94 total, through at least December 31, 2027",
+    "gold_url": "https://www.lotro.com/news/lotro-vip-pricing-adjustment-en",
+    "as_of": "2026-12-09"
+  }
+]
