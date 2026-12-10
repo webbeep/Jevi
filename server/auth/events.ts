@@ -134,3 +134,20 @@ export async function recordEvent(request: Request, env: Env): Promise<Response>
     .run();
   return new Response(null, { status: 204 });
 }
+
+const RETURN_RETAILERS = new Set(['walmart', 'amazon', 'target', 'macys', 'bestbuy']);
+
+/** A server-rendered return lookup. Bench traffic is not a person. The date and the question stay out. */
+export async function noteReturnLookup(env: Env, request: Request, retailer: string): Promise<void> {
+  const ua = request.headers.get('user-agent') ?? '';
+  if (request.headers.get('x-zo-bench') || ua.startsWith('zo-')) return;
+  const key = retailer.toLowerCase().replace(/[^a-z]/g, '');
+  if (!RETURN_RETAILERS.has(key)) return;
+  const db = d1(env);
+  if (!db) return;
+  const kind = isCrawler(ua) ? 'crawler' : 'human';
+  await db
+    .prepare(`INSERT INTO events (id, name, props_json, created_at, subject_key) VALUES (?1, ?2, ?3, ?4, ?5)`)
+    .bind(crypto.randomUUID(), 'returns_lookup', JSON.stringify({ retailer: key, kind }), new Date().toISOString(), null)
+    .run();
+}

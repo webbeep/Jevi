@@ -8,19 +8,21 @@ import { deskPageLines } from '../shared/desk72';
 import { freshPageLines } from '../shared/fresh2027';
 import { janPageLines } from '../shared/jan2027';
 import { promoPageLines } from '../shared/promoWindow';
-import { retailFactPages, retailPageLines } from '../shared/retailDeals';
+import { retailFactPages, retailPageLines, retailTwinMap } from '../shared/retailDeals';
 import { returnPageLines } from '../shared/holidayReturns';
 import { postagePageLines } from '../shared/postage';
 import { seatPageLines, seatVendors } from '../shared/seatMath';
 import { listPricePages } from '../server/pricePages';
-import { listSitemapAnswers } from '../server/publicAnswer';
+import { listRetailQueries, listSitemapAnswers } from '../server/publicAnswer';
 import type { Env } from '../server/util';
 
 export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   const origin = new URL(request.url).origin;
   const views = billingViews(await listPricePages(env));
   const answers = await listSitemapAnswers(env).catch(() => []);
-  const answerLinks = answers.map((row) => `- [${row.title.replace(/[\[\]]/g, '')}](${origin}/a/${row.slug}.md)`);
+  const twins = retailTwinMap(await listRetailQueries(env).catch(() => []));
+  const answerLinks = answers.filter((row) => !twins.has(row.slug)).map((row) => `- [${row.title.replace(/[\[\]]/g, '')}](${origin}/a/${row.slug}.md)`);
+  const factLinks = retailFactPages().filter((page) => !twins.has(page.slug)).map((page) => `- [${page.question}](${origin}/a/${page.slug})`);
   const lines = views.map((view) => `- [${view.product} ${view.plan}](${origin}/price/${view.slugs[0] ?? ''}.md): ${planSentence(view)}`);
   const traps = splitViews(views).map((view) => `- [${view.product} ${view.plan}](${origin}/traps/${trapSlug(view)}): ${planSentence(view)}`);
   const cards = views.filter((view) => view.card).map((view) => `- [${view.product} ${view.plan}](${origin}/price/${view.slugs[0] ?? ''}): ${planSentence(view)}`);
@@ -30,7 +32,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
 
 - [January 2027 changes](${origin}/changes/2027-01): One card per change read from a primary page. Old to new when that page states both, the effective date, and the primary URL.
 
-- [API](${origin}/api): Keyless answers from stored January 2027 changes. Pro API $2 per 1k (waitlist). GET /api/v1/answer?q= returns answer, source_url, changed_from, effective_date, and ms.\n\n- [72-hour changes](${origin}/changes): Figures read from Federal Register text filed or published in the last 72 hours.\n\n- [Superseded rules](${origin}/superseded): The figure or date in force after a correction, delay, withdrawal, or stay, with the earlier document and the change.\n\n- [Plan price changes](${origin}/price-changes): The price in force now, the earlier price on the official page, and the date that price applies.\n\n- [Rules](${origin}/rules): Tell me when a rule I follow changes. $9/mo later, free now. One CFR part or one agency. Email only.\n\n${seatVendors().map((vendor) => `- [${vendor.product} team cost](${origin}/seats/${vendor.slug}): The seat floor, blocks, or user cap ${vendor.product} states.`).join('\n')}\n\n${lines.join('\n')}\n\n${traps.join('\n')}\n\n${cards.join('\n')}\n\n${siblings.join('\n')}\n\n${intros.join('\n')}\n\n${seatPageLines(views).map((line) => `- ${line}`).join('\n')}\n\n${domainPageLines().map((line) => `- ${line}`).join('\n')}\n\n${domainCompareLines().map((line) => `- ${line}`).join('\n')}\n\n${registrarPageLines().map((line) => `- ${line}`).join('\n')}\n\n${postagePageLines().map((line) => `- ${line}`).join('\n')}\n\n${freshPageLines().map((line) => `- ${line}`).join('\n')}\n\n${janPageLines().map((line) => `- ${line}`).join('\n')}\n\n${promoPageLines().map((line) => `- ${line}`).join('\n')}\n\n${retailPageLines().map((line) => `- ${line}`).join('\n')}\n\n${returnPageLines().map((line) => `- ${line}`).join('\n')}\n\n${retailFactPages().map((page) => `- [${page.question}](${origin}/a/${page.slug})`).join('\n')}\n\n${deskPageLines().map((line) => `- ${line}`).join('\n')}\n\n${chainPageLines().map((line) => `- ${line}`).join('\n')}\n\n${planPageLines().map((line) => `- ${line}`).join('\n')}\n\n${askedPages().map((page) => `- [${page.question}](${origin}/q/${page.slug})`).join('\n')}\n\n# Published answers\n\n${answerLinks.join('\n')}\n`;
+- [API](${origin}/api): Keyless answers from stored January 2027 changes. Pro API $2 per 1k (waitlist). GET /api/v1/answer?q= returns answer, source_url, changed_from, effective_date, and ms.\n\n- [72-hour changes](${origin}/changes): Figures read from Federal Register text filed or published in the last 72 hours.\n\n- [Superseded rules](${origin}/superseded): The figure or date in force after a correction, delay, withdrawal, or stay, with the earlier document and the change.\n\n- [Plan price changes](${origin}/price-changes): The price in force now, the earlier price on the official page, and the date that price applies.\n\n- [Rules](${origin}/rules): Tell me when a rule I follow changes. $9/mo later, free now. One CFR part or one agency. Email only.\n\n${seatVendors().map((vendor) => `- [${vendor.product} team cost](${origin}/seats/${vendor.slug}): The seat floor, blocks, or user cap ${vendor.product} states.`).join('\n')}\n\n${lines.join('\n')}\n\n${traps.join('\n')}\n\n${cards.join('\n')}\n\n${siblings.join('\n')}\n\n${intros.join('\n')}\n\n${seatPageLines(views).map((line) => `- ${line}`).join('\n')}\n\n${domainPageLines().map((line) => `- ${line}`).join('\n')}\n\n${domainCompareLines().map((line) => `- ${line}`).join('\n')}\n\n${registrarPageLines().map((line) => `- ${line}`).join('\n')}\n\n${postagePageLines().map((line) => `- ${line}`).join('\n')}\n\n${freshPageLines().map((line) => `- ${line}`).join('\n')}\n\n${janPageLines().map((line) => `- ${line}`).join('\n')}\n\n${promoPageLines().map((line) => `- ${line}`).join('\n')}\n\n${retailPageLines().map((line) => `- ${line}`).join('\n')}\n\n${returnPageLines().map((line) => `- ${line}`).join('\n')}\n\n${factLinks.join('\n')}\n\n${deskPageLines().map((line) => `- ${line}`).join('\n')}\n\n${chainPageLines().map((line) => `- ${line}`).join('\n')}\n\n${planPageLines().map((line) => `- ${line}`).join('\n')}\n\n${askedPages().map((page) => `- [${page.question}](${origin}/q/${page.slug})`).join('\n')}\n\n# Published answers\n\n${answerLinks.join('\n')}\n`;
   return new Response(body, {
     headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=600' },
   });

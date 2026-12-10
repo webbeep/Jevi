@@ -1,8 +1,8 @@
 import { shareDocument } from '../../shared/crawler';
 import { isFollowupSlug, renderAnswerHtml, renderAnswerMarkdown, renderCitedHtml, renderCitedMarkdown } from '../../shared/publicPage';
-import { retailAsk, retailDocument, retailFactBySlug } from '../../shared/retailDeals';
+import { retailAsk, retailDocument, retailFactBySlug, retailTwinMap } from '../../shared/retailDeals';
 import { returnAsk, returnDocument } from '../../shared/holidayReturns';
-import { loadPublicAnswer } from '../../server/publicAnswer';
+import { listRetailQueries, loadPublicAnswer } from '../../server/publicAnswer';
 import type { Env } from '../../server/util';
 
 type AssetEnv = Env & { ASSETS?: { fetch: (input: Request) => Promise<Response> } };
@@ -28,11 +28,34 @@ async function appShell(request: Request, env: AssetEnv): Promise<Response> {
   return new Response(asset.body, { status: asset.status, headers: out });
 }
 
+let twinCache: Promise<Map<string, string>> | undefined;
+
+async function twinTarget(env: AssetEnv, slug: string): Promise<string | undefined> {
+  if (!twinCache) twinCache = listRetailQueries(env).then((rows) => retailTwinMap(rows));
+  try {
+    const target = (await twinCache).get(slug);
+    return target && target !== slug ? target : undefined;
+  } catch {
+    twinCache = undefined;
+    return undefined;
+  }
+}
+
 /** The published answer. A retail or return question is HTML for every user agent. Other browsers get the app. `/a/{slug}.md` is markdown for everyone. */
 export const onRequestGet: PagesFunction<AssetEnv> = async ({ params, env, request }) => {
   const raw = String(params.slug ?? '').toLowerCase();
   const markdown = raw.endsWith('.md');
   const slug = markdown ? raw.slice(0, -3) : raw;
+  const target = await twinTarget(env, slug);
+  if (target) {
+    const dest = new URL(request.url);
+    dest.pathname = `/a/${target}${markdown ? '.md' : ''}`;
+    dest.search = '';
+    return new Response(null, {
+      status: 301,
+      headers: { location: dest.toString(), 'cache-control': 'public, max-age=300' },
+    });
+  }
   const page = await loadPublicAnswer(env, slug).catch(() => undefined);
   const cited = (page && retailAsk(page.query) ? retailDocument(page.query) : undefined)
     ?? (page && returnAsk(page.query) ? returnDocument(page.query) : undefined)

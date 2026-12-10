@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { figuresIn } from '../shared/ground.ts';
 import { landingPath } from '../server/pricePages.ts';
 import { answerSlug, renderCitedHtml } from '../shared/publicPage.ts';
-import { retailAnswerLine, retailAsk, retailDealsFor, retailDocument, retailFactPages, retailSalesMarkdown, retailSalesRss, unquotedRetailFigures } from '../shared/retailDeals.ts';
+import { retailAnswerLine, retailAsk, retailDealsFor, retailDocument, retailFactPages, retailSalesMarkdown, retailSalesRss, retailTwinMap, unquotedRetailFigures } from '../shared/retailDeals.ts';
 
 test('every retail sale figure is in the retailer quote', () => {
   assert.deepEqual(unquotedRetailFigures(), []);
@@ -69,8 +70,14 @@ test('a retail answer page states the question once and leads with the asked fig
     const doc = retailDocument(row.question);
     assert.ok(doc, row.id);
     assert.equal(doc.answer.includes(row.figure), true, row.id);
-    assert.equal(doc.answer.startsWith('$1,544'), false, row.id);
+    const money = row.figure.match(/\$[\d,.]+(?:\.\d+)?|\d+%/)?.[0];
+    const at = money ? doc.answer.indexOf(money) : doc.answer.toLowerCase().indexOf(row.figure.toLowerCase());
+    assert.equal(at >= 0 && at < 60, true, row.id);
+    assert.equal(/[$%]/.test(doc.answer.slice(0, Math.max(0, at))), false, row.id);
     assert.equal(doc.answer.split(/\s+/).length > 4, true, row.id);
+    for (const figure of figuresIn(doc.answer)) {
+      assert.equal(doc.quote.toLowerCase().includes(figure.toLowerCase()), true, `${row.id}:${figure}`);
+    }
     const html = renderCitedHtml({ ...doc, slug: 'sample' }, 'https://zo.fyi');
     const title = html.match(/<title>(.*?)<\/title>/)?.[1] ?? '';
     const h1 = html.match(/<h1>(.*?)<\/h1>/)?.[1] ?? '';
@@ -108,6 +115,25 @@ test('nintendo fact pages carry the question, the price, and the quote', () => {
     const first = html.match(/<p>(.*?)<\/p>/)?.[1] ?? '';
     assert.equal(first, page.answer);
   }
+});
+
+test('reworded retail pages point at the shorter question', () => {
+  const rows = JSON.parse(readFileSync('bench/browser/h2h-retail-deals.json', 'utf8')) as { question: string }[];
+  const pages = rows.map((row) => ({ slug: answerSlug(row.question), query: row.question }));
+  const map = retailTwinMap(pages);
+  const facts = retailFactPages();
+  assert.equal(facts.length, 8);
+  for (const fact of facts) {
+    const kept = map.get(fact.slug);
+    assert.ok(kept, fact.slug);
+    assert.equal(pages.some((page) => page.slug === kept), true);
+    assert.equal(kept === fact.slug, false);
+  }
+  assert.equal(map.get('what-does-leesa-say-a-strike-through-or-referenc-389cd335'), 'does-leesa-say-the-strike-through-price-is-neces-aeb54358');
+  assert.equal(map.get('what-dates-and-clock-times-does-leesa-print-for--228e45b6'), 'does-the-leesa-sale-offer-terms-page-state-an-en-1e9a573d');
+  assert.equal(map.has('does-leesa-say-the-strike-through-price-is-neces-aeb54358'), false);
+  assert.equal(map.has('does-the-leesa-sale-offer-terms-page-state-an-en-1e9a573d'), false);
+  assert.equal(map.get('what-combined-value-does-nintendo-state-for-the--f8f23aed'), undefined);
 });
 
 test('a question path is stored without the question', () => {

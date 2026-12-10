@@ -18,7 +18,7 @@ import { JAN_CHECKED, jan2027Ask, jan2027Quote } from '../shared/jan2027';
 import { PROMO_CHECKED, promoAsk, promoQuote } from '../shared/promoWindow';
 import { fnv1a, normalizeAnswerQuery } from '../shared/answerKey';
 import { RETAIL_CHECKED, retailAnswerLine, retailAsk, retailQuote } from '../shared/retailDeals';
-import { RETURN_CHECKED, returnAsk, returnQuote } from '../shared/holidayReturns';
+import { RETURN_CHECKED, purchaseFromQuery, returnAsk, returnQuote } from '../shared/holidayReturns';
 import { sourceStamp, type SourceStamp } from '../shared/sourceStamp';
 import { edgeAnswerStale, readEdgeAnswer, writeEdgeAnswer } from './edgeAnswer';
 import { groundAnswer } from '../shared/ground';
@@ -449,6 +449,19 @@ export async function serveVerifiedPrice(
     };
     const stamp = catalogStamp(quote.url, RETAIL_CHECKED, quote.snapshot, `${quote.sentence}\n${line}`);
     return emitCatalog(send, query, reply, started, `deal:${quote.id}:${fnv1a(normalizeAnswerQuery(query))}`, stamp, quote.snapshot);
+  }
+  const purchase = purchaseFromQuery(query);
+  if (purchase) {
+    const reply: PriceReply = {
+      product: purchase.retailer,
+      plan: purchase.retailer,
+      caption: purchase.answer,
+      url: purchase.url,
+      source: purchase.url,
+      heading: query.trim(),
+    };
+    const stamp = catalogStamp(purchase.url, RETURN_CHECKED, purchase.quote, purchase.answer);
+    return emitCatalog(send, query, reply, started, `retdate:${purchase.retailer}:${purchase.date}`, stamp, purchase.quote);
   }
   if (returnAsk(query)) {
     const quote = returnQuote(query);

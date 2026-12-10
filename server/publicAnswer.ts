@@ -118,6 +118,16 @@ export function keptAnswerSlugs(rows: readonly ListedAnswer[], limit = 50): { sl
   return merged;
 }
 
+export async function listRetailQueries(env: Env): Promise<{ slug: string; query: string }[]> {
+  const db = d1(env);
+  if (!db) return [];
+  const out = await db
+    .prepare('SELECT slug, query FROM public_answers ORDER BY updated_at DESC LIMIT ?1')
+    .bind(400)
+    .all<{ slug: string; query: string }>();
+  return (out.results ?? []).filter((row) => row.query && retailAsk(row.query) && !isFollowupSlug(row.slug));
+}
+
 export async function listSitemapAnswers(env: Env, limit = 50): Promise<{ slug: string; title: string }[]> {
   const db = d1(env);
   if (!db) return [];

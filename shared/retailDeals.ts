@@ -254,10 +254,62 @@ function sentencesOf(detail: string): string[] {
   return parts.filter(Boolean);
 }
 
-/** The sentence that answers this question. A bare price from another fact stays off the first line. */
+function finishLine(line: string): string {
+  const tidy = line.replace(/\s+/g, ' ').trim();
+  return /[.!?]$/.test(tidy) ? tidy : `${tidy}.`;
+}
+
+/** The first line opens on the figure this question asks. Other figures in the same sentence stay off that opening. */
+function openWithAsked(query: string, sentence: string): string {
+  const text = query.toLowerCase();
+  const range = sentence.match(/(\d{2}\/\d{2}\/\d{2}\s+\d{1,2}:\d{2}\s+[AP]M\s+ET)\s*[–-]\s*(\d{2}\/\d{2}\/\d{2}\s+\d{1,2}:\d{2}\s+[AP]M\s+ET)/);
+  if (range && /\bend\b/.test(text)) return finishLine(`${range[2] ?? ''} is the end Leesa prints for the offer`);
+  if (/\bpreviously\b/.test(text)) {
+    const marked = sentence.match(/previously\s+\$[\d,.]+(?:\.\d+)?/i);
+    if (marked) return finishLine(`${marked[0]} is the amount labeled on the suggested retail price`);
+  }
+  if (/combined value/.test(text)) {
+    const dollars = [...sentence.matchAll(/\$[\d,.]+(?:\.\d+)?/g)].map((match) => match[0]);
+    const figure = dollars[dollars.length - 1];
+    if (figure) return finishLine(`${figure} is the combined value Nintendo states`);
+  }
+  if (/select games/.test(text)) {
+    const games = sentence.match(/\$[\d,.]+(?:\.\d+)?\s+off the suggested retail price of select games/i);
+    if (games) return finishLine(games[0]);
+  }
+  if (/\bmsrp\b/.test(text) && !/down to/.test(text)) {
+    const msrp = sentence.match(/MSRP of \$[\d,.]+(?:\.\d+)?/);
+    if (msrp) return finishLine(`${msrp[0]} is what Leesa states for the Twin XL Adjustable Bundle`);
+  }
+  if (/down to/.test(text)) {
+    const down = sentence.match(/down to \$[\d,.]+(?:\.\d+)?/i);
+    if (down) {
+      const money = down[0].match(/\$[\d,.]+(?:\.\d+)?/)?.[0] ?? '';
+      return finishLine(`${money}. ${down[0]} is the price Leesa states for the Twin XL Adjustable Bundle`);
+    }
+  }
+  if (/exclud/.test(text)) {
+    const excluded = sentence.match(/excluding [^.)]+/i);
+    if (excluded) return finishLine(excluded[0]);
+  }
+  if (/strike|reference price|\bsrp\b/.test(text) && !/former/.test(text)) {
+    return finishLine('suggested retail price (SRP) is what Leesa says a strike-through or reference price indicates');
+  }
+  if (/former price/.test(text)) {
+    const former = sentence.match(/may not necessarily be the former price/i);
+    if (former) return finishLine(former[0]);
+  }
+  if (/has started|have started/.test(text)) {
+    const started = sentence.match(/does not say that window has started/i);
+    if (started) return finishLine(started[0]);
+  }
+  return sentence.trim();
+}
+
+/** The sentence that answers this question. The asked figure opens the line. */
 export function retailAnswerLine(query: string, detail: string): string {
   const sentences = sentencesOf(detail);
-  if (sentences.length < 2) return detail.trim();
+  if (sentences.length < 2) return openWithAsked(query, detail.trim());
   const asked = leadWords(query);
   const figures = figuresIn(query);
   let best = sentences[0] ?? detail.trim();
@@ -280,7 +332,7 @@ export function retailAnswerLine(query: string, detail: string): string {
       best = sentence;
     }
   }
-  return best;
+  return openWithAsked(query, best);
 }
 
 export interface RetailDocument {
@@ -364,6 +416,59 @@ export function retailFactPages(): RetailFactPage[] {
 
 export function retailFactBySlug(slug: string): RetailFactPage | undefined {
   return retailFactPages().find((page) => page.slug === slug);
+}
+
+export interface RetailQueryPage {
+  slug: string;
+  query: string;
+}
+
+/** The published question that states this fact without the long "What does Nintendo state about" wording. */
+function focusCovers(focus: string, query: string): boolean {
+  const text = query.toLowerCase();
+  if (text.startsWith('what does nintendo state about')) return false;
+  if (focus.includes('previously')) return /\bpreviously\b/.test(text);
+  if (focus.includes('combined')) return /combined value/.test(text);
+  if (focus.includes('Offer Ends')) return /offer ends/.test(text);
+  if (focus.includes('select games')) return /select games/.test(text);
+  if (focus.includes('start date')) return /start date/.test(text);
+  if (focus.includes('whether')) return /has started|have started/.test(text);
+  if (focus.includes('additional')) return /additional/.test(text) && /date/.test(text) && !/select games/.test(text) && !/has started/.test(text);
+  if (focus.includes('suggested retail price')) {
+    return /suggested retail price/.test(text) && !/previously|combined|start date|select games|offer ends|additional/.test(text);
+  }
+  return false;
+}
+
+/** Twin slug to the kept page. Nintendo template pages and the longer Leesa rewording redirect. */
+export function retailTwinMap(pages: readonly RetailQueryPage[]): Map<string, string> {
+  const map = new Map<string, string>();
+  for (const fact of NINTENDO_FACTS) {
+    const question = `What does Nintendo state about ${fact.focus} for the ${NINTENDO_ITEM}?`;
+    const slug = factSlug(question);
+    const hits = pages.filter((page) => page.slug !== slug && focusCovers(fact.focus, page.query));
+    hits.sort((a, b) => a.query.length - b.query.length || a.slug.localeCompare(b.slug));
+    const kept = hits[0];
+    if (kept) map.set(slug, kept.slug);
+  }
+  const groups = new Map<string, RetailQueryPage[]>();
+  for (const page of pages) {
+    const cards = retailDealsFor(page.query);
+    if (cards.length !== 1) continue;
+    const card = cards[0]!;
+    if (sentencesOf(card.detail).length !== 1) continue;
+    const list = groups.get(card.id) ?? [];
+    list.push(page);
+    groups.set(card.id, list);
+  }
+  for (const list of groups.values()) {
+    if (list.length < 2) continue;
+    const ranked = [...list].sort((a, b) => a.query.length - b.query.length || a.slug.localeCompare(b.slug));
+    const kept = ranked[0];
+    if (!kept) continue;
+    for (const page of ranked.slice(1)) map.set(page.slug, kept.slug);
+  }
+  return map;
 }
 
 /** Figures in a sale sentence that the stored quote does not contain. */

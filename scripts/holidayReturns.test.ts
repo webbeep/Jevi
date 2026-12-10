@@ -4,7 +4,8 @@ import { test } from 'node:test';
 import { onRequestGet } from '../functions/returns.ts';
 import { keptAnswerSlugs } from '../server/publicAnswer.ts';
 import { renderCitedHtml } from '../shared/publicPage.ts';
-import { returnAsk, returnDocument, returnFactsFor, unquotedReturnFigures } from '../shared/holidayReturns.ts';
+import { figuresIn } from '../shared/ground.ts';
+import { lookupPurchase, purchaseFromQuery, returnAsk, returnDocument, returnFactsFor, unquotedReturnFigures } from '../shared/holidayReturns.ts';
 
 test('every return figure is in the retailer quote', () => {
   assert.deepEqual(unquotedReturnFigures(), []);
@@ -86,6 +87,84 @@ test('a return answer page states the question once and quotes the retailer page
     assert.equal(html.includes('class="ask"'), false);
     assert.equal(html.includes(row.gold_url), true, row.id);
   }
+});
+
+test('a purchase date uses only the stored holiday window', () => {
+  const inside = lookupPurchase('Walmart', '2026-10-01');
+  const outside = lookupPurchase('Walmart', '2026-09-30');
+  assert.ok(inside && outside);
+  assert.equal(inside.inside, true);
+  assert.equal(outside.inside, false);
+  assert.equal(inside.answer.startsWith('January 31, 2027'), true);
+  assert.equal(inside.answer.includes('Some exceptions apply'), true);
+  assert.equal(outside.answer, "Walmart's holiday page does not state a window for that date.");
+  assert.equal(outside.answer.includes('January 31, 2027'), false);
+  for (const row of [inside, outside]) {
+    for (const figure of figuresIn(row.answer)) {
+      assert.equal(row.quote.toLowerCase().includes(figure.toLowerCase()), true, figure);
+    }
+    assert.equal(row.url.startsWith('https://'), true);
+  }
+  const early = lookupPurchase('Best Buy', '2026-10-30');
+  const late = lookupPurchase('Best Buy', '2026-12-31');
+  assert.ok(early && late);
+  assert.equal(early.answer.includes('Jan. 31, 2027'), true);
+  assert.equal(late.answer.includes('60 days'), true);
+  assert.equal(late.answer.includes('Jan. 31, 2027'), false);
+  assert.equal(lookupPurchase('Target', '2026-12-24')?.answer.includes('January 8, 2027'), true);
+  assert.equal(lookupPurchase('Target', '2026-12-25')?.inside, false);
+  assert.equal(lookupPurchase('Amazon', '2026-11-01')?.answer.includes('January 15, 2027'), true);
+  assert.equal(lookupPurchase("Macy's", '2026-10-05')?.answer.includes('30 days of purchase'), true);
+  assert.equal(lookupPurchase('Costco', '2026-12-01'), undefined);
+});
+
+test('the dated return questions are new and follow the stored window', () => {
+  const rows = JSON.parse(readFileSync('bench/browser/h2h-returns-by-date.json', 'utf8')) as {
+    id: string;
+    question: string;
+    figure: string;
+    gold_answer: string;
+    gold_url: string;
+  }[];
+  const older = ['h2h-retail-deals.json', 'h2h-promo-window.json', 'h2h-jan2027-multi.json', 'h2h-holiday-returns.json']
+    .flatMap((name) => JSON.parse(readFileSync(`bench/browser/${name}`, 'utf8')) as { question: string }[])
+    .map((row) => row.question);
+  assert.equal(rows.length, 20);
+  const seen = new Set<string>();
+  for (const row of rows) {
+    assert.equal(seen.has(row.question), false, row.id);
+    seen.add(row.question);
+    assert.equal(older.includes(row.question), false, row.id);
+    const found = purchaseFromQuery(row.question);
+    assert.ok(found, row.id);
+    assert.equal(found.answer, row.gold_answer, row.id);
+    assert.equal(found.url, row.gold_url, row.id);
+    assert.equal(found.answer.includes(row.figure), true, row.id);
+    const edge = row.id.endsWith('-before') || row.id.endsWith('-after');
+    assert.equal(found.inside, !edge, row.id);
+    if (edge) assert.equal(figuresIn(found.answer).length, 0, row.id);
+    for (const figure of figuresIn(found.answer)) {
+      assert.equal(found.quote.toLowerCase().includes(figure.toLowerCase()), true, `${row.id}:${figure}`);
+    }
+  }
+  assert.equal(purchaseFromQuery(rows.find((row) => row.id === 'bestbuy-close')!.question)?.answer.includes('Jan. 31, 2027'), false);
+  assert.equal(purchaseFromQuery(rows.find((row) => row.id === 'bestbuy-open')!.question)?.answer.includes('Jan. 31, 2027'), true);
+});
+
+test('the returns lookup is a GET form without an email field', async () => {
+  const res = await onRequestGet({ request: new Request('https://zo.fyi/returns?retailer=Walmart&date=2026-09-30') } as Parameters<typeof onRequestGet>[0]);
+  assert.equal(res.status, 200);
+  const html = await res.text();
+  assert.match(html, /method="get"/);
+  assert.equal(html.includes('type="email"'), false);
+  assert.equal(html.includes('sign up'), false);
+  assert.equal(html.includes('affiliate'), false);
+  const section = html.match(/<section>([\s\S]*?)<\/section>/)?.[1] ?? '';
+  const first = section.match(/<p>(.*?)<\/p>/)?.[1] ?? '';
+  assert.equal(first.includes('does not state a window'), true);
+  assert.equal(first.includes('January 31'), false);
+  assert.equal(section.includes('<blockquote>'), true);
+  assert.equal(section.includes('https://corporate.walmart.com/askwalmart/what-is-walmarts-holiday-return-policy'), true);
 });
 
 test('retail and return pages stay listed after newer answers', () => {

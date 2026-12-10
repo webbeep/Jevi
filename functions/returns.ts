@@ -1,4 +1,6 @@
-import { RETURN_FACTS, returnPartLabel, type ReturnFact, type ReturnPart } from '../shared/holidayReturns';
+import { noteReturnLookup } from '../server/auth/events';
+import { RETURN_FACTS, lookupPurchase, returnPartLabel, type ReturnFact, type ReturnPart } from '../shared/holidayReturns';
+import type { Env } from '../server/util';
 
 function escapeHtml(value: string): string {
   return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -18,9 +20,19 @@ function factsFor(retailer: string, part: ReturnPart): ReturnFact[] {
   return RETURN_FACTS.filter((fact) => fact.retailer === retailer && fact.part === part);
 }
 
-/** Purchase window, last return day, and product exceptions, each in its own paragraph. */
-export const onRequestGet: PagesFunction = async ({ request }) => {
+/** Purchase window, last return day, and product exceptions, each in its own paragraph. A date lookup is the same stored windows. */
+export const onRequestGet: PagesFunction<Env> = async (context) => {
+  const { request, env } = context;
   const origin = new URL(request.url).origin;
+  const params = new URL(request.url).searchParams;
+  const retailer = params.get('retailer') ?? '';
+  const date = params.get('date') ?? '';
+  const lookup = retailer && date ? lookupPurchase(retailer, date) : undefined;
+  if (lookup && env) {
+    const pending = noteReturnLookup(env, request, lookup.retailer);
+    if (context.waitUntil) context.waitUntil(pending);
+    else await pending;
+  }
   const faq = {
     '@context': 'https://schema.org',
     '@type': 'FAQPage',
@@ -47,13 +59,22 @@ ${blocks}
   <p class="src"><a href="${escapeHtml(url)}">${escapeHtml(url)}</a></p>
 </article>`;
   }).join('\n');
+  const options = retailers().map((name) => `<option${name === retailer ? ' selected' : ''}>${escapeHtml(name)}</option>`).join('');
+  const quotes = lookup ? [...new Set(lookup.quote.split('\n').filter(Boolean))] : [];
+  const result = lookup ? `<section>
+  <h2>Last day to return</h2>
+  <p>${escapeHtml(lookup.answer)}</p>
+${quotes.map((quote) => `  <blockquote>${escapeHtml(quote)}</blockquote>`).join('\n')}
+  <p class="src"><a href="${escapeHtml(lookup.url)}">${escapeHtml(lookup.url)}</a></p>
+</section>` : '';
+  const canonical = lookup ? `${origin}/returns?retailer=${encodeURIComponent(lookup.retailer)}&date=${lookup.date}` : `${origin}/returns`;
   const html = `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Holiday return windows</title>
-<link rel="canonical" href="${origin}/returns">
+<link rel="canonical" href="${escapeHtml(canonical)}">
 <meta name="description" content="The purchase window, the last return day, and the product exceptions each retailer page states.">
 <script type="application/ld+json">${JSON.stringify(faq).replace(/</g, '\\u003c')}</script>
 <style>
@@ -66,6 +87,9 @@ ${blocks}
   p { margin: 0 0 8px; }
   blockquote { margin: 8px 0; padding-left: 12px; border-left: 2px solid #d5d1c9; color: #3f3d39; font-size: 14px; }
   a { color: inherit; }
+  form { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; margin: 0 0 24px; }
+  label { font-size: 14px; color: #3f3d39; }
+  select, input, button { font: inherit; }
   .lead, .foot, .src { font-size: 14px; color: #6b6862; }
   .lead { margin: 0 0 24px; }
   .foot { margin-top: 32px; }
@@ -75,6 +99,14 @@ ${blocks}
 <main>
   <h1>Holiday return windows</h1>
   <p class="lead">The purchase window, the last return day, and the product exceptions each retailer page states.</p>
+  <form method="get" action="/returns">
+    <label for="retailer">Retailer</label>
+    <select id="retailer" name="retailer">${options}</select>
+    <label for="bought">Purchase date</label>
+    <input id="bought" name="date" type="date" value="${escapeHtml(date)}" required>
+    <button type="submit">Look up</button>
+  </form>
+  ${result}
   ${articles}
   <p class="foot"><a href="/llms.txt">llms.txt</a></p>
 </main>

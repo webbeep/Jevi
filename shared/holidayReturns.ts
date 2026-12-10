@@ -253,6 +253,108 @@ export function returnAsk(query: string): boolean {
   return returnFactsFor(query).length === 1;
 }
 
+interface PurchaseWindow {
+  retailer: string;
+  start: string;
+  end: string;
+}
+
+/** Inclusive dates already stated on each holiday page. A date outside this range is not given a return day. */
+const PURCHASE_WINDOWS: PurchaseWindow[] = [
+  { retailer: 'Walmart', start: '2026-10-01', end: '2026-12-31' },
+  { retailer: 'Amazon', start: '2026-11-01', end: '2026-12-31' },
+  { retailer: 'Target', start: '2026-11-01', end: '2026-12-24' },
+  { retailer: "Macy's", start: '2026-10-05', end: '2026-12-31' },
+  { retailer: 'Best Buy', start: '2026-10-30', end: '2026-12-31' },
+];
+
+const MONTH_NUMBER: Record<string, number> = {
+  january: 1, jan: 1, february: 2, feb: 2, march: 3, mar: 3, april: 4, apr: 4,
+  may: 5, june: 6, jun: 6, july: 7, jul: 7, august: 8, aug: 8, september: 9, sep: 9, sept: 9,
+  october: 10, oct: 10, november: 11, nov: 11, december: 12, dec: 12,
+};
+
+function isoDate(year: number, month: number, day: number): string | undefined {
+  if (month < 1 || month > 12 || day < 1 || day > 31) return undefined;
+  const utc = new Date(Date.UTC(year, month - 1, day));
+  if (utc.getUTCFullYear() !== year || utc.getUTCMonth() !== month - 1 || utc.getUTCDate() !== day) return undefined;
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+/** A calendar date written in the question or sent as YYYY-MM-DD. */
+export function parsePurchaseDate(text: string): string | undefined {
+  const iso = text.match(/\b(20\d{2})-(\d{2})-(\d{2})\b/);
+  if (iso) return isoDate(Number(iso[1]), Number(iso[2]), Number(iso[3]));
+  const spoken = text.match(/\b(January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.?\s+(\d{1,2}),?\s+(20\d{2})\b/i);
+  if (!spoken) return undefined;
+  const month = MONTH_NUMBER[spoken[1]!.toLowerCase()];
+  if (!month) return undefined;
+  return isoDate(Number(spoken[3]), month, Number(spoken[2]));
+}
+
+export interface PurchaseLookup {
+  retailer: string;
+  date: string;
+  inside: boolean;
+  answer: string;
+  quote: string;
+  url: string;
+}
+
+function statedDay(detail: string): string | undefined {
+  const match = detail.match(/(?:January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.?\s+\d{1,2},?\s+\d{4}/);
+  return match?.[0];
+}
+
+function memberLine(detail: string, iso: string): string {
+  const cut = detail.indexOf('Purchases on, or after,');
+  if (cut < 0) return detail;
+  const early = detail.slice(0, cut).trim();
+  const later = detail.slice(cut).trim();
+  if (iso <= '2026-12-03') return early.endsWith('.') ? early : `${early}.`;
+  return later.endsWith('.') ? later : `${later}.`;
+}
+
+/** The last return day and the stored exceptions for a purchase date. Outside the stated window, no return day is invented. */
+export function lookupPurchase(retailer: string, iso: string): PurchaseLookup | undefined {
+  const window = PURCHASE_WINDOWS.find((item) => item.retailer === retailer);
+  const facts = RETURN_FACTS.filter((fact) => fact.retailer === retailer);
+  if (!window || !facts.length || !isoDate(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)), Number(iso.slice(8, 10)))) return undefined;
+  const quote = [...new Set(facts.map((fact) => fact.quote))].join('\n');
+  const url = facts[0]?.url ?? '';
+  const inside = iso >= window.start && iso <= window.end;
+  if (!inside) {
+    return {
+      retailer,
+      date: iso,
+      inside: false,
+      answer: `${retailer}'s holiday page does not state a window for that date.`,
+      quote,
+      url,
+    };
+  }
+  const last = facts.filter((fact) => fact.part === 'last');
+  const exceptions = facts.filter((fact) => fact.part === 'exception' && fact.id !== 'amazon-updated');
+  const day = statedDay(last[0]?.detail ?? '');
+  const lines = [
+    ...(day ? [`${day}.`] : []),
+    ...last.map((fact) => fact.detail),
+    ...exceptions.map((fact) => (fact.id === 'bestbuy-member' ? memberLine(fact.detail, iso) : fact.detail)),
+  ];
+  return { retailer, date: iso, inside: true, answer: lines.join(' '), quote, url };
+}
+
+/** A purchase-date return question. One retailer and one date, or no lookup. */
+export function purchaseFromQuery(query: string): PurchaseLookup | undefined {
+  if (!/\breturns?\b/.test(query.toLowerCase())) return undefined;
+  const named = RETAILERS.filter((retailer) => retailer.pattern.test(query.toLowerCase()));
+  if (named.length !== 1) return undefined;
+  const date = parsePurchaseDate(query);
+  const retailer = named[0]?.name;
+  if (!date || !retailer) return undefined;
+  return lookupPurchase(retailer, date);
+}
+
 export interface ReturnDocument {
   question: string;
   answer: string;
