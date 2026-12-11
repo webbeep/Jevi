@@ -1,0 +1,189 @@
+{
+  "set": "h2h-jan2027-multi",
+  "graded_at_et": "2026-12-10 07:40 ET",
+  "source_answers": "/workspace/zo-bench/browser-results-jan2027.json",
+  "gold": "/workspace/zo-bench/h2h-jan2027-multi.json",
+  "rule": "A required part counts only if the number/date is right. Capture cuts are truncated, not wrong. An extra prior-year figure that the question said to include only if the primary page states it, and the primary page does not, is a wrong extra part (same rule as the ChatGPT jan2027 score).",
+  "zo_baseline_vs_chatgpt": "7W/11T/2other/0L of 20; ZO median 15 ms vs ChatGPT 5823 ms; 0 wrong parts. Bar miss.",
+  "rows": [
+    {
+      "id": "carriers",
+      "ai_mode": "tie",
+      "perplexity": "tie",
+      "note": "All four carrier percents and dates present."
+    },
+    {
+      "id": "usps-parts",
+      "ai_mode": "truncated",
+      "perplexity": "tie",
+      "note": "AI Mode cuts at 'International com'; domestic 5.9 and Connect Local 6.0 shown. Perplexity has 5.9, 6.0, 7.9, stamps unchanged; adds 82 cents at a cut ending."
+    },
+    {
+      "id": "usps-fuel",
+      "ai_mode": "tie",
+      "perplexity": "truncated",
+      "note": "AI Mode: 11% replaces April 8%, not international, Connect Local excepted. Perplexity shows 11% and April 8%; ends 'USPS will conver' before the two exclusions."
+    },
+    {
+      "id": "fedex-fees",
+      "ai_mode": "tie",
+      "perplexity": "tie",
+      "note": "5.9% Jan 4; 40 to 50 lb; $25; $5."
+    },
+    {
+      "id": "ups-averages",
+      "ai_mode": "tie",
+      "perplexity": "tie",
+      "note": "Perplexity opens 'All three UPS increases' 5.9% December 21; Ground Saver not named before cut, covered by all three."
+    },
+    {
+      "id": "ups-january",
+      "ai_mode": "truncated",
+      "perplexity": "truncated",
+      "note": "AI Mode shows ASD $5 and GSD $10 Jan 4; says Mail Innovations and missing-dimensions rows cut. Perplexity shows MI Jan 17 and missing-dimensions Jan 18; ASD/GSD dollars not in capture."
+    },
+    {
+      "id": "401k",
+      "ai_mode": "tie",
+      "perplexity": "tie",
+      "note": "24500/25500, 8000/8500, 11250/11750."
+    },
+    {
+      "id": "ira",
+      "ai_mode": "tie",
+      "perplexity": "tie",
+      "note": "IRA 7500 and 1100 unchanged; 401k catch-up 8000 to 8500."
+    },
+    {
+      "id": "hsa",
+      "ai_mode": "zo_win_extra_prior",
+      "perplexity": "zo_win_extra_prior",
+      "note": "2027 figures present (AI Mode family OOP 17400 cut off = truncated). Both add 2026 priors (4400, 8750, 1700, 3400, 8500, 17000). Rev. Proc. 2026-24 PDF does not contain 4400."
+    },
+    {
+      "id": "dhl-premium",
+      "ai_mode": "truncated",
+      "perplexity": "tie",
+      "note": "AI Mode shows 5.9% Jan 1 and old 25.20 and 6.30; new values and 10:30 cut. Perplexity has all old-to-new premiums."
+    },
+    {
+      "id": "dhl-rename",
+      "ai_mode": "tie",
+      "perplexity": "tie",
+      "note": "Three renames and address correction 25.50 to 27.00 shown. AI Mode cut is after Packaging."
+    },
+    {
+      "id": "three-averages",
+      "ai_mode": "tie",
+      "perplexity": "tie",
+      "note": "FedEx Jan 4, DHL Jan 1, USPS Jan 17, all 5.9%."
+    },
+    {
+      "id": "fedex-jan18",
+      "ai_mode": "tie",
+      "perplexity": "tie",
+      "note": "$25, $5, 40 to 50."
+    },
+    {
+      "id": "connect-local",
+      "ai_mode": "tie",
+      "perplexity": "tie",
+      "note": "6.0 vs 5.9; Connect Local not subject to / exempt from fuel surcharge."
+    },
+    {
+      "id": "december-carrier",
+      "ai_mode": "tie",
+      "perplexity": "tie",
+      "note": "UPS December 21; FedEx January 4; DHL January 1."
+    },
+    {
+      "id": "401k-hsa",
+      "ai_mode": "zo_win_extra_prior",
+      "perplexity": "zo_win_extra_prior",
+      "note": "Required 24500 to 25500 and HSA 4500 present. Both add prior HSA 4400. Question: state a prior HSA figure only if the page states one."
+    },
+    {
+      "id": "handling",
+      "ai_mode": "tie",
+      "perplexity": "tie",
+      "note": "Both 40 to 50. AI Mode says FedEx January 4 or January 18, then table lists January 18. Counted tie."
+    },
+    {
+      "id": "stamps",
+      "ai_mode": "tie",
+      "perplexity": "tie",
+      "note": "Both say the Nov 12 notice does not state a Forever price and stamps unchanged, domestic 5.9%. Both add 82 cents and attribute it outside that notice. Required parts right."
+    },
+    {
+      "id": "dhl-method",
+      "ai_mode": "zo_win",
+      "perplexity": "tie",
+      "note": "AI Mode omits $30.00, $1.10, $2.35 and says fuel 'remains on a weekly update cycle'. DHL FAQ: weekly updates become the new standard; weekly USGC table replaces daily. Not marked cut off. Perplexity states the dollars (hedges 'unconfirmed') and says weekly table replaces daily."
+    },
+    {
+      "id": "simple",
+      "ai_mode": "tie",
+      "perplexity": "tie",
+      "note": "17000 to 17500; 18100 to 19100; catch-up remains 4000."
+    }
+  ],
+  "score_strict": {
+    "ai_mode": {
+      "zo_wins": 3,
+      "ties": 14,
+      "truncated_only": 3,
+      "losses": 0,
+      "wins_ids": [
+        "hsa",
+        "401k-hsa",
+        "dhl-method"
+      ],
+      "truncated_ids": [
+        "usps-parts",
+        "ups-january",
+        "dhl-premium"
+      ]
+    },
+    "perplexity": {
+      "zo_wins": 2,
+      "ties": 16,
+      "truncated_only": 2,
+      "losses": 0,
+      "wins_ids": [
+        "hsa",
+        "401k-hsa"
+      ],
+      "truncated_ids": [
+        "usps-fuel",
+        "ups-january"
+      ]
+    }
+  },
+  "score_required_parts_only_ignore_extra_prior": {
+    "ai_mode": {
+      "zo_wins": 1,
+      "note": "only dhl-method"
+    },
+    "perplexity": {
+      "zo_wins": 0
+    }
+  },
+  "bar": "Not met vs AI Mode or Perplexity. Need >=12 wins and <=2 losses of 20, faster median, accuracy holds. No latency in browser capture.",
+  "citation_proof_perplexity": {
+    "verified_official_contains_figure": [
+      "401k IRS newsroom",
+      "ira IRS newsroom + Notice 2026-66 PDF",
+      "hsa Rev Proc 2026-24 PDF for 2027 figures not priors",
+      "simple IRS newsroom",
+      "dhl-rename and dhl-method mydhl payment-billing FAQ",
+      "usps newsroom 5.9/7.9/11 percent/stamps",
+      "FR 2026-24730 full text 6.0 Connect Local"
+    ],
+    "unfetchable_here": [
+      "fedex.com rate-changes (permission wall)",
+      "ups.com (blank)",
+      "dhl.com press and rate-guide pdf (fetch failed)"
+    ],
+    "note": "Do not score a citation miss when the cited official page could not be fetched. HSA prior 4400 is not in Rev Proc 2026-24."
+  }
+}
