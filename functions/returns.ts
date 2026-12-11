@@ -114,7 +114,7 @@ ${quotes.map((quote) => `  <blockquote>${escapeHtml(quote)}</blockquote>`).join(
   </form>
   ${result}
   ${articles}
-  <p class="foot"><a href="/returns.md">Markdown</a> · <a href="/price-adjust">Price adjustment</a> · <a href="/deals">Retail sales</a> · <a href="/llms.txt">llms.txt</a></p>
+  <p class="foot"><a href="/returns.md">Markdown</a> · <a href="/returns.ics">Calendar</a> · <a href="/price-adjust">Price adjustment</a> · <a href="/deals">Retail sales</a> · <a href="/llms.txt">llms.txt</a></p>
 </main>
 </body>
 </html>`;

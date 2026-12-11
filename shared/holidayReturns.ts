@@ -525,7 +525,76 @@ export function returnWindowsMarkdown(): string {
     '',
     '[Retail sales](/deals)',
     '',
+    '[Calendar](/returns.ics)',
+    '',
   ].join('\n');
+}
+
+/** Last return days already stated on /returns. A relative period, such as 15 days, is not a date. */
+const LAST_RETURN_DAYS: readonly { id: string; when: string }[] = [
+  { id: 'walmart-last', when: 'January 31, 2027' },
+  { id: 'amazon-last', when: 'January 31, 2027' },
+  { id: 'amazon-apple', when: 'January 15, 2027' },
+  { id: 'target-electronics', when: 'January 24, 2027' },
+  { id: 'target-apple', when: 'January 8, 2027' },
+  { id: 'target-plus', when: 'January 24, 2027' },
+  { id: 'macys-last', when: 'January 31, 2027' },
+  { id: 'bestbuy-last', when: 'Jan. 15, 2027' },
+  { id: 'bestbuy-member', when: 'Jan. 31, 2027' },
+];
+
+const ICS_MONTH: Record<string, string> = {
+  jan: '01', january: '01', feb: '02', february: '02', mar: '03', march: '03',
+  apr: '04', april: '04', may: '05', jun: '06', june: '06', jul: '07', july: '07',
+  aug: '08', august: '08', sep: '09', sept: '09', september: '09', oct: '10', october: '10',
+  nov: '11', november: '11', dec: '12', december: '12',
+};
+
+function icsDate(phrase: string): string | undefined {
+  const match = phrase.match(/^(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?\s+(\d{1,2}),?\s+(20\d{2})$/i);
+  if (!match) return undefined;
+  const month = ICS_MONTH[match[1]!.toLowerCase().replace(/\./g, '')];
+  if (!month) return undefined;
+  return `${match[3]}${month}${match[2]!.padStart(2, '0')}`;
+}
+
+function icsEscape(value: string): string {
+  return value.replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;');
+}
+
+export interface ReturnCalendarEvent {
+  id: string;
+  date: string;
+  when: string;
+  summary: string;
+  url: string;
+}
+
+/** One event per stored last return day. The date is the phrase already in that fact. */
+export function returnCalendarEvents(): ReturnCalendarEvent[] {
+  const events: ReturnCalendarEvent[] = [];
+  for (const day of LAST_RETURN_DAYS) {
+    const fact = RETURN_FACTS.find((item) => item.id === day.id);
+    const date = fact && fact.detail.includes(day.when) ? icsDate(day.when) : undefined;
+    if (!fact || !date) continue;
+    events.push({ id: fact.id, date, when: day.when, summary: fact.detail, url: fact.url });
+  }
+  return events;
+}
+
+/** text/calendar body. Each DTSTART is a last return day /returns already states. */
+export function returnCalendarIcs(): string {
+  const events = returnCalendarEvents().map((event) => [
+    'BEGIN:VEVENT',
+    `UID:${event.id}@zo.fyi`,
+    'DTSTAMP:20261211T120000Z',
+    `DTSTART;VALUE=DATE:${event.date}`,
+    'DURATION:P1D',
+    `SUMMARY:${icsEscape(event.summary)}`,
+    `URL:${event.url}`,
+    'END:VEVENT',
+  ].join('\r\n'));
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//zo.fyi//returns//EN', 'CALSCALE:GREGORIAN', ...events, 'END:VCALENDAR', ''].join('\r\n');
 }
 
 /** Figures in a return sentence that the stored quote does not contain. */

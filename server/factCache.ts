@@ -4,9 +4,9 @@
  * This is not Workers Cache (`cache.enabled`), which would bill every request.
  */
 
-export const FACT_CACHE_EPOCH = '38';
+export const FACT_CACHE_EPOCH = '39';
 
-const FACT_PATH = /^\/(?:cards|llms\.txt|traps|api|domains(?:\.md)?|postage(?:\.md)?|2027(?:\.md)?|changes(?:\.md|\/2027-01(?:\.md)?)?|superseded(?:\.md)?|rules(?:\.md)?|price-changes(?:\.md)?|returns(?:\.md)?|price-adjust(?:\.md)?|deals(?:\.md)?|q\/[a-z0-9-]{8,80}|seats(?:\/[a-z0-9-]{2,40}(?:\.md)?)?|price\/[a-z0-9-]{4,80})$/;
+const FACT_PATH = /^\/(?:cards|llms\.txt|traps|api|domains(?:\.md)?|postage(?:\.md)?|2027(?:\.md)?|changes(?:\.md|\/2027-01(?:\.md)?)?|superseded(?:\.md)?|rules(?:\.md)?|price-changes(?:\.md)?|returns(?:\.md|\.ics)?|price-adjust(?:\.md)?|deals(?:\.md)?|q\/[a-z0-9-]{8,80}|seats(?:\/[a-z0-9-]{2,40}(?:\.md)?)?|price\/[a-z0-9-]{4,80})$/;
 
 export function factCachePath(pathname: string): boolean {
   return FACT_PATH.test(pathname);

@@ -58,6 +58,35 @@ function boughtDatePage(query: string, slug: string): boolean {
   return slug.startsWith('i-bought-') || /^I bought\b/.test(query.trim());
 }
 
+/** Return-topic pages that state a window and do not start with "I bought". */
+const RETURN_TOPIC_SLUGS = [
+  'what-return-dates-does-best-buy-state-for-my-bes-',
+  'what-return-period-does-best-buy-state-for-activ-',
+  'what-return-period-does-best-buy-state-for-holid-',
+  'what-return-window-does-macy-s-state-for-items-s-',
+  'when-does-target-say-the-holiday-return-window-b-',
+] as const;
+
+function returnTopicPage(slug: string): boolean {
+  return RETURN_TOPIC_SLUGS.some((prefix) => slug.startsWith(prefix));
+}
+
+function returnsLinks(query: string, slug: string): { html: string; markdown: string[] } {
+  if (boughtDatePage(query, slug)) {
+    return {
+      html: '    <p><a href="/returns">Look up another purchase date</a> · <a href="/price-adjust">Price adjustment</a></p>\n',
+      markdown: ['', '[Look up another purchase date](/returns)', '[Price adjustment](/price-adjust)'],
+    };
+  }
+  if (returnTopicPage(slug)) {
+    return {
+      html: '    <p><a href="/returns">Look up another purchase date</a></p>\n',
+      markdown: ['', '[Look up another purchase date](/returns)'],
+    };
+  }
+  return { html: '', markdown: [] };
+}
+
 /** Body lines with a trailing citation marker removed, and a repeated line kept once. */
 export function visibleAnswerLines(body: string): string[] {
   const seen = new Set<string>();
@@ -328,13 +357,13 @@ export function renderCitedHtml(page: CitedAnswer, origin: string): string {
     <p>${esc(answer)}</p>
     <blockquote>${esc(quote)}</blockquote>
     <p class="src"><a href="${esc(page.url)}">${esc(page.url)}</a></p>
-${boughtDatePage(page.question, page.slug) ? '    <p><a href="/returns">Look up another purchase date</a> · <a href="/price-adjust">Price adjustment</a></p>\n' : ''}  </main>
+${returnsLinks(page.question, page.slug).html}  </main>
 </body>
 </html>`;
 }
 
 export function renderCitedMarkdown(page: CitedAnswer): string {
-  const link = boughtDatePage(page.question, page.slug) ? ['', '[Look up another purchase date](/returns)', '[Price adjustment](/price-adjust)'] : [];
+  const link = returnsLinks(page.question, page.slug).markdown;
   return [`# ${page.question}`, '', repairPossessive(page.answer), '', `> ${repairPossessive(page.quote)}`, '', page.url, ...link, ''].join('\n');
 }
 
@@ -343,7 +372,7 @@ export function renderAnswerMarkdown(page: PublicAnswer): string {
   const lines = visibleAnswerLines(page.body);
   const heading = answerHeading(page);
   const ask = heading === page.query ? [] : [page.query, ''];
-  const link = boughtDatePage(page.query, page.slug) ? ['', '[Look up another purchase date](/returns)', '[Price adjustment](/price-adjust)'] : [];
+  const link = returnsLinks(page.query, page.slug).markdown;
   return [`# ${heading}`, '', ...ask, ...lines, ...link, ''].join('\n');
 }
 
@@ -406,7 +435,7 @@ export function renderAnswerHtml(page: PublicAnswer, origin: string): string {
   <main>
     <h1>${esc(heading)}</h1>
 ${ask}${paragraphs}
-${boughtDatePage(page.query, page.slug) ? '    <p><a href="/returns">Look up another purchase date</a> · <a href="/price-adjust">Price adjustment</a></p>\n' : ''}  </main>
+${returnsLinks(page.query, page.slug).html}  </main>
 </body>
 </html>`;
 }

@@ -3,11 +3,12 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { onRequestGet as dealsGet } from '../functions/deals.ts';
 import { onRequestGet } from '../functions/returns.ts';
+import { onRequestGet as returnsCalendar } from '../functions/returns.ics.ts';
 import { onRequestGet as returnsMarkdown } from '../functions/returns.md.ts';
 import { keptAnswerSlugs } from '../server/publicAnswer.ts';
-import { renderAnswerHtml, renderAnswerMarkdown, renderCitedHtml } from '../shared/publicPage.ts';
+import { renderAnswerHtml, renderAnswerMarkdown, renderCitedHtml, renderCitedMarkdown } from '../shared/publicPage.ts';
 import { figuresIn } from '../shared/ground.ts';
-import { RETURN_FACTS, lookupPurchase, purchaseFromQuery, returnAsk, returnDocument, returnFactsFor, returnWindowsMarkdown, unquotedReturnFigures } from '../shared/holidayReturns.ts';
+import { RETURN_FACTS, lookupPurchase, purchaseFromQuery, returnAsk, returnCalendarEvents, returnCalendarIcs, returnDocument, returnFactsFor, returnWindowsMarkdown, unquotedReturnFigures } from '../shared/holidayReturns.ts';
 
 test('every return figure is in the retailer quote', () => {
   assert.deepEqual(unquotedReturnFigures(), []);
@@ -253,6 +254,28 @@ test('an i-bought page links to the return lookup and keeps a single Macy posses
   assert.match(markdown, /\[Price adjustment\]\(\/price-adjust\)/);
 });
 
+test('the five return-topic pages link /returns and keep the stored sentence', () => {
+  const pages = [
+    { slug: 'what-return-dates-does-best-buy-state-for-my-bes-318fb77f', query: 'What return dates does Best Buy state for My Best Buy Plus and My Best Buy Total members?' },
+    { slug: 'what-return-period-does-best-buy-state-for-activ-d8039142', query: 'What return period does Best Buy state for activatable devices, including Verizon?' },
+    { slug: 'what-return-period-does-best-buy-state-for-holid-af9dc57c', query: 'What return period does Best Buy state for holiday decorations?' },
+    { slug: 'what-return-window-does-macy-s-state-for-items-s-634679ec', query: "What return window does Macy's state for items sold by Dyson and Mac Duggal?" },
+    { slug: 'when-does-target-say-the-holiday-return-window-b-2a4d0bbd', query: 'When does Target say the holiday return window begins?' },
+  ];
+  for (const row of pages) {
+    const doc = returnDocument(row.query);
+    assert.ok(doc, row.slug);
+    const page = { ...doc, slug: row.slug };
+    const html = renderCitedHtml(page, 'https://zo.fyi');
+    const markdown = renderCitedMarkdown(page);
+    assert.match(html, /href="\/returns"/);
+    assert.match(markdown, /\[Look up another purchase date\]\(\/returns\)/);
+    assert.equal(markdown.includes(doc.answer), true, row.slug);
+    assert.equal(html.includes(doc.url), true, row.slug);
+    assert.equal(markdown.includes(doc.url), true, row.slug);
+  }
+});
+
 test('each retailer has one return-fee line quoted from its own page', () => {
   const fees = RETURN_FACTS.filter((fact) => fact.part === 'fee');
   assert.deepEqual(fees.map((fact) => fact.retailer), ['Walmart', 'Amazon', 'Target', "Macy's", 'Best Buy']);
@@ -294,4 +317,27 @@ test('retail and return pages stay listed after newer answers', () => {
   assert.equal(listed.some((row) => row.slug === 'leesa-kept'), true);
   assert.equal(listed.some((row) => row.slug === 'return-kept'), true);
   assert.equal(listed.filter((row) => row.slug.startsWith('newer-')).length, 50);
+});
+
+test('the returns calendar is the last days the page already states', async () => {
+  const res = await returnsCalendar({ request: new Request('https://zo.fyi/returns.ics') } as Parameters<typeof returnsCalendar>[0]);
+  assert.equal(res.headers.get('content-type'), 'text/calendar; charset=utf-8');
+  const body = await res.text();
+  assert.equal(body.startsWith('BEGIN:VCALENDAR'), true);
+  assert.equal(body.includes('<!doctype html>'), false);
+  const htmlRes = await onRequestGet({ request: new Request('https://zo.fyi/returns'), params: {} } as Parameters<typeof onRequestGet>[0]);
+  const html = await htmlRes.text();
+  assert.match(html, /href="\/returns\.ics"/);
+  assert.equal(html.includes('January 31, 2027'), true);
+  const events = returnCalendarEvents();
+  assert.equal(events.length, 9);
+  assert.equal(body, returnCalendarIcs());
+  for (const event of events) {
+    assert.equal(html.includes(event.when), true, event.id);
+    assert.equal(body.includes(`DTSTART;VALUE=DATE:${event.date}`), true, event.id);
+    assert.equal(body.includes(event.url), true, event.id);
+    assert.equal(event.summary.includes(event.when), true, event.id);
+  }
+  assert.equal(body.includes('DTSTART;VALUE=DATE:20260201'), false);
+  assert.equal(events.some((event) => event.id === 'bestbuy-decor' || event.id === 'bestbuy-active'), false);
 });

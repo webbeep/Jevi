@@ -18,6 +18,7 @@ import type { AnswerCard, CardNode } from '../shared/card';
 import { citedFigure } from '../shared/citedFigure';
 import { quoteAround } from '../shared/ground';
 import { amountAppears, junkSlug, moneyText, ownHost, plansChangedOn, priceSlug, questionTitle, settlePrices, type PricePage, type PricePeriod } from '../shared/pricePage';
+import { seatVendors } from '../shared/seatMath';
 import { annotateSplits, hubspotPages, isFeeAmount, type HubPayload } from './priceSplit';
 import { vendorsNamed } from './vendorCatalog';
 
@@ -653,6 +654,18 @@ async function readPricePages(db: NonNullable<ReturnType<typeof d1>>): Promise<P
     `SELECT slug, product, plan, amount, period, vendor_url, checked, changed, extra FROM price_pages ORDER BY product, plan LIMIT ?1`,
   ).bind(PRICE_CAP).all<PriceRow>();
   return (rows.results ?? []).map(pageFromRow);
+}
+
+/** Seat vendors past the shared cap. Wrike sorts after the 300-row list, so the seat page would otherwise 404. */
+export async function listSeatPricePages(env: Env): Promise<PricePage[]> {
+  const capped = await listPricePages(env);
+  const products = new Set(capped.map((page) => page.product.toLowerCase()));
+  const extra: PricePage[] = [];
+  for (const vendor of seatVendors()) {
+    if (products.has(vendor.product.toLowerCase())) continue;
+    extra.push(...await listProductPages(env, vendor.product));
+  }
+  return extra.length ? [...capped, ...extra] : capped;
 }
 
 /** One product, including a row past the shared cap. beehiiv sorts after the capped list. */

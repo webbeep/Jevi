@@ -90,6 +90,22 @@ test('team totals use the billed seat count and the yearly rate', () => {
   assert.match(month?.caption ?? '', /\$26\.28 for the first 3 months/);
 });
 
+test('a stored Wrike row is the seats page sentence', () => {
+  const stored = [
+    page({ product: 'Wrike', plan: 'Team', amount: 10, vendorUrl: 'https://www.wrike.com/price-vah/' }),
+    page({ product: 'Wrike', plan: 'Business', amount: 25, vendorUrl: 'https://www.wrike.com/price-vah/' }),
+  ];
+  const team = seatPageLine(billingViews(stored).find((item) => item.plan === 'Team')!) ?? '';
+  assert.match(team, /Team is for 2 to 15 users/);
+  assert.match(team, /https:\/\/www\.wrike\.com\/price-vah\//);
+  assert.match(team, /checked Dec 8, 2026/);
+  assert.match(team, /\$1,200/);
+  assert.match(team, /1 person is outside this plan/);
+  const business = seatPageLine(billingViews(stored).find((item) => item.plan === 'Business')!) ?? '';
+  assert.match(business, /Business is for 5 to 200 users/);
+  assert.match(business, /checked Dec 8, 2026/);
+});
+
 test('the seats page line matches the four yearly totals', () => {
   const view = billingViews(pages).find((item) => item.product === 'Monday' && item.plan === 'Basic')!;
   const line = seatPageLine(view) ?? '';

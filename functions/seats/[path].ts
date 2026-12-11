@@ -1,6 +1,6 @@
 import { billingViews, checkedLabel } from '../../shared/pricePage';
 import { displayPlan, seatPageLine, seatRuleFor, seatVendorSlug, seatVendors } from '../../shared/seatMath';
-import { listPricePages } from '../../server/pricePages';
+import { listSeatPricePages } from '../../server/pricePages';
 import { plainVendorUrl, vendorHost } from '../../shared/vendorLink';
 import type { Env } from '../../server/util';
 import type { BillingView } from '../../shared/pricePage';
@@ -31,7 +31,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env, params })
   if (!vendor || !/^[a-z0-9-]{2,40}$/.test(slug)) {
     return new Response('Not found', { status: 404, headers: { 'cache-control': 'public, max-age=300', 'x-robots-tag': 'noindex' } });
   }
-  const views = billingViews(await listPricePages(env)).filter((view) => seatVendorSlug(view.product) === slug);
+  const views = billingViews(await listSeatPricePages(env)).filter((view) => seatVendorSlug(view.product) === slug);
   const seen = new Set<string>();
   const rows = views.flatMap((view) => {
     const line = seatPageLine(view);

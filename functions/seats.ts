@@ -1,6 +1,6 @@
 import { billingViews, checkedLabel } from '../shared/pricePage';
 import { displayPlan, seatPageLine, seatRuleFor, seatVendors } from '../shared/seatMath';
-import { listPricePages } from '../server/pricePages';
+import { listSeatPricePages } from '../server/pricePages';
 import { plainVendorUrl, vendorHost } from '../shared/vendorLink';
 import type { Env } from '../server/util';
 import type { BillingView } from '../shared/pricePage';
@@ -23,7 +23,7 @@ function vendorLink(view: BillingView): string {
 /** Yearly team cost from the seat rule the vendor page states. */
 export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   const origin = new URL(request.url).origin;
-  const views = billingViews(await listPricePages(env));
+  const views = billingViews(await listSeatPricePages(env));
   const rows = views.flatMap((view) => {
     const line = seatPageLine(view);
     const rule = seatRuleFor(view.product, view.plan);
