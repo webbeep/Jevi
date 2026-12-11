@@ -1,0 +1,13 @@
+import { loadChangesDesk } from '../server/deskLive';
+import { changeLine, listPriceChanges } from '../server/priceChanges';
+import type { Env } from '../server/util';
+
+/** The same Federal Register sentences as /changes, then the vendor ledger. */
+export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
+  const origin = new URL(request.url).origin;
+  const changes = await listPriceChanges(env);
+  const desk = await loadChangesDesk();
+  const ledger = changes.map((change) => changeLine(change)).join('\n\n');
+  const body = `# Price changes\n\n${desk.intro}\n\n${desk.lines.map((line) => `${line}\n`).join('\n')}\n\n## Vendor ledger\n\nOne sentence per change. The old figure is an archived page. The new figure is the vendor page.\n\n${ledger}\n\n[HTML](${origin}/changes)\n\n[2027 changes](${origin}/2027)\n\n[Superseded rules](${origin}/superseded)\n\n[Postage](${origin}/postage)\n`;
+  return new Response(body, { headers: { 'content-type': 'text/markdown; charset=utf-8', 'cache-control': 'public, max-age=600' } });
+};

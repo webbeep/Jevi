@@ -4,7 +4,7 @@
  */
 
 import type { SearchResponse } from '../shared/types';
-import { findHowCard } from './howMatch';
+import { routeHow, storedGap } from './howMatch';
 import { OFFICIAL_DECK, type DeckCard } from './officialDeckData';
 import { readHelpHtml, readStamp, stillStated } from './officialSteps';
 import type { Send } from './sse';
@@ -34,11 +34,33 @@ async function stillCurrent(card: DeckCard): Promise<boolean> {
   return checks.every(Boolean);
 }
 
-/** Sends the saved card and returns true when this question has one. A miss leaves the live path to run. */
+function sayMissing(send: Send, query: string, text: string, started: number): void {
+  send('search', { query, freshness: 'any', results: [], images: [], discussions: [], engines: [] });
+  send('head', { title: query.trim() });
+  send('node', { index: 0, node: { type: 'text', text } });
+  send('done', { engine: 'composed', removed: 0, pagesRead: 0, ms: Date.now() - started });
+}
+
+/** Sends stored steps for the named product and verb. A sibling product, or a product with no stored steps, is said plainly and is not searched. */
 export async function serveCachedHow(send: Send, query: string, started: number): Promise<boolean> {
-  const card = findHowCard(query, OFFICIAL_DECK);
-  if (!card || card.sources.length === 0) return false;
-  if (!(await stillCurrent(card))) return false;
+  const route = routeHow(query, OFFICIAL_DECK);
+  if (!route) return false;
+  switch (route.kind) {
+    case 'missing':
+      sayMissing(send, query, route.text, started);
+      return true;
+    case 'card':
+      break;
+    default: {
+      const unreachable: never = route;
+      return unreachable;
+    }
+  }
+  const card = route.card;
+  if (card.sources.length === 0 || !(await stillCurrent(card))) {
+    sayMissing(send, query, storedGap(card.name, card.procedure), started);
+    return true;
+  }
   const search: SearchResponse = {
     query,
     freshness: 'any',
