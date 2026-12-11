@@ -1,5 +1,5 @@
+import { loadChangesDesk } from '../../server/deskLive';
 import { changeLine, listPriceChanges } from '../../server/priceChanges';
-import { deskPageLines } from '../../shared/desk72';
 import { figuresIn } from '../../shared/ground';
 import { JAN_CHANGES, JAN_PAGE_LEAD, provenFigures, type JanChange } from '../../shared/jan2027';
 import type { PriceChange } from '../../shared/priceChange';
@@ -20,8 +20,7 @@ function escapeXml(value: string): string {
     .replace(/>/g, '&gt;');
 }
 
-function page(origin: string, changes: PriceChange[]): Response {
-  const lines = deskPageLines();
+function page(origin: string, changes: PriceChange[], intro: string, lines: string[]): Response {
   const faq = {
     '@context': 'https://schema.org',
     '@type': 'FAQPage',
@@ -44,7 +43,7 @@ function page(origin: string, changes: PriceChange[]): Response {
 <title>Price changes</title>
 <link rel="canonical" href="${origin}/changes">
 <link rel="alternate" type="application/rss+xml" title="Price changes" href="${origin}/changes/feed.xml">
-<meta name="description" content="Federal Register figures from the last 72 hours, then the vendor ledger.">
+<meta name="description" content="${escapeHtml(intro)}">
 <script type="application/ld+json">${JSON.stringify(faq).replace(/</g, '\\u003c')}</script>
 <style>
   body { margin: 0; background: #f6f5f2; color: #1c1b19; font: 16px/1.45 ui-sans-serif, system-ui, sans-serif; }
@@ -62,7 +61,7 @@ function page(origin: string, changes: PriceChange[]): Response {
 <body>
 <main>
   <h1>Price changes</h1>
-  <p class="lead">Federal Register figures filed or published in the last 72 hours, newest first. A sentence names the filing, the publication date, and the effective date.</p>
+  <p class="lead">${escapeHtml(intro)}</p>
   ${fresh}
   <h2>Vendor ledger</h2>
   <p class="lead">One sentence per change. The old figure is an archived page. The new figure is the vendor page.</p>
@@ -219,7 +218,10 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env, params })
   if (path === '2027-01') return january(origin, false);
   if (path === '2027-01.md') return january(origin, true);
   const changes = await listPriceChanges(env);
-  if (!path) return page(origin, changes);
+  if (!path) {
+    const desk = await loadChangesDesk();
+    return page(origin, changes, desk.intro, desk.lines);
+  }
   if (path === 'feed.xml') return rss(origin, changes);
   if (path === 'feed.json') return jsonFeed(changes);
   const change = changes.find((item) => item.slug === path);

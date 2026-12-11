@@ -65,6 +65,15 @@ test('the how-intent set is thirty new stored cards', () => {
     if (route?.kind !== 'card') continue;
     assert.equal(route.card.product, row.product);
     assert.equal(route.card.procedure, row.procedure);
+    if (row.id === 'figma-downgrade') {
+      const steps = route.card.sources.flatMap((source) => source.groups.flatMap((group) => [group.label ?? '', ...group.steps])).join('\n');
+      assert.equal(route.card.sources[0]?.url, row.sources[0]?.url);
+      assert.match(steps, /Downgrade from the Professional plan/);
+      assert.match(steps, /locate the Professional team/);
+      assert.match(steps, /Downgrade from the Organization or Enterprise plan/);
+      assert.match(steps, /contact our support team/);
+      continue;
+    }
     if (row.id === 'intercom-downgrade' || row.id === 'copper-downgrade') {
       const steps = route.card.sources.flatMap((source) => source.groups.flatMap((group) => group.steps)).join('\n');
       assert.match(steps, row.id === 'intercom-downgrade' ? /Change plan/ : /downgrade your subscription/i);

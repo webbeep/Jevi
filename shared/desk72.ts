@@ -1,6 +1,7 @@
 /**
- * Figures read from Federal Register text on 2026-12-09.
- * Public-inspection documents scheduled for December 9, plus documents published December 7 and December 8.
+ * Figures read from Federal Register text.
+ * The 2026-12-09 reading covers public-inspection documents scheduled for December 9, plus documents published December 7 and December 8.
+ * The 2026-12-11 reading is the groundfish cost-recovery notice on the current public-inspection list.
  * A sentence names the filing, the publication date, and the effective date.
  */
 
@@ -32,6 +33,7 @@ interface DeskRow {
   url: string;
   piUrl: string;
   note?: string;
+  checkedOn?: string;
 }
 
 export interface DeskQuote {
@@ -143,7 +145,14 @@ const CAPITAL_LP: readonly Band[] = [
   { key: 'over75', label: 'over 75 million shares', test: /over 75 million|more than 75 million/i, prior: '$46,000', next: '$47,500' },
 ];
 
+const GROUNDFISH = 'https://www.federalregister.gov/public-inspection/2026-25345/fisheries-off-west-coast-states-pacific-coast-groundfish-fishery-trawl-rationalization-program-2027';
+const FILED_DEC11 = 'December 11, 2026, at 8:45 a.m. Eastern Time';
+
 const ROWS: readonly DeskRow[] = [
+  rowRate('groundfish-ifq', 'Shorebased Individual Fishing Quota Program cost recovery fee for 2027', '3.0 percent', '2027-01-01', '2026-12-14', FILED_DEC11, '2026-12-11T08:45:00-05:00', GROUNDFISH, GROUNDFISH, 'pi', '2026-12-11'),
+  rowRate('groundfish-ms', 'MS Co-op Program cost recovery fee for 2027', '1.8 percent', '2027-01-01', '2026-12-14', FILED_DEC11, '2026-12-11T08:45:00-05:00', GROUNDFISH, GROUNDFISH, 'pi', '2026-12-11'),
+  rowRate('groundfish-cp', 'C/P Co-op Program cost recovery fee for 2027', '0.1 percent', '2027-01-01', '2026-12-14', FILED_DEC11, '2026-12-11T08:45:00-05:00', GROUNDFISH, GROUNDFISH, 'pi', '2026-12-11'),
+  rowRate('groundfish-whiting', 'MS price per pound for Pacific whiting used by the C/P Co-op Program for 2027', '$0.10/lb', '2027-01-01', '2026-12-14', FILED_DEC11, '2026-12-11T08:45:00-05:00', GROUNDFISH, GROUNDFISH, 'pi', '2026-12-11'),
   rowRate('txse-1-quote', 'Texas Stock Exchange Tier I quoting-pool monthly stipend', '$2,500', '2026-11-02', '2026-12-09', FILED_DEC8, '2026-12-08T08:45:00-05:00', TXSE, TXSE, 'pi'),
   rowRate('txse-1-exec', 'Texas Stock Exchange Tier I execution-pool monthly stipend', '$2,500', '2026-11-02', '2026-12-09', FILED_DEC8, '2026-12-08T08:45:00-05:00', TXSE, TXSE, 'pi'),
   rowRate('txse-2-quote', 'Texas Stock Exchange Tier II quoting-pool monthly stipend', '$5,000', '2026-11-02', '2026-12-09', FILED_DEC8, '2026-12-08T08:45:00-05:00', TXSE, TXSE, 'pi'),
@@ -236,8 +245,9 @@ function rowRate(
   url: string,
   piUrl: string,
   bucket: DeskBucket,
+  checkedOn?: string,
 ): DeskRow {
-  return { id, name, bucket, mode: 'rate', prior: null, next, effectiveOn, publishesOn, filedOn, filedSort, url, piUrl };
+  return { id, name, bucket, mode: 'rate', prior: null, next, effectiveOn, publishesOn, filedOn, filedSort, url, piUrl, ...(checkedOn ? { checkedOn } : {}) };
 }
 
 function yearRow(id: string, name: string, prior: string, next: string): DeskRow {
@@ -283,7 +293,7 @@ export function deskPageLines(): string[] {
     .sort((a, b) => b.filedSort.localeCompare(a.filedSort) || b.publishesOn.localeCompare(a.publishesOn) || a.name.localeCompare(b.name))
     .map((row) => {
       const note = row.note ? ` ${row.note}` : '';
-      return `${row.name}: ${figureClause(row)}.${note} ${dates(row)} ${links(row)} Checked ${checkedLabel(DESK_CHECKED)}.`;
+      return `${row.name}: ${figureClause(row)}.${note} ${dates(row)} ${links(row)} Checked ${checkedLabel(row.checkedOn ?? DESK_CHECKED)}.`;
     });
 }
 
@@ -388,7 +398,7 @@ export function deskQuote(query: string): DeskQuote | undefined {
     bucket: row.bucket,
     hero,
     plan: row.bucket === 'pi' ? 'Public inspection' : 'Federal Register',
-    sentence: `${row.name}: ${hero}.${otherFigure(row, hero)}${note} ${dates(row)} ${links(row)} Checked ${checkedLabel(DESK_CHECKED)}.`,
+    sentence: `${row.name}: ${hero}.${otherFigure(row, hero)}${note} ${dates(row)} ${links(row)} Checked ${checkedLabel(row.checkedOn ?? DESK_CHECKED)}.`,
     url: row.url,
   };
 }
@@ -396,3 +406,27 @@ export function deskQuote(query: string): DeskQuote | undefined {
 export function deskAsk(query: string): boolean {
   return deskQuote(query) !== undefined;
 }
+
+export interface InspectionFiling {
+  number: string;
+  filedAt: string;
+  publicationDate: string;
+}
+
+const HOURS_72 = 72 * 60 * 60 * 1000;
+
+/** True when the filing date or the publication date is inside the 72 hours before now. */
+export function filedOrPublishedWithin72(filing: InspectionFiling, now: number): boolean {
+  const filed = Date.parse(filing.filedAt);
+  if (Number.isFinite(filed) && filed <= now && now - filed <= HOURS_72) return true;
+  const published = Date.parse(`${filing.publicationDate.slice(0, 10)}T00:00:00Z`);
+  return Number.isFinite(published) && published <= now && now - published <= HOURS_72;
+}
+
+/** Stored figures whose document is on the public-inspection list and inside 72 hours. */
+export function deskLinesFor(filings: readonly InspectionFiling[], now: number): string[] {
+  const open = new Set(filings.filter((filing) => filedOrPublishedWithin72(filing, now)).map((filing) => filing.number));
+  return deskPageLines().filter((line) => [...line.matchAll(/\b(20\d{2}-\d+)\b/g)].some((match) => open.has(match[1] ?? '')));
+}
+
+export const DESK_FRESH_INTRO = 'Federal Register figures filed or published in the last 72 hours, newest first. A sentence names the filing, the publication date, and the effective date.';

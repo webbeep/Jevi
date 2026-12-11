@@ -135,18 +135,28 @@ export interface StruckPrice {
   note?: string;
 }
 
-/** Dropbox shows a struck price beside the current monthly price, in plan order. */
+/** Dropbox shows a struck price beside the current monthly price, in plan order. A page with no strike states the price alone. */
 export function dropboxStruck(raw: string): StruckPrice[] {
   const names = ['Plus', 'Standard', 'Advanced'];
-  const re = /data-testid="strikethrough_price_test_id">\$(\d+(?:\.\d{2})?)<\/s>\s*(?:<[^>]+>\s*)*<span[^>]*data-testid="price_test_id"[^>]*>\$(\d+(?:\.\d{2})?)\s*\/\s*(user\s*\/\s*)?month/gi;
-  const pairs: { struck: number; current: number; each?: string }[] = [];
-  for (const match of raw.matchAll(re)) {
+  const struckRe = /data-testid="strikethrough_price_test_id">\$(\d+(?:\.\d{2})?)<\/s>\s*(?:<[^>]+>\s*)*<span[^>]*data-testid="price_test_id"[^>]*>\$(\d+(?:\.\d{2})?)\s*\/\s*(user\s*\/\s*)?month/gi;
+  const pairs: { struck?: number; current: number; each?: string }[] = [];
+  for (const match of raw.matchAll(struckRe)) {
     const struck = Number(match[1]);
     const current = Number(match[2]);
     if (!(struck > 0) || !(current > 0) || struck === current) continue;
     pairs.push({ struck, current, each: match[3] ? 'user' : undefined });
   }
-  if (pairs.length < names.length) return [];
+  if (pairs.length < names.length) {
+    const plainRe = /data-testid="price_test_id"[^>]*>\$(\d+(?:\.\d{2})?)\s*\/\s*(user\s*\/\s*)?month/gi;
+    const shown = [...raw.matchAll(plainRe)];
+    if (shown.length < names.length) return [];
+    return names.map((plan, index) => ({
+      plan,
+      current: Number(shown[index]![1]),
+      struck: Number(shown[index]![1]),
+      each: shown[index]![2] ? 'user' : undefined,
+    }));
+  }
   const text = plainText(raw);
   const note = /3 free months/i.test(text) && /offer ends december 8/i.test(text)
     ? 'An annual plan includes 3 free months. The offer ends December 8.'
@@ -154,7 +164,7 @@ export function dropboxStruck(raw: string): StruckPrice[] {
   return names.map((plan, index) => ({
     plan,
     current: pairs[index]!.current,
-    struck: pairs[index]!.struck,
+    struck: pairs[index]!.struck ?? pairs[index]!.current,
     each: pairs[index]!.each,
     note,
   }));
@@ -496,8 +506,11 @@ export function annotateSplits(pages: PricePage[], raw: string, product: string,
     page.amount = row.current;
     if (row.each) page.each = row.each;
     const unit = row.each ? `/${row.each}` : '';
-    pushLine(page, `The struck-through price is $${row.struck % 1 ? row.struck.toFixed(2) : row.struck}${unit}/month.`);
+    if (row.struck !== row.current) {
+      pushLine(page, `The struck-through price is $${row.struck % 1 ? row.struck.toFixed(2) : row.struck}${unit}/month.`);
+    }
     if (row.note) pushLine(page, row.note);
+    else if (row.struck === row.current) pushLine(page, 'The earlier offer ended December 8.');
   }
   const slackNote = /within the first 7 days of creating your team/i.test(plainText(raw))
     ? 'The page states 50% off for the first 3 months when the plan is bought online within 7 days of creating a team.'

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { deskPageLines, deskQuote } from '../shared/desk72.ts';
+import { deskLinesFor, deskPageLines, deskQuote, filedOrPublishedWithin72 } from '../shared/desk72.ts';
 
 const questions: readonly { q: string; hero: string; bucket: string }[] = [
   { q: 'What monthly quoting-pool stipend does the Texas Stock Exchange public-inspection filing assign to a Tier I security?', hero: '$2,500', bucket: 'pi' },
@@ -51,7 +51,11 @@ test('thirty fresh questions use the figure read for the year they name', () => 
 
 test('the page lists the same figures, newest filing first, and keeps both links', () => {
   const lines = deskPageLines();
-  assert.ok(lines[0]?.startsWith('Texas Stock Exchange'));
+  assert.match(lines[0] ?? '', /Filed for public inspection on December 11, 2026/);
+  const shorebased = lines.find((line) => line.includes('Shorebased Individual Fishing Quota')) ?? '';
+  assert.match(shorebased, /3\.0 percent/);
+  assert.match(shorebased, /2026-25345/);
+  assert.match(shorebased, /Checked Dec 11, 2026/);
   assert.match(lines.find((line) => line.startsWith('Texas orange')) ?? '', /\$0\.04 before January 7, 2027, and \$0\.07/);
   assert.match(lines.find((line) => line.includes('deterring overweight')) ?? '', /\$200\.00 before January 17, 2027, and \$400\.00/);
   assert.match(lines.find((line) => line.includes('per subscription performance')) ?? '', /\$0\.0032 for 2026 and \$0\.0034 for 2027/);
@@ -59,4 +63,16 @@ test('the page lists the same figures, newest filing first, and keeps both links
   assert.equal(lines.some((line) => line.includes('public-inspection/2026-24904')), true);
   const filed = lines.map((line) => line.indexOf('Filed for public inspection on'));
   assert.equal(filed.every((index) => index > 0), true);
+});
+
+test('a public-inspection list keeps only documents filed or published within 72 hours', () => {
+  const now = Date.parse('2026-12-11T16:32:00Z');
+  const groundfish = { number: '2026-25345', filedAt: '2026-12-11T08:45:00.000-05:00', publicationDate: '2026-12-14' };
+  const stale = { number: '2026-24716', filedAt: '2026-12-04T08:45:00.000-05:00', publicationDate: '2026-12-07' };
+  assert.equal(filedOrPublishedWithin72(groundfish, now), true);
+  assert.equal(filedOrPublishedWithin72(stale, now), false);
+  const lines = deskLinesFor([groundfish, stale], now);
+  assert.equal(lines.length, 4);
+  assert.equal(lines.every((line) => line.includes('2026-25345')), true);
+  assert.equal(lines.some((line) => /2026-24716|2026-24717|2026-24730|2026-24792|2026-24812|2026-24827|2026-24904/.test(line)), false);
 });

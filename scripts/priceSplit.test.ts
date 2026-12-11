@@ -61,6 +61,24 @@ test('a struck price stays next to the current price', async () => {
   assert.match(sentence, /December 8/);
 });
 
+test('a Dropbox page with no strike states the price on the page', async () => {
+  const html = `<span data-testid="price_test_id">$9.99 / month</span>
+    <span data-testid="price_test_id">$15 / user / month</span>
+    <span data-testid="price_test_id">$24 / user / month</span>`;
+  const pages = await pagesFromVendor(dropbox, html, '2026-12-11');
+  const views = billingViews(pages);
+  const plus = planSentence(views.find((view) => view.plan === 'Plus')!);
+  const standard = planSentence(views.find((view) => view.plan === 'Standard')!);
+  const advanced = planSentence(views.find((view) => view.plan === 'Advanced')!);
+  assert.match(plus, /\$9\.99\/month billed monthly/);
+  assert.match(standard, /\$15\/user\/month billed monthly/);
+  assert.match(advanced, /\$24\/user\/month billed monthly/);
+  assert.match(plus, /earlier offer ended December 8/);
+  assert.doesNotMatch(`${plus} ${standard} ${advanced}`, /\$7\.99|\$12\/user|\$19\.20|free months|struck-through/);
+  assert.equal(pages.every((page) => page.vendorUrl === 'https://www.dropbox.com/plans'), true);
+  assert.equal(pages.every((page) => page.checked === '2026-12-11'), true);
+});
+
 test('the longer plan name is the one the question named', () => {
   const pages = [
     { slug: 'hubspot-professional', product: 'HubSpot', plan: 'Professional', amount: 100, period: 'month' as const, vendorUrl: 'https://www.hubspot.com/pricing/sales', checked: '2026-12-07', each: 'seat' },

@@ -710,7 +710,7 @@ export const OFFICIAL_DECK: DeckCard[] = [
     "procedure": "downgrade",
     "name": "Figma",
     "title": "Downgrade Figma",
-    "read": "2026-12-06",
+    "read": "2026-12-11",
     "sources": [
       {
         "url": "https://help.figma.com/hc/en-us/articles/360046216313-Upgrade-or-downgrade-your-plan",
@@ -718,10 +718,19 @@ export const OFFICIAL_DECK: DeckCard[] = [
         "label": "Figma help",
         "groups": [
           {
+            "label": "Downgrade from the Professional plan",
             "steps": [
-              "Click \"Admin\".",
-              "Select the \"Settings\" tab.",
-              "In the \"Plan\" section, click \"Cancel plan\"."
+              "Using the browser or Figma desktop app, locate the Professional team in the file browser sidebar.",
+              "Click Admin.",
+              "Select the Settings tab.",
+              "In the Plan section, click Cancel plan.",
+              "Figma will ask you for a cancellation reason. Select the most appropriate reason and click Cancel plan."
+            ]
+          },
+          {
+            "label": "Downgrade from the Organization or Enterprise plan",
+            "steps": [
+              "To downgrade from the Organization or Enterprise plan, contact our support team."
             ]
           }
         ]
@@ -1507,7 +1516,7 @@ export const OFFICIAL_DECK: DeckCard[] = [
     "procedure": "downgrade",
     "name": "Squarespace",
     "title": "Downgrade Squarespace",
-    "read": "2026-12-06",
+    "read": "2026-12-11",
     "sources": [
       {
         "url": "https://support.squarespace.com/hc/en-us/articles/205826008-Change-your-site-s-billing-plan-and-cycle",
@@ -1515,13 +1524,26 @@ export const OFFICIAL_DECK: DeckCard[] = [
         "label": "Squarespace help",
         "groups": [
           {
+            "label": "Switch your billing plan and cycle",
             "steps": [
-              "Review your payment method and \"update your card on file\".",
+              "Review your payment method and update your card on file.",
               "Open your Account Dashboard, then click your site.",
-              "Open the \"Billing panel\" and click \"Subscriptions\".",
-              "Under \"Subscriptions\", click \"Website\" or \"Squarespace,\" depending on your plan.",
-              "Under \"Subscription Plan\", click \"Change\".",
-              "Choose a new plan, or keep your current one. Learn more about \"our billing plans and choosing the right one\" for you."
+              "Open the Billing panel and click Subscriptions.",
+              "Under Subscriptions, click Website or Squarespace, depending on your plan.",
+              "Under Subscription Plan, click Change.",
+              "Choose a new plan, or keep your current one.",
+              "Choose an annual or monthly billing cycle, or keep your current one.",
+              "Review your order and click Confirm and purchase."
+            ]
+          },
+          {
+            "label": "Before downgrading to the Basic plan",
+            "steps": [
+              "Delete any carrier calculated shipping options.",
+              "Disable automatic tax rates.",
+              "Edit your shipping options and remove shipping zones by city.",
+              "Remove contributors if you have more than two.",
+              "If you use PayPal as a payment processor and downgrade to a plan that charges transaction fees, you need to reconnect PayPal."
             ]
           }
         ]
