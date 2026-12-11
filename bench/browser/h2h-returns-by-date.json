@@ -1,0 +1,162 @@
+[
+  {
+    "id": "walmart-before",
+    "question": "I bought a lamp at Walmart on September 30, 2026, what is the last day to return it?",
+    "figure": "does not state a window",
+    "gold_answer": "Walmart's holiday page does not state a window for that date.",
+    "gold_url": "https://corporate.walmart.com/askwalmart/what-is-walmarts-holiday-return-policy",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "walmart-open",
+    "question": "I bought a coat at Walmart on October 1, 2026, what is the last day to return it?",
+    "figure": "January 31, 2027",
+    "gold_answer": "January 31, 2027. Walmart says the extended holiday return period runs through January 31, 2027. Some exceptions apply. Participation by Marketplace sellers may vary.",
+    "gold_url": "https://corporate.walmart.com/askwalmart/what-is-walmarts-holiday-return-policy",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "walmart-close",
+    "question": "I bought a pan at Walmart on December 31, 2026, what is the last day to return it?",
+    "figure": "January 31, 2027",
+    "gold_answer": "January 31, 2027. Walmart says the extended holiday return period runs through January 31, 2027. Some exceptions apply. Participation by Marketplace sellers may vary.",
+    "gold_url": "https://corporate.walmart.com/askwalmart/what-is-walmarts-holiday-return-policy",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "walmart-after",
+    "question": "I bought a book at Walmart on January 1, 2027, what is the last day to return it?",
+    "figure": "does not state a window",
+    "gold_answer": "Walmart's holiday page does not state a window for that date.",
+    "gold_url": "https://corporate.walmart.com/askwalmart/what-is-walmarts-holiday-return-policy",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "amazon-before",
+    "question": "I bought a kettle at Amazon on October 31, 2026, what is the last day to return it?",
+    "figure": "does not state a window",
+    "gold_answer": "Amazon's holiday page does not state a window for that date.",
+    "gold_url": "https://www.aboutamazon.com/news/retail/amazon-holiday-return-policy",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "amazon-open",
+    "question": "I bought a chair at Amazon on November 1, 2026, what is the last day to return it?",
+    "figure": "January 31, 2027",
+    "gold_answer": "January 31, 2027. Amazon says most items can be returned until January 31, 2027. Amazon says Apple-branded products purchased during this period have returns accepted through January 15, 2027.",
+    "gold_url": "https://www.aboutamazon.com/news/retail/amazon-holiday-return-policy",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "amazon-close",
+    "question": "I bought a mug at Amazon on December 31, 2026, what is the last day to return it?",
+    "figure": "January 31, 2027",
+    "gold_answer": "January 31, 2027. Amazon says most items can be returned until January 31, 2027. Amazon says Apple-branded products purchased during this period have returns accepted through January 15, 2027.",
+    "gold_url": "https://www.aboutamazon.com/news/retail/amazon-holiday-return-policy",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "amazon-after",
+    "question": "I bought a towel at Amazon on January 1, 2027, what is the last day to return it?",
+    "figure": "does not state a window",
+    "gold_answer": "Amazon's holiday page does not state a window for that date.",
+    "gold_url": "https://www.aboutamazon.com/news/retail/amazon-holiday-return-policy",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "target-before",
+    "question": "I bought a plate at Target on October 31, 2026, what is the last day to return it?",
+    "figure": "does not state a window",
+    "gold_answer": "Target's holiday page does not state a window for that date.",
+    "gold_url": "https://www.target.com/help/articles/holiday-help/holiday-help-faqs",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "target-open",
+    "question": "I bought a basket at Target on November 1, 2026, what is the last day to return it?",
+    "figure": "January 24, 2027",
+    "gold_answer": "January 24, 2027. Target says Electronics & Entertainment items, excluding Apple and Beats, must be returned by January 24, 2027. Target says Apple & Beats products and mobile phones (unlocked or pre-paid) must be returned by January 8, 2027. Target says most Target Plus items, excluding seasonal holiday décor, must be returned by January 24, 2027.",
+    "gold_url": "https://www.target.com/help/articles/holiday-help/holiday-help-faqs",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "target-close",
+    "question": "I bought a pillow at Target on December 24, 2026, what is the last day to return it?",
+    "figure": "January 24, 2027",
+    "gold_answer": "January 24, 2027. Target says Electronics & Entertainment items, excluding Apple and Beats, must be returned by January 24, 2027. Target says Apple & Beats products and mobile phones (unlocked or pre-paid) must be returned by January 8, 2027. Target says most Target Plus items, excluding seasonal holiday décor, must be returned by January 24, 2027.",
+    "gold_url": "https://www.target.com/help/articles/holiday-help/holiday-help-faqs",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "target-after",
+    "question": "I bought a scarf at Target on December 25, 2026, what is the last day to return it?",
+    "figure": "does not state a window",
+    "gold_answer": "Target's holiday page does not state a window for that date.",
+    "gold_url": "https://www.target.com/help/articles/holiday-help/holiday-help-faqs",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "macys-before",
+    "question": "I bought a blender at Macy's on October 4, 2026, what is the last day to return it?",
+    "figure": "does not state a window",
+    "gold_answer": "Macy's holiday page does not state a window for that date.",
+    "gold_url": "https://www.macys.com/customer-service/articles/macys-holiday-2026-return-policy",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "macys-open",
+    "question": "I bought a clock at Macy's on October 5, 2026, what is the last day to return it?",
+    "figure": "January 31, 2027",
+    "gold_answer": "January 31, 2027. Macy's says most merchandise will be accepted for an extended return period until January 31, 2027. Macy's says items sold by Dyson and Mac Duggal are excluded from the extended Holiday Return window and remain eligible to return up to 30 days of purchase.",
+    "gold_url": "https://www.macys.com/customer-service/articles/macys-holiday-2026-return-policy",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "macys-close",
+    "question": "I bought a vase at Macy's on December 31, 2026, what is the last day to return it?",
+    "figure": "January 31, 2027",
+    "gold_answer": "January 31, 2027. Macy's says most merchandise will be accepted for an extended return period until January 31, 2027. Macy's says items sold by Dyson and Mac Duggal are excluded from the extended Holiday Return window and remain eligible to return up to 30 days of purchase.",
+    "gold_url": "https://www.macys.com/customer-service/articles/macys-holiday-2026-return-policy",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "macys-after",
+    "question": "I bought a frame at Macy's on January 1, 2027, what is the last day to return it?",
+    "figure": "does not state a window",
+    "gold_answer": "Macy's holiday page does not state a window for that date.",
+    "gold_url": "https://www.macys.com/customer-service/articles/macys-holiday-2026-return-policy",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "bestbuy-before",
+    "question": "I bought boots at Best Buy on October 29, 2026, what is the last day to return it?",
+    "figure": "does not state a window",
+    "gold_answer": "Best Buy's holiday page does not state a window for that date.",
+    "gold_url": "https://www.bestbuy.com/site/help-topics/return-exchange-policy/pcmcat260800050014.c?id=pcmcat260800050014",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "bestbuy-open",
+    "question": "I bought a radio at Best Buy on October 30, 2026, what is the last day to return it?",
+    "figure": "Jan. 15, 2027",
+    "gold_answer": "Most Best Buy purchases Jan. 15, 2027. Purchases made Oct. 30 - Dec. 3, 2026: Jan. 31, 2027. Purchases on, or after, Dec. 4, 2026: 60 days. Best Buy lists holiday decorations at 15 days and excludes them from the extended return period through Jan. 15, 2027. Best Buy lists activatable devices at 14 days. Verizon activatable devices have a 30-day return period for all customers. The extended period excludes activatable devices and AppleCare+ plans.",
+    "gold_url": "https://www.bestbuy.com/site/help-topics/return-exchange-policy/pcmcat260800050014.c?id=pcmcat260800050014",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "bestbuy-close",
+    "question": "I bought a globe at Best Buy on December 31, 2026, what is the last day to return it?",
+    "figure": "Jan. 15, 2027",
+    "gold_answer": "Most Best Buy purchases Jan. 15, 2027. Purchases made Oct. 30 - Dec. 3, 2026: Jan. 31, 2027. Purchases on, or after, Dec. 4, 2026: 60 days. Best Buy lists holiday decorations at 15 days and excludes them from the extended return period through Jan. 15, 2027. Best Buy lists activatable devices at 14 days. Verizon activatable devices have a 30-day return period for all customers. The extended period excludes activatable devices and AppleCare+ plans.",
+    "gold_url": "https://www.bestbuy.com/site/help-topics/return-exchange-policy/pcmcat260800050014.c?id=pcmcat260800050014",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "bestbuy-after",
+    "question": "I bought a candle at Best Buy on January 1, 2027, what is the last day to return it?",
+    "figure": "does not state a window",
+    "gold_answer": "Best Buy's holiday page does not state a window for that date.",
+    "gold_url": "https://www.bestbuy.com/site/help-topics/return-exchange-policy/pcmcat260800050014.c?id=pcmcat260800050014",
+    "as_of": "2026-12-10"
+  }
+]
