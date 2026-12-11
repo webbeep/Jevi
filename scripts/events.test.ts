@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
-import { EVENT_MAX_BYTES, EVENT_NAMES, noteReturnLookup, recordEvent } from '../server/auth/events.ts';
+import { EVENT_MAX_BYTES, EVENT_NAMES, noteReturnLookup, noteReturnNav, recordEvent } from '../server/auth/events.ts';
 import { usageCounts } from '../server/auth/retention.ts';
 import type { Env } from '../server/util.ts';
 import { d1Prepare } from './d1mem.ts';
@@ -129,6 +129,35 @@ test('a return lookup stores the retailer and a human or crawler kind', async ()
   assert.deepEqual(props[0], { retailer: 'walmart', kind: 'human' });
   assert.equal(props[0]?.date, undefined);
   assert.deepEqual(props[1], { retailer: 'target', kind: 'crawler' });
+});
+
+test('a return nav stores where the click came from and a human or crawler kind', async () => {
+  const { db, env } = mem();
+  const home = new Request('https://zo.fyi/returns', { headers: { referer: 'https://zo.fyi/' } });
+  const bot = new Request('https://zo.fyi/returns', {
+    headers: {
+      referer: 'https://zo.fyi/a/i-bought-a-frame-at-macy-s-on-january-1-2027-wha-3141ebec',
+      'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)',
+    },
+  });
+  const deals = new Request('https://zo.fyi/returns', { headers: { referer: 'https://zo.fyi/deals', 'user-agent': 'Mozilla/5.0' } });
+  const bench = new Request('https://zo.fyi/returns', { headers: { referer: 'https://zo.fyi/', 'user-agent': 'zo-bench' } });
+  const other = new Request('https://zo.fyi/returns', { headers: { referer: 'https://example.com/' } });
+  await noteReturnNav(env, home);
+  await noteReturnNav(env, bot);
+  await noteReturnNav(env, deals);
+  await noteReturnNav(env, bench);
+  await noteReturnNav(env, other);
+  const posted = await recordEvent(post(JSON.stringify({ name: 'returns_nav', props: { where: 'home' } })), env);
+  assert.equal(posted.status, 204);
+  const rows = db.prepare('SELECT name, props_json FROM events').all() as { name: string; props_json: string }[];
+  assert.equal(rows.length, 3);
+  assert.equal(rows.every((row) => row.name === 'returns_nav'), true);
+  const props = rows.map((row) => JSON.parse(row.props_json) as { where?: string; kind?: string });
+  assert.deepEqual(props[0], { where: 'home', kind: 'human' });
+  assert.deepEqual(props[1], { where: 'answer', kind: 'crawler' });
+  assert.deepEqual(props[2], { where: 'deals', kind: 'human' });
+  assert.equal(JSON.stringify(props).includes('macy'), false);
 });
 
 test('a body over 1024 bytes is dropped and pii stays out', async () => {

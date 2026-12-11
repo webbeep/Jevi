@@ -1,4 +1,4 @@
-import { noteReturnLookup } from '../server/auth/events';
+import { noteReturnLookup, noteReturnNav } from '../server/auth/events';
 import { RETURN_FACTS, distinctQuoteSentences, lookupPurchase, returnPartLabel, type ReturnFact, type ReturnPart } from '../shared/holidayReturns';
 import type { Env } from '../server/util';
 
@@ -28,8 +28,11 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   const retailer = params.get('retailer') ?? '';
   const date = params.get('date') ?? '';
   const lookup = retailer && date ? lookupPurchase(retailer, date) : undefined;
-  if (lookup && env) {
-    const pending = noteReturnLookup(env, request, lookup.retailer);
+  if (env) {
+    const pending = Promise.all([
+      lookup ? noteReturnLookup(env, request, lookup.retailer) : Promise.resolve(),
+      noteReturnNav(env, request),
+    ]);
     if (context.waitUntil) context.waitUntil(pending);
     else await pending;
   }
@@ -108,7 +111,7 @@ ${quotes.map((quote) => `  <blockquote>${escapeHtml(quote)}</blockquote>`).join(
   </form>
   ${result}
   ${articles}
-  <p class="foot"><a href="/llms.txt">llms.txt</a></p>
+  <p class="foot"><a href="/returns.md">Markdown</a> · <a href="/deals">Retail sales</a> · <a href="/llms.txt">llms.txt</a></p>
 </main>
 </body>
 </html>`;

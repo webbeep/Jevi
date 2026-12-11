@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { onRequestGet as dealsGet } from '../functions/deals.ts';
 import { onRequestGet } from '../functions/returns.ts';
+import { onRequestGet as returnsMarkdown } from '../functions/returns.md.ts';
 import { keptAnswerSlugs } from '../server/publicAnswer.ts';
-import { renderCitedHtml } from '../shared/publicPage.ts';
+import { renderAnswerHtml, renderAnswerMarkdown, renderCitedHtml } from '../shared/publicPage.ts';
 import { figuresIn } from '../shared/ground.ts';
-import { lookupPurchase, purchaseFromQuery, returnAsk, returnDocument, returnFactsFor, unquotedReturnFigures } from '../shared/holidayReturns.ts';
+import { lookupPurchase, purchaseFromQuery, returnAsk, returnDocument, returnFactsFor, returnWindowsMarkdown, unquotedReturnFigures } from '../shared/holidayReturns.ts';
 
 test('every return figure is in the retailer quote', () => {
   assert.deepEqual(unquotedReturnFigures(), []);
@@ -189,6 +191,64 @@ test('the returns lookup is a GET form without an email field', async () => {
   assert.equal(first.includes('January 31'), false);
   assert.equal(section.includes('<blockquote>'), true);
   assert.equal(section.includes('https://corporate.walmart.com/askwalmart/what-is-walmarts-holiday-return-policy'), true);
+});
+
+test('the homepage html links the return lookup next to privacy and terms', () => {
+  const html = readFileSync('index.html', 'utf8');
+  assert.match(html, /<a href="\/returns">Returns<\/a>/);
+  assert.match(html, /href="\/privacy"/);
+  assert.match(html, /href="\/terms"/);
+});
+
+test('the returns and deals pages link each other', async () => {
+  const returns = await onRequestGet({ request: new Request('https://zo.fyi/returns'), params: {} } as Parameters<typeof onRequestGet>[0]);
+  const returnsHtml = await returns.text();
+  assert.match(returnsHtml, /href="\/deals"/);
+  assert.match(returnsHtml, /href="\/returns\.md"/);
+  const deals = await dealsGet({ request: new Request('https://zo.fyi/deals') } as Parameters<typeof dealsGet>[0]);
+  const dealsHtml = await deals.text();
+  assert.match(dealsHtml, /href="\/returns"/);
+});
+
+test('returns.md is the stored windows and adds no figure the html page lacks', async () => {
+  const mdRes = await returnsMarkdown({ request: new Request('https://zo.fyi/returns.md') } as Parameters<typeof returnsMarkdown>[0]);
+  assert.equal(mdRes.headers.get('content-type'), 'text/markdown; charset=utf-8');
+  const markdown = await mdRes.text();
+  assert.equal(markdown.includes('ZO needs JavaScript'), false);
+  assert.equal(markdown, returnWindowsMarkdown());
+  for (const retailer of ['Walmart', 'Amazon', 'Target', "Macy's", 'Best Buy']) {
+    assert.equal(markdown.includes(`## ${retailer}`), true, retailer);
+  }
+  assert.equal(markdown.includes('January 31, 2027'), true);
+  assert.equal(markdown.includes('Jan. 15, 2027'), true);
+  const htmlRes = await onRequestGet({ request: new Request('https://zo.fyi/returns'), params: {} } as Parameters<typeof onRequestGet>[0]);
+  const html = await htmlRes.text();
+  const decode = (value: string) => value.replace(/&amp;/g, '&').replace(/&#39;/g, "'");
+  const page = decode(html.replace(/<[^>]+>/g, ' '));
+  const extra = figuresIn(markdown).filter((figure) => !page.toLowerCase().includes(figure.toLowerCase()));
+  assert.deepEqual(extra, []);
+});
+
+test('an i-bought page links to the return lookup and keeps a single Macy possessive', () => {
+  const query = "I bought a frame at Macy's on January 1, 2027, what is the last day to return it?";
+  const page = {
+    slug: 'i-bought-a-frame-at-macy-s-on-january-1-2027-wha-3141ebec',
+    query,
+    title: query,
+    description: '',
+    body: "Macy's's holiday page does not state a window for that date.\nhttps://www.macys.com/customer-service/articles/macys-holiday-2026-return-policy",
+  };
+  const html = renderAnswerHtml(page, 'https://zo.fyi');
+  const markdown = renderAnswerMarkdown(page);
+  assert.equal(html.includes("Macy's's"), false);
+  assert.equal(html.includes('Macy&#39;s&#39;s'), false);
+  assert.equal(markdown.includes("Macy's's"), false);
+  assert.match(html, /Macy&#39;s holiday page does not state a window for that date\./);
+  assert.match(markdown, /Macy's holiday page does not state a window for that date\./);
+  assert.match(html, /https:\/\/www\.macys\.com\/customer-service\/articles\/macys-holiday-2026-return-policy/);
+  assert.match(markdown, /https:\/\/www\.macys\.com\/customer-service\/articles\/macys-holiday-2026-return-policy/);
+  assert.match(html, /href="\/returns"/);
+  assert.match(markdown, /\[Look up another purchase date\]\(\/returns\)/);
 });
 
 test('retail and return pages stay listed after newer answers', () => {

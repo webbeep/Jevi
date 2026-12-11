@@ -48,12 +48,22 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '
 
 const TRAILING_CITE = /(?:\s*\[\d+\])+\s*$/;
 
+/** A stored "Macy's's" is the retailer name once. */
+function repairPossessive(line: string): string {
+  return line.replace(/Macy's's/g, "Macy's").replace(/Macy’s’s/g, 'Macy’s').replace(/Macy&#39;s&#39;s/g, 'Macy&#39;s');
+}
+
+/** An "I bought … on <date>" page. */
+function boughtDatePage(query: string, slug: string): boolean {
+  return slug.startsWith('i-bought-') || /^I bought\b/.test(query.trim());
+}
+
 /** Body lines with a trailing citation marker removed, and a repeated line kept once. */
 export function visibleAnswerLines(body: string): string[] {
   const seen = new Set<string>();
   const lines: string[] = [];
   for (const raw of body.split('\n')) {
-    const line = unspliceQuote(raw.replace(TRAILING_CITE, '')).replace(/\s+/g, ' ').trim();
+    const line = repairPossessive(unspliceQuote(raw.replace(TRAILING_CITE, '')).replace(/\s+/g, ' ').trim());
     if (!line || seen.has(line)) continue;
     seen.add(line);
     lines.push(line);
@@ -267,6 +277,8 @@ export interface CitedAnswer {
 
 /** Title and h1 are the question, once. The first paragraph answers it. The quote and the full source URL follow. */
 export function renderCitedHtml(page: CitedAnswer, origin: string): string {
+  const answer = repairPossessive(page.answer);
+  const quote = repairPossessive(page.quote);
   const url = `${origin}/a/${page.slug}`;
   const image = `${origin}/og/${page.slug}.png`;
   const jsonLd = JSON.stringify({
@@ -275,7 +287,7 @@ export function renderCitedHtml(page: CitedAnswer, origin: string): string {
     mainEntity: [{
       '@type': 'Question',
       name: page.question,
-      acceptedAnswer: { '@type': 'Answer', text: page.answer },
+      acceptedAnswer: { '@type': 'Answer', text: answer },
     }],
   }).replace(/</g, '\\u003c');
   return `<!doctype html>
@@ -284,12 +296,12 @@ export function renderCitedHtml(page: CitedAnswer, origin: string): string {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>${esc(page.question)}</title>
-  <meta name="description" content="${esc(page.answer)}" />
+  <meta name="description" content="${esc(answer)}" />
   <link rel="canonical" href="${esc(url)}" />
   <meta name="robots" content="index, follow" />
   <meta property="og:type" content="article" />
   <meta property="og:title" content="${esc(page.question)}" />
-  <meta property="og:description" content="${esc(page.answer)}" />
+  <meta property="og:description" content="${esc(answer)}" />
   <meta property="og:url" content="${esc(url)}" />
   <meta property="og:image" content="${esc(image)}" />
   <meta property="og:image:width" content="1200" />
@@ -297,7 +309,7 @@ export function renderCitedHtml(page: CitedAnswer, origin: string): string {
   <meta property="og:image:alt" content="${esc(page.question)}" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="${esc(page.question)}" />
-  <meta name="twitter:description" content="${esc(page.answer)}" />
+  <meta name="twitter:description" content="${esc(answer)}" />
   <meta name="twitter:image" content="${esc(image)}" />
   <meta name="twitter:image:alt" content="${esc(page.question)}" />
   <script type="application/ld+json">${jsonLd}</script>
@@ -313,16 +325,17 @@ export function renderCitedHtml(page: CitedAnswer, origin: string): string {
 <body>
   <main>
     <h1>${esc(page.question)}</h1>
-    <p>${esc(page.answer)}</p>
-    <blockquote>${esc(page.quote)}</blockquote>
+    <p>${esc(answer)}</p>
+    <blockquote>${esc(quote)}</blockquote>
     <p class="src"><a href="${esc(page.url)}">${esc(page.url)}</a></p>
-  </main>
+${boughtDatePage(page.question, page.slug) ? '    <p><a href="/returns">Look up another purchase date</a></p>\n' : ''}  </main>
 </body>
 </html>`;
 }
 
 export function renderCitedMarkdown(page: CitedAnswer): string {
-  return [`# ${page.question}`, '', page.answer, '', `> ${page.quote}`, '', page.url, ''].join('\n');
+  const link = boughtDatePage(page.question, page.slug) ? ['', '[Look up another purchase date](/returns)'] : [];
+  return [`# ${page.question}`, '', repairPossessive(page.answer), '', `> ${repairPossessive(page.quote)}`, '', page.url, ...link, ''].join('\n');
 }
 
 /** The same paragraphs the HTML page shows, as markdown. */
@@ -330,7 +343,8 @@ export function renderAnswerMarkdown(page: PublicAnswer): string {
   const lines = visibleAnswerLines(page.body);
   const heading = answerHeading(page);
   const ask = heading === page.query ? [] : [page.query, ''];
-  return [`# ${heading}`, '', ...ask, ...lines, ''].join('\n');
+  const link = boughtDatePage(page.query, page.slug) ? ['', '[Look up another purchase date](/returns)'] : [];
+  return [`# ${heading}`, '', ...ask, ...lines, ...link, ''].join('\n');
 }
 
 /** A stored title cut off with an ellipsis is the question. Title and h1 use that full question once. */
@@ -392,7 +406,7 @@ export function renderAnswerHtml(page: PublicAnswer, origin: string): string {
   <main>
     <h1>${esc(heading)}</h1>
 ${ask}${paragraphs}
-  </main>
+${boughtDatePage(page.query, page.slug) ? '    <p><a href="/returns">Look up another purchase date</a></p>\n' : ''}  </main>
 </body>
 </html>`;
 }

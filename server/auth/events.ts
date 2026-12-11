@@ -151,3 +151,29 @@ export async function noteReturnLookup(env: Env, request: Request, retailer: str
     .bind(crypto.randomUUID(), 'returns_lookup', JSON.stringify({ retailer: key, kind }), new Date().toISOString(), null)
     .run();
 }
+
+const NAV_WHERE = { '/': 'home', '/deals': 'deals' } as const;
+
+/** A click from the homepage, the deals page, or an "I bought" answer. Bench traffic is not a person. The question stays out. */
+export async function noteReturnNav(env: Env, request: Request): Promise<void> {
+  const ua = request.headers.get('user-agent') ?? '';
+  if (request.headers.get('x-zo-bench') || ua.startsWith('zo-')) return;
+  const referer = request.headers.get('referer');
+  if (!referer) return;
+  let from: URL;
+  try {
+    from = new URL(referer);
+  } catch {
+    return;
+  }
+  if (from.origin !== new URL(request.url).origin) return;
+  const where = NAV_WHERE[from.pathname as keyof typeof NAV_WHERE] ?? (/^\/a\/i-bought-/.test(from.pathname) ? 'answer' : '');
+  if (!where) return;
+  const db = d1(env);
+  if (!db) return;
+  const kind = isCrawler(ua) ? 'crawler' : 'human';
+  await db
+    .prepare(`INSERT INTO events (id, name, props_json, created_at, subject_key) VALUES (?1, ?2, ?3, ?4, ?5)`)
+    .bind(crypto.randomUUID(), 'returns_nav', JSON.stringify({ where, kind }), new Date().toISOString(), null)
+    .run();
+}

@@ -450,6 +450,35 @@ export function returnPartLabel(part: ReturnPart): string {
   return PART_LABEL[part];
 }
 
+/** The same retailer windows, last days, exceptions, quotes, and URLs as the returns page. */
+export function returnWindowsMarkdown(): string {
+  const names: string[] = [];
+  for (const fact of RETURN_FACTS) {
+    if (!names.includes(fact.retailer)) names.push(fact.retailer);
+  }
+  const parts: ReturnPart[] = ['purchase', 'begins', 'last', 'exception'];
+  const articles = names.map((retailer) => {
+    const sections = parts.flatMap((part) => {
+      const facts = RETURN_FACTS.filter((fact) => fact.retailer === retailer && fact.part === part);
+      if (!facts.length) return [];
+      return [`### ${returnPartLabel(part)}`, '', ...facts.map((fact) => fact.detail), ''];
+    });
+    const quotes = distinctQuoteSentences(RETURN_FACTS.filter((fact) => fact.retailer === retailer).map((fact) => fact.quote).join('\n'));
+    const url = RETURN_FACTS.find((fact) => fact.retailer === retailer)?.url ?? '';
+    return [`## ${retailer}`, '', ...sections, ...quotes.map((quote) => `> ${quote}`), '', url].join('\n');
+  });
+  return [
+    '# Holiday return windows',
+    '',
+    'The purchase window, the last return day, and the product exceptions each retailer page states.',
+    '',
+    articles.join('\n\n'),
+    '',
+    '[Retail sales](/deals)',
+    '',
+  ].join('\n');
+}
+
 /** Figures in a return sentence that the stored quote does not contain. */
 export function unquotedReturnFigures(): string[] {
   const missing: string[] = [];
