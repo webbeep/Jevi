@@ -804,6 +804,8 @@ export function landingPath(pathname: string): string | undefined {
   if (pathname === '/postage' || pathname === '/postage.md') return '/postage';
   if (pathname === '/changes' || pathname.startsWith('/changes/')) return '/changes';
   if (pathname.startsWith('/q/')) return '/q';
+  if (pathname === '/how') return '/how';
+  if (pathname.startsWith('/how/')) return '/how/*';
   return undefined;
 }
 

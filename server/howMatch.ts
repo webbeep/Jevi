@@ -116,7 +116,8 @@ export function routeHow<T extends HowKey>(query: string, cards: readonly T[]): 
   const label = key.label ?? DEVICE_LABEL[key.product] ?? key.product;
   const card = cards.find((item) => item.product === key.product && item.procedure === key.procedure);
   const named = (card as { name?: string } | undefined)?.name;
-  if (card && pluginPage(card) && !/\bplugin\b/i.test(query)) return { kind: 'missing', text: storedGap(named ?? label, key.procedure) };
+  const asksPlugin = /\bplugin\b/i.test(query);
+  if (card && pluginPage(card) !== asksPlugin) return { kind: 'missing', text: storedGap(named ?? label, key.procedure) };
   if (card) return { kind: 'card', card };
   return { kind: 'missing', text: storedGap(label, key.procedure) };
 }

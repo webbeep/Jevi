@@ -674,6 +674,8 @@ export default function App() {
                 {' · '}
                 <a href="/returns">Returns</a>
                 {' · '}
+                <a href="/how">How to</a>
+                {' · '}
                 <a href="/privacy">Privacy</a>
                 {' · '}
                 <a href="/terms">Terms</a>

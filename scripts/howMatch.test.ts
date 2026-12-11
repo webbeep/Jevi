@@ -40,8 +40,13 @@ test('a sibling product does not use the parent card', () => {
   assert.deepEqual(howKey('How do I cancel YouTube Premium?'), { product: 'youtube', procedure: 'cancel' });
   assert.equal(howKey('How do I cancel YouTube Music?')?.label, 'YouTube Music');
   const plain = routeHow('How do I cancel Figma?', OFFICIAL_DECK);
-  assert.equal(plain?.kind, 'missing');
-  if (plain?.kind === 'missing') assert.match(plain.text, /Figma cancel/);
+  assert.equal(plain?.kind, 'card');
+  if (plain?.kind === 'card') {
+    assert.equal(plain.card.sources.some((source) => source.url.includes('360046216313')), true);
+    assert.equal(plain.card.sources.some((source) => /plugin/i.test(`${source.url} ${source.title}`)), false);
+  }
+  const plugin = routeHow('How do I cancel a Figma Community plugin subscription?', OFFICIAL_DECK);
+  assert.equal(plugin?.kind, 'missing');
 });
 
 const PRIOR = [
