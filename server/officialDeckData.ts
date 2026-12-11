@@ -197,19 +197,21 @@ export const OFFICIAL_DECK: DeckCard[] = [
     "procedure": "downgrade",
     "name": "Bitbucket",
     "title": "Downgrade Bitbucket",
-    "read": "2026-12-06",
+    "read": "2026-12-11",
     "sources": [
       {
-        "url": "https://confluence.atlassian.com/bitbucketserver104/downgrade-bitbucket-when-upgrading-with-server-license-to-bitbucket-data-center-8-15-and-later-1822592208.html",
-        "title": "Downgrade Bitbucket when upgrading with Server license to Bitbucket Data Center 8.15 and later | Bitbucket Data Center 10.4 | Atlassian Documentation",
+        "url": "https://support.atlassian.com/bitbucket-cloud/docs/manage-your-plan-and-billing/",
+        "title": "Manage your plan and billing | Bitbucket Cloud | Atlassian Support",
         "label": "Bitbucket help",
         "groups": [
           {
             "steps": [
-              "Go to the installation directory of your previous Bitbucket version.",
-              "Go to \"Administration\" > \"Licensing\".",
-              "Select \"Edit license\" and enter your Data Center license key.",
-              "Select \"Save\"."
+              "Select the Settings cog on the top navigation bar.",
+              "Select Workspace settings from the Settings dropdown menu.",
+              "Select Plan details under Plans and Billing on the left sidebar.",
+              "Select Upgrade plan or Change plan.",
+              "On the Bitbucket Cloud plans page, select the Free, Standard, or Premium button for the plan you want.",
+              "Select Purchase."
             ]
           }
         ]
@@ -494,7 +496,7 @@ export const OFFICIAL_DECK: DeckCard[] = [
     "procedure": "cancel",
     "name": "Close",
     "title": "Cancel Close",
-    "read": "2026-12-06",
+    "read": "2026-12-11",
     "sources": [
       {
         "url": "https://help.close.com/account-management/plans-and-billing/adding-and-removing-users",
@@ -503,32 +505,8 @@ export const OFFICIAL_DECK: DeckCard[] = [
         "groups": [
           {
             "steps": [
-              "During the removal process, you can select which other user you’d like to reassign the removed user’s open tasks, opportunities, and phone numbers to using the reassign menus.",
-              "Only \"open\" opportunities are included in this reassignment step. Won and Lost (closed) opportunities are not included in the removal modal and won’t be reassigned from here.",
-              "If you don’t select a replacement owner in the removal modal, no reassignment will be performed as part of the removal flow (the opportunity owner field is not changed)."
-            ]
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "product": "close",
-    "procedure": "downgrade",
-    "name": "Close",
-    "title": "Downgrade Close",
-    "read": "2026-12-06",
-    "sources": [
-      {
-        "url": "https://help.close.com/account-management/plans-and-billing/adding-and-removing-users",
-        "title": "Managing users and cancellation | Close Help Center",
-        "label": "Close help",
-        "groups": [
-          {
-            "steps": [
-              "During the removal process, you can select which other user you’d like to reassign the removed user’s open tasks, opportunities, and phone numbers to using the reassign menus.",
-              "Only \"open\" opportunities are included in this reassignment step. Won and Lost (closed) opportunities are not included in the removal modal and won’t be reassigned from here.",
-              "If you don’t select a replacement owner in the removal modal, no reassignment will be performed as part of the removal flow (the opportunity owner field is not changed)."
+              "To cancel your account, go to Settings > Billing > Plan and scroll down to Cancel account.",
+              "Your account will be automatically canceled at the end of your monthly or annual billing period."
             ]
           }
         ]
@@ -636,7 +614,7 @@ export const OFFICIAL_DECK: DeckCard[] = [
     "procedure": "downgrade",
     "name": "Copper",
     "title": "Downgrade Copper",
-    "read": "2026-12-06",
+    "read": "2026-12-11",
     "sources": [
       {
         "url": "https://support.copper.com/en/articles/8823466-change-subscription-tier",
@@ -645,8 +623,7 @@ export const OFFICIAL_DECK: DeckCard[] = [
         "groups": [
           {
             "steps": [
-              "To upgrade your subscription, go to Settings > Billing in the Copper web app. There, you will see options to change your plan type and number of seats.",
-              "If you don't see the option you're looking for, feel free to use the in-app chat icon to get in touch with our team."
+              "To downgrade your subscription , please contact us using the in-app chat and our billing team will process it for you."
             ]
           }
         ]
@@ -710,21 +687,18 @@ export const OFFICIAL_DECK: DeckCard[] = [
     "procedure": "cancel",
     "name": "Figma",
     "title": "Cancel Figma",
-    "read": "2026-12-06",
+    "read": "2026-12-11",
     "sources": [
       {
-        "url": "https://help.figma.com/hc/en-us/articles/29316602010775-Cancel-or-renew-a-Community-plugin-subscription",
-        "title": "Cancel or renew a Community plugin subscription – Figma Learn - Help Center",
+        "url": "https://help.figma.com/hc/en-us/articles/360046216313-Upgrade-or-downgrade-your-plan",
+        "title": "Upgrade or downgrade your plan – Figma Learn - Help Center",
         "label": "Figma help",
         "groups": [
           {
             "steps": [
-              "Review your purchase history",
-              "From the \"file browser\", select your avatar in the top-right corner to open the account menu.",
-              "Click \"Settings\".",
-              "Select the \"Community\" tab.",
-              "Under Community purchases, locate the subscription you want to manage.",
-              "From the dropdown, select \"Manage subscription\"."
+              "Click \"Admin\".",
+              "Select the \"Settings\" tab.",
+              "In the \"Plan\" section, click \"Cancel plan\"."
             ]
           }
         ]
@@ -950,31 +924,6 @@ export const OFFICIAL_DECK: DeckCard[] = [
     ]
   },
   {
-    "product": "helpscout",
-    "procedure": "downgrade",
-    "name": "Help Scout",
-    "title": "Downgrade Help Scout",
-    "read": "2026-12-06",
-    "sources": [
-      {
-        "url": "https://docs.helpscout.com/article/473-cancel-your-help-scout-account",
-        "title": "Cancel Your Help Scout Account - Help Scout Support",
-        "label": "Help Scout help",
-        "groups": [
-          {
-            "steps": [
-              "Click your avatar or initials in the right corner of the right corner of the top navigation menu, then select \"Your Plan\".",
-              "We're sorry to see you go! Only the Account Owner can cancel the account, and if you're sure you want to cancel, please remember that there's no turning back — the account will be terminated immediately.",
-              "As soon as you click \"Permanently Delete My Account\", your account will be inaccessible.",
-              "If you do not see the Delete account link on this page, scroll back to the top and look for the link to \"Manage your plan\", then on that page scroll down to find \"Delete account\".",
-              "🚨 Your account is not canceled until you click \"Permanently Delete My Account\" on this screen."
-            ]
-          }
-        ]
-      }
-    ]
-  },
-  {
     "product": "hubspot",
     "procedure": "cancel",
     "name": "HubSpot",
@@ -1055,18 +1004,17 @@ export const OFFICIAL_DECK: DeckCard[] = [
     "procedure": "downgrade",
     "name": "Intercom",
     "title": "Downgrade Intercom",
-    "read": "2026-12-06",
+    "read": "2026-12-11",
     "sources": [
       {
         "url": "https://www.intercom.com/help/en/articles/8344189-how-to-manage-your-subscription",
-        "title": "Intercom",
+        "title": "How to manage your subscription",
         "label": "Intercom help",
         "groups": [
           {
             "steps": [
-              "Navigate to \"Settings > Workspace > Teammates\".",
-              "Hover over the teammate’s name and click \"Edit\".",
-              "Select \"Remove Teammate\". You may be prompted to reassign their conversations or leave them unassigned. Any unassigned messages will move to the Unassigned inbox, and conversation history will remain accessible."
+              "If you pay monthly/yearly for your subscription (not on a contract), you can make changes to your subscription from Settings > Subscription > Billing > Subscription.",
+              "Simply click Change plan to compare plans and then select the plan you'd like to upgrade or downgrade to."
             ]
           }
         ]
@@ -1270,30 +1218,6 @@ export const OFFICIAL_DECK: DeckCard[] = [
     ]
   },
   {
-    "product": "microsoft365",
-    "procedure": "downgrade",
-    "name": "Microsoft 365",
-    "title": "Downgrade Microsoft 365",
-    "read": "2026-12-06",
-    "sources": [
-      {
-        "url": "https://learn.microsoft.com/en-us/answers/questions/5815972/downgrade-my-subscription",
-        "title": "downgrade my subscription - Microsoft Q&A",
-        "label": "Microsoft 365 help",
-        "groups": [
-          {
-            "steps": [
-              "Under \"Services & subscriptions\", locate \"Microsoft 365 Family\".",
-              "Select \"Manage\".",
-              "Either: Select \"Cancel subscription\" (or \"Upgrade or Cancel\") and follow the prompts, or",
-              "Select \"Turn off recurring billing\" so it will expire at the end of the current term."
-            ]
-          }
-        ]
-      }
-    ]
-  },
-  {
     "product": "netflix",
     "procedure": "cancel",
     "name": "Netflix",
@@ -1438,19 +1362,17 @@ export const OFFICIAL_DECK: DeckCard[] = [
     "procedure": "downgrade",
     "name": "1Password",
     "title": "Downgrade 1Password",
-    "read": "2026-12-06",
+    "read": "2026-12-11",
     "sources": [
       {
-        "url": "https://support.1password.com/saas-manager-recover-or-downgrade-individual-app-licenses/",
-        "title": "Recover or downgrade individual app licenses | 1Password Support",
+        "url": "https://support.1password.com/change-account-type/",
+        "title": "Change your 1Password account type | 1Password Support",
         "label": "1Password help",
         "groups": [
           {
             "steps": [
-              "From the \"App catalog\", open the relevant app.",
-              "Open the \"Accounts\" tab. The app accounts are listed.",
-              "Select the context menu on an account row, or use the checkboxes to select multiple accounts.",
-              "When you&rsquo;re ready, select the button to confirm that you want to change the account&rsquo;s license or suspend, deactivate or delete the account(s) from the app."
+              "Sign in to your account on 1Password.com and select Billing in the sidebar.",
+              "Under \"Individual,\" select Switch plan"
             ]
           }
         ]
@@ -1474,73 +1396,6 @@ export const OFFICIAL_DECK: DeckCard[] = [
               "The first step lets you review the data in your account and the features it comes with.",
               "Then, click \"“Continue to cancel”\".",
               "Click \"“Chat now”\" and you‘ll be redirected to our help chat, with the reason you chose for cancelling your account pre-filled in the text box."
-            ]
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "product": "pipedrive",
-    "procedure": "downgrade",
-    "name": "Pipedrive",
-    "title": "Downgrade Pipedrive",
-    "read": "2026-12-06",
-    "sources": [
-      {
-        "url": "https://support.pipedrive.com/en/article/how-can-i-cancel-my-paid-pipedrive-account",
-        "title": "Pipedrive help",
-        "label": "Pipedrive help",
-        "groups": [
-          {
-            "steps": [
-              "The first step lets you review the data in your account and the features it comes with.",
-              "Then, click \"“Continue to cancel”\".",
-              "Click \"“Chat now”\" and you‘ll be redirected to our help chat, with the reason you chose for cancelling your account pre-filled in the text box."
-            ]
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "product": "sentry",
-    "procedure": "cancel",
-    "name": "Sentry",
-    "title": "Cancel Sentry",
-    "read": "2026-12-06",
-    "sources": [
-      {
-        "url": "https://docs.sentry.io/pricing/",
-        "title": "Pricing & Billing | Sentry Docs",
-        "label": "Sentry help",
-        "groups": [
-          {
-            "steps": [
-              "Transaction-Based profiling is billed under either UI or Continuous Profile Hours, by extracting the duration from the samples that make up the profile.",
-              "You can see how you're using Seer and manage your usage by going to the stats page and selecting the Issue Fixes or Issue Scans categories, and updating the automation settings for when to run Seer in project sett"
-            ]
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "product": "sentry",
-    "procedure": "downgrade",
-    "name": "Sentry",
-    "title": "Downgrade Sentry",
-    "read": "2026-12-06",
-    "sources": [
-      {
-        "url": "https://docs.sentry.io/pricing/quotas/manage-event-stream-guide/",
-        "title": "Manage Your Error Quota | Sentry Docs",
-        "label": "Sentry help",
-        "groups": [
-          {
-            "steps": [
-              "Go to your project's \"Client Keys (DSN)\" settings and open the project DSN key configuration by clicking \"Configure\".",
-              "Based on the rate, choose a \"daily\" maximum value or ceiling. In this example, we calculated a daily maximum of approximately 35K, which is around 1458 events an \"hour\", or about 24 events a \"minute\"."
             ]
           }
         ]
@@ -1698,31 +1553,6 @@ export const OFFICIAL_DECK: DeckCard[] = [
     ]
   },
   {
-    "product": "teams",
-    "procedure": "downgrade",
-    "name": "Microsoft Teams",
-    "title": "Downgrade Microsoft Teams",
-    "read": "2026-12-06",
-    "sources": [
-      {
-        "url": "https://learn.microsoft.com/en-us/answers/questions/5812923/downgrade-subscription",
-        "title": "Downgrade subscription - Microsoft Q&A",
-        "label": "Microsoft Teams help",
-        "groups": [
-          {
-            "steps": [
-              "Find the Microsoft 365 Family subscription and select \"Manage\".",
-              "Select \"Cancel subscription\".",
-              "On the \"Cancel\" page, choose the Microsoft 365 subscription with fewer features (Microsoft 365 Personal) that works for your needs.",
-              "Enter the new Microsoft 365 Personal product key.",
-              "When prompted, choose the option to switch to the new subscription."
-            ]
-          }
-        ]
-      }
-    ]
-  },
-  {
     "product": "windows",
     "procedure": "notifications-change",
     "name": "Windows",
@@ -1764,31 +1594,6 @@ export const OFFICIAL_DECK: DeckCard[] = [
               "On your computer, go to \"manage your account\".",
               "Under \"Upcoming Payment,\" click \"Cancel subscription\".",
               "Click \"Finalize cancellation\"."
-            ]
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "product": "workspace",
-    "procedure": "downgrade",
-    "name": "Google Workspace",
-    "title": "Downgrade Google Workspace",
-    "read": "2026-12-06",
-    "sources": [
-      {
-        "url": "https://knowledge.workspace.google.com/reseller/workspace/orders/upgrade-or-downgrade-google-workspace-editions",
-        "title": "Upgrade or downgrade Google Workspace editions | Partner Sales Console for Resellers | Google Workspace Help",
-        "label": "Google Workspace help",
-        "groups": [
-          {
-            "steps": [
-              "Sign in to the \"Partner Sales Console\".",
-              "Click the customer that's switching editions.",
-              "Click their current Google Workspace subscription click \"Upgrade\" or \"Downgrade\".",
-              "For \"Available SKUs\", choose an edition and click \"Select\".",
-              "Follow the prompts to select a payment plan and confirm the change of editions."
             ]
           }
         ]

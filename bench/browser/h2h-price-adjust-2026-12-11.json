@@ -1,0 +1,242 @@
+[
+  {
+    "id": "sq-basic",
+    "question": "What does Squarespace Basic cost now?",
+    "gold_answer": "Squarespace lists Basic at $25/mo. Checked 2026-12-11.",
+    "gold_url": "https://www.squarespace.com/pricing",
+    "quote": "Publish your personal or business website with the essentials. $25/mo",
+    "as_of": "2026-12-11"
+  },
+  {
+    "id": "sq-core",
+    "question": "What does Squarespace Core cost now?",
+    "gold_answer": "Squarespace lists Core at $39/mo. Checked 2026-12-11.",
+    "gold_url": "https://www.squarespace.com/pricing",
+    "quote": "Start selling with a foundation for service businesses. $39/mo",
+    "as_of": "2026-12-11"
+  },
+  {
+    "id": "sq-plus",
+    "question": "What does Squarespace Plus cost now?",
+    "gold_answer": "Squarespace lists Plus at $65/mo. Checked 2026-12-11.",
+    "gold_url": "https://www.squarespace.com/pricing",
+    "quote": "Power an expanding inventory and grow your revenue. $65/mo",
+    "as_of": "2026-12-11"
+  },
+  {
+    "id": "sq-advanced",
+    "question": "What does Squarespace Advanced cost now?",
+    "gold_answer": "Squarespace lists Advanced at $139/mo. Checked 2026-12-11.",
+    "gold_url": "https://www.squarespace.com/pricing",
+    "quote": "Scale with the lowest fees to optimize operations. $139/mo",
+    "as_of": "2026-12-11"
+  },
+  {
+    "id": "cf-free",
+    "question": "What does Cloudflare Free cost now?",
+    "gold_answer": "Cloudflare lists Free at $0. Checked 2026-12-11.",
+    "gold_url": "https://www.cloudflare.com/plans/",
+    "quote": "Free For personal or hobby projects that aren't business-critical. $0 /month",
+    "as_of": "2026-12-11"
+  },
+  {
+    "id": "cf-pro-annual",
+    "question": "What does Cloudflare Pro annual cost now?",
+    "gold_answer": "Cloudflare lists Pro annual at $20. Checked 2026-12-11.",
+    "gold_url": "https://www.cloudflare.com/plans/",
+    "quote": "Pro For professional websites that aren't business-critical. $20 /mo billed annually, or $25/mo billed monthly",
+    "as_of": "2026-12-11"
+  },
+  {
+    "id": "cf-pro-monthly",
+    "question": "What does Cloudflare Pro monthly cost now?",
+    "gold_answer": "Cloudflare lists Pro monthly at $25/mo. Checked 2026-12-11.",
+    "gold_url": "https://www.cloudflare.com/plans/",
+    "quote": "Pro For professional websites that aren't business-critical. $20 /mo billed annually, or $25/mo billed monthly",
+    "as_of": "2026-12-11"
+  },
+  {
+    "id": "cf-business",
+    "question": "What does Cloudflare Business annual cost now?",
+    "gold_answer": "Cloudflare lists Business annual at $200. Checked 2026-12-11.",
+    "gold_url": "https://www.cloudflare.com/plans/",
+    "quote": "Business For small businesses operating online. $200 /mo billed annually, or $250/mo billed monthly",
+    "as_of": "2026-12-11"
+  },
+  {
+    "id": "nf-ads",
+    "question": "What does Netflix Standard with ads cost now?",
+    "gold_answer": "Netflix lists Standard with ads at $8.99. Checked 2026-12-11.",
+    "gold_url": "https://help.netflix.com/en/node/24926",
+    "quote": "Standard with ads: $8.99 / month",
+    "as_of": "2026-12-11"
+  },
+  {
+    "id": "nf-standard",
+    "question": "What does Netflix Standard cost now?",
+    "gold_answer": "Netflix lists Standard at $19.99. Checked 2026-12-11.",
+    "gold_url": "https://help.netflix.com/en/node/24926",
+    "quote": "Standard: $19.99 / month",
+    "as_of": "2026-12-11"
+  },
+  {
+    "id": "nf-premium",
+    "question": "What does Netflix Premium cost now?",
+    "gold_answer": "Netflix lists Premium at $26.99. Checked 2026-12-11.",
+    "gold_url": "https://help.netflix.com/en/node/24926",
+    "quote": "Premium: $26.99 / month",
+    "as_of": "2026-12-11"
+  },
+  {
+    "id": "notion-free",
+    "question": "What does Notion Free cost now?",
+    "gold_answer": "Notion lists Free at $0. Checked 2026-12-11.",
+    "gold_url": "https://www.notion.com/pricing",
+    "quote": "Free $0 per seat / month",
+    "as_of": "2026-12-11"
+  },
+  {
+    "id": "notion-plus",
+    "question": "What does Notion Plus cost now?",
+    "gold_answer": "Notion lists Plus at $10. Checked 2026-12-11.",
+    "gold_url": "https://www.notion.com/pricing",
+    "quote": "Plus $10 per seat / month",
+    "as_of": "2026-12-11"
+  },
+  {
+    "id": "notion-business",
+    "question": "What does Notion Business cost now?",
+    "gold_answer": "Notion lists Business at $20. Checked 2026-12-11.",
+    "gold_url": "https://www.notion.com/pricing",
+    "quote": "$20 per seat / month",
+    "as_of": "2026-12-11"
+  },
+  {
+    "id": "gh-free",
+    "question": "What does GitHub Free cost now?",
+    "gold_answer": "GitHub lists Free at $ 0 USD. Checked 2026-12-11.",
+    "gold_url": "https://github.com/pricing",
+    "quote": "Free The basics for individuals and organizations $ 0 USD",
+    "as_of": "2026-12-11"
+  },
+  {
+    "id": "gh-team",
+    "question": "What does GitHub Team cost now?",
+    "gold_answer": "GitHub lists Team at $ 4 USD. Checked 2026-12-11.",
+    "gold_url": "https://github.com/pricing",
+    "quote": "Team Advanced collaboration for individuals and organizations $ 4 USD per user / month",
+    "as_of": "2026-12-11"
+  },
+  {
+    "id": "gh-enterprise",
+    "question": "What does GitHub Enterprise cost now?",
+    "gold_answer": "GitHub lists Enterprise at $ 21 USD. Checked 2026-12-11.",
+    "gold_url": "https://github.com/pricing",
+    "quote": "Enterprise AI-powered development, governed at enterprise scale $ 21 USD per user / month",
+    "as_of": "2026-12-11"
+  },
+  {
+    "id": "gh-lfs",
+    "question": "What does GitHub Large File Storage cost now?",
+    "gold_answer": "GitHub lists Large File Storage at $5. Checked 2026-12-11.",
+    "gold_url": "https://github.com/pricing",
+    "quote": "$5 per month for 50 GB bandwidth and 50 GB of storage.",
+    "as_of": "2026-12-11"
+  },
+  {
+    "id": "vercel-hobby",
+    "question": "What does Vercel Hobby cost now?",
+    "gold_answer": "Vercel lists Hobby at $0/mo. Checked 2026-12-11.",
+    "gold_url": "https://vercel.com/pricing",
+    "quote": "Hobby $0/mo.",
+    "as_of": "2026-12-11"
+  },
+  {
+    "id": "vercel-pro",
+    "question": "What does Vercel Pro cost now?",
+    "gold_answer": "Vercel lists Pro at $20/mo. Checked 2026-12-11.",
+    "gold_url": "https://vercel.com/pricing",
+    "quote": "Pro $20/mo.",
+    "as_of": "2026-12-11"
+  },
+  {
+    "id": "target-holiday",
+    "question": "Does Target's price adjustment cover a purchase on 2026-11-15?",
+    "gold_answer": "Starting November 1, 2026, if you purchase an item in store or online and the price goes lower at Target on or before December 24, 2026, you can request a price match.",
+    "gold_url": "https://www.target.com/help/articles/policies-guidelines/price-match-guarantee",
+    "quote": "Starting November 1, 2026, if you purchase an item in store or online and the price goes lower at Target on or before December 24, 2026, you can request a price match.\nYou purchase an eligible item and the price goes lower between November 1, 2026 and December 24, 2026.\nIt may qualify if it’s an eligible Target product purchased today, or in the last 14-days if purchased before November 1, 2026, or after December 24, 2026.",
+    "as_of": "2026-12-11"
+  },
+  {
+    "id": "target-before",
+    "question": "Does Target's price adjustment cover a purchase on 2026-10-01?",
+    "gold_answer": "It may qualify if it’s an eligible Target product purchased today, or in the last 14-days if purchased before November 1, 2026, or after December 24, 2026.",
+    "gold_url": "https://www.target.com/help/articles/policies-guidelines/price-match-guarantee",
+    "quote": "Starting November 1, 2026, if you purchase an item in store or online and the price goes lower at Target on or before December 24, 2026, you can request a price match.\nYou purchase an eligible item and the price goes lower between November 1, 2026 and December 24, 2026.\nIt may qualify if it’s an eligible Target product purchased today, or in the last 14-days if purchased before November 1, 2026, or after December 24, 2026.",
+    "as_of": "2026-12-11"
+  },
+  {
+    "id": "target-last",
+    "question": "Does Target's price adjustment cover a purchase on 2026-12-24?",
+    "gold_answer": "Starting November 1, 2026, if you purchase an item in store or online and the price goes lower at Target on or before December 24, 2026, you can request a price match.",
+    "gold_url": "https://www.target.com/help/articles/policies-guidelines/price-match-guarantee",
+    "quote": "Starting November 1, 2026, if you purchase an item in store or online and the price goes lower at Target on or before December 24, 2026, you can request a price match.\nYou purchase an eligible item and the price goes lower between November 1, 2026 and December 24, 2026.\nIt may qualify if it’s an eligible Target product purchased today, or in the last 14-days if purchased before November 1, 2026, or after December 24, 2026.",
+    "as_of": "2026-12-11"
+  },
+  {
+    "id": "macys-holiday",
+    "question": "Does Macy's price adjustment cover a purchase on 2026-11-20?",
+    "gold_answer": "Any eligible item purchased between November 12 and December 24, 2026, qualifies for a price adjustment if our price drops at any time through December 24, 2026.",
+    "gold_url": "https://www.macys.com/customer-service/articles/how-can-i-get-a-price-adjustment",
+    "quote": "Any eligible item purchased between November 12 and December 24, 2026, qualifies for a price adjustment if our price drops at any time through December 24, 2026.\nOutside of the holiday season, you may request a price adjustment if the price of an eligible item drops within 10 days of your order date.",
+    "as_of": "2026-12-11"
+  },
+  {
+    "id": "macys-before",
+    "question": "Does Macy's price adjustment cover a purchase on 2026-10-04?",
+    "gold_answer": "Outside of the holiday season, you may request a price adjustment if the price of an eligible item drops within 10 days of your order date.",
+    "gold_url": "https://www.macys.com/customer-service/articles/how-can-i-get-a-price-adjustment",
+    "quote": "Any eligible item purchased between November 12 and December 24, 2026, qualifies for a price adjustment if our price drops at any time through December 24, 2026.\nOutside of the holiday season, you may request a price adjustment if the price of an eligible item drops within 10 days of your order date.",
+    "as_of": "2026-12-11"
+  },
+  {
+    "id": "macys-after",
+    "question": "Does Macy's price adjustment cover a purchase on 2026-12-25?",
+    "gold_answer": "Outside of the holiday season, you may request a price adjustment if the price of an eligible item drops within 10 days of your order date.",
+    "gold_url": "https://www.macys.com/customer-service/articles/how-can-i-get-a-price-adjustment",
+    "quote": "Any eligible item purchased between November 12 and December 24, 2026, qualifies for a price adjustment if our price drops at any time through December 24, 2026.\nOutside of the holiday season, you may request a price adjustment if the price of an eligible item drops within 10 days of your order date.",
+    "as_of": "2026-12-11"
+  },
+  {
+    "id": "bestbuy-holiday",
+    "question": "Does Best Buy's price match cover a purchase on 2026-11-02?",
+    "gold_answer": "Most products purchased at Best Buy between Oct. 30 and Dec. 31 can be price matched through Jan. 15 with Best Buy’s Holiday Price Match Guarantee.",
+    "gold_url": "https://www.bestbuy.com/site/help-topics/price-match-guarantee/pcmcat290300050002.c?id=pcmcat290300050002",
+    "quote": "Most products purchased at Best Buy between Oct. 30 and Dec. 31 can be price matched through Jan. 15 with Best Buy’s Holiday Price Match Guarantee.\nIf we lower our in-store, online or app price during the return and exchange period, we will match our lower price, upon request.",
+    "as_of": "2026-12-11"
+  },
+  {
+    "id": "bestbuy-before",
+    "question": "Does Best Buy's price match cover a purchase on 2026-10-02?",
+    "gold_answer": "Best Buy's price match page does not state a day count for that date. If we lower our in-store, online or app price during the return and exchange period, we will match our lower price, upon request.",
+    "gold_url": "https://www.bestbuy.com/site/help-topics/price-match-guarantee/pcmcat290300050002.c?id=pcmcat290300050002",
+    "quote": "Most products purchased at Best Buy between Oct. 30 and Dec. 31 can be price matched through Jan. 15 with Best Buy’s Holiday Price Match Guarantee.\nIf we lower our in-store, online or app price during the return and exchange period, we will match our lower price, upon request.",
+    "as_of": "2026-12-11"
+  },
+  {
+    "id": "walmart-none",
+    "question": "Does Walmart's price match cover a purchase on 2026-12-01?",
+    "gold_answer": "Walmart's page does not state a last day to ask. For items purchased in a Walmart U.S. store, we will match the price of the identical item advertised on Walmart.com. As a result, we do not offer any price matching for items offered on our website, prices offered by competitors, prices for items previously purchased on Walmart.com that have since decreased in price, prices available through Marketplace or offered by third-party sellers, and items offered in our Walmart stores or Neighborhood Markets.",
+    "gold_url": "https://corporate.walmart.com/askwalmart/does-walmart-price-match",
+    "quote": "For items purchased in a Walmart U.S. store, we will match the price of the identical item advertised on Walmart.com.\nAs a result, we do not offer any price matching for items offered on our website, prices offered by competitors, prices for items previously purchased on Walmart.com that have since decreased in price, prices available through Marketplace or offered by third-party sellers, and items offered in our Walmart stores or Neighborhood Markets.",
+    "as_of": "2026-12-11"
+  },
+  {
+    "id": "amazon-none",
+    "question": "Does Amazon's price adjustment cover a purchase on 2026-12-05?",
+    "gold_answer": "Amazon's pricing page does not state a price-adjustment window. As a result, we don't offer price matching compensation.",
+    "gold_url": "https://www.amazon.com/gp/help/customer/display.html?nodeId=G9EAYKPV5YYDB8P7",
+    "quote": "As a result, we don't offer price matching compensation.",
+    "as_of": "2026-12-11"
+  }
+]
