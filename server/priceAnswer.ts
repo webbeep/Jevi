@@ -23,11 +23,12 @@ import { ADJUST_CHECKED, priceAdjustFromQuery } from '../shared/priceAdjust';
 import { COST_CHECKED, costNowFromQuery } from '../shared/costNow';
 import { sourceStamp, type SourceStamp } from '../shared/sourceStamp';
 import { edgeAnswerStale, readEdgeAnswer, writeEdgeAnswer } from './edgeAnswer';
+import { blankPriceSentence, keptPriceText } from '../shared/blankPrice';
 import { groundAnswer } from '../shared/ground';
 import { pageSnapshot } from './pageSnapshot';
 import { basisAsked, displayPlan, growthAsk, growthSentence, peopleAsked, periodAsked, seatAsk, seatGrowth, seatSentence, seatTotal, type SeatTotal } from '../shared/seatMath';
 import { moneyText } from './askedTerm';
-import { forgetPriceSlugs, listPricePages, rememberPricePages, vendorPagesNow } from './pricePages';
+import { forgetPriceSlugs, listPricePages, listProductPages, rememberPricePages, vendorPagesNow } from './pricePages';
 import type { Send } from './sse';
 import type { Env } from './util';
 import { vendorsNamed } from './vendorCatalog';
@@ -337,11 +338,25 @@ function emitPrice(send: Send, query: string, reply: PriceReply): void {
 }
 
 /** Keeps a figure only when the snapshot contains it, and adds a rename the same snapshot dates. */
-function applySource(reply: PriceReply, snapshot: string): PriceReply {
+export function applySource(reply: PriceReply, snapshot: string): PriceReply {
   const rename = renameLine(reply.plan, snapshot);
   const caption = rename && !/renamed from /i.test(reply.caption) ? `${reply.caption}. ${rename}` : reply.caption;
   const grounded = groundAnswer(caption, reply.hero, snapshot);
-  return { ...reply, caption: grounded.text, hero: grounded.hero };
+  const kept = keptPriceText(caption, grounded.text);
+  if (blankPriceSentence(kept)) {
+    return { ...reply, caption: 'The price is not stored.', hero: undefined, missing: 'The price is not stored.' };
+  }
+  if (kept === caption) return { ...reply, caption };
+  return { ...reply, caption: kept, hero: grounded.hero };
+}
+
+/** A refresh that quotes the Free plan does not replace a stored Lite or Pro dollar. */
+export function preferStoredPrice(query: string, stored: PriceReply | undefined, again: PriceReply | undefined): PriceReply | undefined {
+  if (!again || (!again.hero && !again.missing)) return stored;
+  const free = Boolean(again.hero && /\$0\b/.test(again.hero) && /\bfree\b/i.test(again.plan));
+  const askedFree = /\bfree\b/i.test(query);
+  if (free && !askedFree && stored?.hero && /\b(?:pro|lite)\b/i.test(query)) return stored;
+  return again;
 }
 
 /** Drops a figure the cited page does not contain, and places a page quote next to each figure that stays. */
@@ -428,6 +443,15 @@ async function emitCatalog(
   emitPrice(send, query, shown);
   finish(send, shown, started, false);
   return true;
+}
+
+/** The capped price list, plus the named vendor when that product sits past the cap. */
+async function pagesForQuery(env: Env, query: string): Promise<PricePage[]> {
+  const pages = await listPricePages(env);
+  const product = vendorsNamed(query)[0]?.names[0];
+  if (!product || pages.some((page) => page.product.toLowerCase() === product.toLowerCase())) return pages;
+  const more = await listProductPages(env, product);
+  return more.length ? [...pages, ...more] : pages;
 }
 
 /** Sends the verified price card. A stored card is flushed before the live page is read again. */
@@ -735,7 +759,7 @@ export async function serveVerifiedPrice(
     return true;
   }
   if (!mayBeVendorPrice(query)) return false;
-  const pages = await listPricePages(env);
+  const pages = await pagesForQuery(env, query);
   const team = seatPriceReply(query, pages);
   if (seatAsk(query)) {
     const reply = team ?? seatUnstated(query, pages);
@@ -751,8 +775,8 @@ export async function serveVerifiedPrice(
   if (reread && vendor) {
     try {
       await refreshVendor(env, vendor);
-      const again = priceReply(query, await listPricePages(env));
-      if (again?.hero || again?.missing) stored = again;
+      const again = priceReply(query, await pagesForQuery(env, query));
+      stored = preferStoredPrice(query, stored, again);
     } catch {
       stored = stored;
     }
@@ -773,7 +797,7 @@ export async function serveVerifiedPrice(
   } catch {
     return false;
   }
-  const reply = priceReply(query, await listPricePages(env));
+  const reply = priceReply(query, await pagesForQuery(env, query));
   if (!reply || (!reply.missing && !reply.hero)) return false;
   const shown = reply.missing ? reply : applySource(reply, reply.proof ?? '');
   emitPrice(send, query, shown);

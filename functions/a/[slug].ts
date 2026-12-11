@@ -3,7 +3,10 @@ import { isFollowupSlug, renderAnswerHtml, renderAnswerMarkdown, renderCitedHtml
 import { retailAsk, retailDocument, retailFactBySlug, retailTwinMap } from '../../shared/retailDeals';
 import { returnAsk, returnDocument } from '../../shared/holidayReturns';
 import { costNowBySlug } from '../../shared/costNow';
-import { listRetailQueries, loadPublicAnswer } from '../../server/publicAnswer';
+import { blankPriceSentence, filledPriceCopy } from '../../shared/blankPrice';
+import { listRetailQueries, loadPublicAnswer, type StoredAnswer } from '../../server/publicAnswer';
+import { listPricePages } from '../../server/pricePages';
+import { priceReply } from '../../server/priceAnswer';
 import type { Env } from '../../server/util';
 
 type AssetEnv = Env & { ASSETS?: { fetch: (input: Request) => Promise<Response> } };
@@ -24,6 +27,14 @@ async function twinTarget(env: AssetEnv, slug: string): Promise<string | undefin
   }
 }
 
+/** A blank stored price is replaced with the /price sentence before HTML or markdown is sent. */
+async function withStoredPrice(env: AssetEnv, page: StoredAnswer): Promise<StoredAnswer> {
+  if (!blankPriceSentence(page.body) && !blankPriceSentence(page.description)) return page;
+  const reply = priceReply(page.query, await listPricePages(env).catch(() => []));
+  const filled = filledPriceCopy(page.body, page.description, reply?.caption);
+  return filled ? { ...page, body: filled.body, description: filled.description } : page;
+}
+
 /** The published answer. HTML is the same document for every user agent. `/a/{slug}.md` is markdown for everyone. */
 export const onRequestGet: PagesFunction<AssetEnv> = async ({ params, env, request }) => {
   const raw = String(params.slug ?? '').toLowerCase();
@@ -39,7 +50,8 @@ export const onRequestGet: PagesFunction<AssetEnv> = async ({ params, env, reque
       headers: { location: dest.toString(), 'cache-control': SHORT_CACHE, 'cdn-cache-control': EDGE_CACHE },
     });
   }
-  const page = await loadPublicAnswer(env, slug).catch(() => undefined);
+  const loaded = await loadPublicAnswer(env, slug).catch(() => undefined);
+  const page = loaded ? await withStoredPrice(env, loaded) : undefined;
   const cited = (page && retailAsk(page.query) ? retailDocument(page.query) : undefined)
     ?? (page && returnAsk(page.query) ? returnDocument(page.query) : undefined)
     ?? retailFactBySlug(slug)

@@ -632,11 +632,10 @@ export async function listPricePages(env: Env): Promise<PricePage[]> {
   }
 }
 
-async function readPricePages(db: NonNullable<ReturnType<typeof d1>>): Promise<PricePage[]> {
-  const rows = await db.prepare(
-    `SELECT slug, product, plan, amount, period, vendor_url, checked, changed, extra FROM price_pages ORDER BY product, plan LIMIT ?1`,
-  ).bind(PRICE_CAP).all<PricePage & { vendor_url: string; changed?: string | null; extra?: string | null }>();
-  return (rows.results ?? []).map((row) => ({
+type PriceRow = PricePage & { vendor_url: string; changed?: string | null; extra?: string | null };
+
+function pageFromRow(row: PriceRow): PricePage {
+  return {
     slug: row.slug,
     product: row.product,
     plan: row.plan,
@@ -646,7 +645,28 @@ async function readPricePages(db: NonNullable<ReturnType<typeof d1>>): Promise<P
     checked: row.checked,
     changed: row.changed || undefined,
     ...unpackExtra(row.extra),
-  }));
+  };
+}
+
+async function readPricePages(db: NonNullable<ReturnType<typeof d1>>): Promise<PricePage[]> {
+  const rows = await db.prepare(
+    `SELECT slug, product, plan, amount, period, vendor_url, checked, changed, extra FROM price_pages ORDER BY product, plan LIMIT ?1`,
+  ).bind(PRICE_CAP).all<PriceRow>();
+  return (rows.results ?? []).map(pageFromRow);
+}
+
+/** One product, including a row past the shared cap. beehiiv sorts after the capped list. */
+export async function listProductPages(env: Env, product: string): Promise<PricePage[]> {
+  const db = d1(env);
+  if (!db || !product) return [];
+  try {
+    const rows = await db.prepare(
+      `SELECT slug, product, plan, amount, period, vendor_url, checked, changed, extra FROM price_pages WHERE lower(product) = lower(?1) ORDER BY plan`,
+    ).bind(product).all<PriceRow>();
+    return (rows.results ?? []).map(pageFromRow);
+  } catch {
+    return [];
+  }
 }
 
 export async function loadPricePage(env: Env, slug: string): Promise<PricePage | undefined> {

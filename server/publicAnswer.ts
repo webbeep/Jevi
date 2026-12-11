@@ -1,6 +1,7 @@
 import { d1 } from './auth/env';
 import type { Env } from './util';
 import { packHistorySources, type HistorySource } from '../shared/historyCard';
+import { canPublishText } from '../shared/blankPrice';
 import { isFollowupSlug, publicAnswerFromFrames, shareCardFromFrames, type PublicAnswer, type ShareCard } from '../shared/publicPage';
 import { retailAsk } from '../shared/retailDeals';
 import { returnAsk } from '../shared/holidayReturns';
@@ -41,7 +42,7 @@ function parseShare(raw: string | null | undefined): ShareCard | undefined {
 export async function savePublicAnswer(env: Env, query: string, frames: readonly string[], slug?: string): Promise<void> {
   const db = d1(env);
   const page = publicAnswerFromFrames(query, frames, slug);
-  if (!db || !page) return;
+  if (!db || !page || !canPublishText(page.body, page.description)) return;
   const share = shareCardFromFrames(query, frames);
   const cardJson = share ? encodeShare(share) : null;
   const at = new Date().toISOString();
