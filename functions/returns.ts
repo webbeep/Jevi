@@ -1,4 +1,5 @@
 import { noteReturnLookup, noteReturnNav } from '../server/auth/events';
+import { lookupHeaders, pageCacheHeaders } from '../server/pageCache';
 import { RETURN_FACTS, distinctQuoteSentences, lookupPurchase, returnPartLabel, type ReturnFact, type ReturnPart } from '../shared/holidayReturns';
 import type { Env } from '../server/util';
 
@@ -115,5 +116,6 @@ ${quotes.map((quote) => `  <blockquote>${escapeHtml(quote)}</blockquote>`).join(
 </main>
 </body>
 </html>`;
-  return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=600' } });
+  const headers = retailer || date ? lookupHeaders('text/html; charset=utf-8') : pageCacheHeaders('text/html; charset=utf-8');
+  return new Response(html, { headers });
 };

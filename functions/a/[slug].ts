@@ -1,3 +1,4 @@
+import { EDGE_CACHE, SHORT_CACHE, lookupHeaders, pageCacheHeaders } from '../../server/pageCache';
 import { isFollowupSlug, renderAnswerHtml, renderAnswerMarkdown, renderCitedHtml, renderCitedMarkdown } from '../../shared/publicPage';
 import { retailAsk, retailDocument, retailFactBySlug, retailTwinMap } from '../../shared/retailDeals';
 import { returnAsk, returnDocument } from '../../shared/holidayReturns';
@@ -35,7 +36,7 @@ export const onRequestGet: PagesFunction<AssetEnv> = async ({ params, env, reque
     dest.search = '';
     return new Response(null, {
       status: 301,
-      headers: { location: dest.toString(), 'cache-control': 'public, max-age=300' },
+      headers: { location: dest.toString(), 'cache-control': SHORT_CACHE, 'cdn-cache-control': EDGE_CACHE },
     });
   }
   const page = await loadPublicAnswer(env, slug).catch(() => undefined);
@@ -47,40 +48,34 @@ export const onRequestGet: PagesFunction<AssetEnv> = async ({ params, env, reque
   if (markdown) {
     if (citedPage) {
       return new Response(renderCitedMarkdown(citedPage), {
-        headers: { 'content-type': 'text/markdown; charset=utf-8', 'cache-control': 'public, max-age=300' },
+        headers: pageCacheHeaders('text/markdown; charset=utf-8'),
       });
     }
     if (!page) {
       return new Response(NOT_FOUND_MD, {
         status: 404,
-        headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' },
+        headers: lookupHeaders('text/plain; charset=utf-8'),
       });
     }
     return new Response(renderAnswerMarkdown(page), {
-      headers: { 'content-type': 'text/markdown; charset=utf-8', 'cache-control': 'public, max-age=300' },
+      headers: pageCacheHeaders('text/markdown; charset=utf-8'),
     });
   }
   const origin = new URL(request.url).origin;
   if (citedPage) {
     return new Response(renderCitedHtml(citedPage, origin), {
-      headers: {
-        'content-type': 'text/html; charset=utf-8',
-        'cache-control': 'public, max-age=300',
-        'x-robots-tag': 'index, follow',
-      },
+      headers: pageCacheHeaders('text/html; charset=utf-8', { 'x-robots-tag': 'index, follow' }),
     });
   }
   if (!page) {
     return new Response(NOT_FOUND_HTML, {
       status: 404,
-      headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' },
+      headers: lookupHeaders('text/html; charset=utf-8'),
     });
   }
   return new Response(renderAnswerHtml(page, origin), {
-    headers: {
-      'content-type': 'text/html; charset=utf-8',
-      'cache-control': 'public, max-age=300',
+    headers: pageCacheHeaders('text/html; charset=utf-8', {
       'x-robots-tag': isFollowupSlug(slug) ? 'noindex, follow' : 'index, follow',
-    },
+    }),
   });
 };

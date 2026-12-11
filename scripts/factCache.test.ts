@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { FACT_CACHE_EPOCH, factCachePath, factCacheRequest, factCacheStatus, factCacheStore } from '../server/factCache.ts';
+import { FACT_CACHE_EPOCH, factCachePath, factCacheRequest, factCacheStatus, factCacheStore, factCacheable } from '../server/factCache.ts';
 
 test('fact cache covers the public fact paths and not the ask path', () => {
   assert.equal(factCachePath('/cards'), true);
@@ -37,6 +37,15 @@ test('fact cache covers the public fact paths and not the ask path', () => {
   assert.equal(factCachePath('/api/stream'), false);
   assert.equal(factCachePath('/api/v1/answer'), false);
   assert.equal(factCachePath('/'), false);
+  assert.equal(factCachePath('/returns'), true);
+  assert.equal(factCachePath('/returns.md'), true);
+  assert.equal(factCachePath('/price-adjust'), true);
+  assert.equal(factCachePath('/price-adjust.md'), true);
+  assert.equal(factCachePath('/deals'), true);
+  assert.equal(factCachePath('/deals.md'), true);
+  assert.equal(factCacheable(new Request('https://zo.fyi/returns'), '/returns'), true);
+  assert.equal(factCacheable(new Request('https://zo.fyi/returns?retailer=Target&date=2026-12-01'), '/returns'), false);
+  assert.equal(factCacheable(new Request('https://zo.fyi/price-adjust?retailer=Walmart&date=2026-11-20'), '/price-adjust'), false);
 });
 
 test('the cache key includes the epoch and the host', () => {

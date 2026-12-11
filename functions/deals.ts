@@ -1,3 +1,4 @@
+import { pageCacheHeaders } from '../server/pageCache';
 import { RETAIL_DEALS } from '../shared/retailDeals';
 
 function escapeHtml(value: string): string {
@@ -59,5 +60,5 @@ export const onRequestGet: PagesFunction = async ({ request }) => {
 <script>document.querySelectorAll('a[data-deal]').forEach(function(a){a.addEventListener('click',function(){var b=JSON.stringify({name:'deals_outbound',props:{host:a.getAttribute('data-deal')||''}});if(navigator.sendBeacon)navigator.sendBeacon('/api/events',new Blob([b],{type:'application/json'}));});});</script>
 </body>
 </html>`;
-  return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=600' } });
+  return new Response(html, { headers: pageCacheHeaders('text/html; charset=utf-8') });
 };

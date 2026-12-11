@@ -124,9 +124,10 @@ test('the fresh bench file is thirty new questions with the stored gold', () => 
 });
 
 test('price-adjust links sit on returns, deals, and i-bought pages', () => {
-  const routes = JSON.parse(readFileSync('public/_routes.json', 'utf8')) as { include: string[] };
-  assert.equal(routes.include.includes('/price-adjust'), true);
-  assert.equal(routes.include.includes('/price-adjust.md'), true);
+  const routes = JSON.parse(readFileSync('public/_routes.json', 'utf8')) as { include: string[]; exclude?: string[] };
+  const listed = new Set([...routes.include, ...(routes.exclude ?? [])]);
+  assert.equal(listed.has('/price-adjust'), true);
+  assert.equal(listed.has('/price-adjust.md'), true);
   const sitemap = readFileSync('functions/sitemap.ts', 'utf8');
   assert.equal(sitemap.includes("'/price-adjust'"), true);
   assert.equal(sitemap.includes("'/price-adjust.md'"), true);

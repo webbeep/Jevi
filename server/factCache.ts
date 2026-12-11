@@ -6,7 +6,7 @@
 
 export const FACT_CACHE_EPOCH = '38';
 
-const FACT_PATH = /^\/(?:cards|llms\.txt|traps|api|domains(?:\.md)?|postage(?:\.md)?|2027(?:\.md)?|changes(?:\.md|\/2027-01(?:\.md)?)?|superseded(?:\.md)?|rules(?:\.md)?|price-changes(?:\.md)?|q\/[a-z0-9-]{8,80}|seats(?:\/[a-z0-9-]{2,40}(?:\.md)?)?|price\/[a-z0-9-]{4,80})$/;
+const FACT_PATH = /^\/(?:cards|llms\.txt|traps|api|domains(?:\.md)?|postage(?:\.md)?|2027(?:\.md)?|changes(?:\.md|\/2027-01(?:\.md)?)?|superseded(?:\.md)?|rules(?:\.md)?|price-changes(?:\.md)?|returns(?:\.md)?|price-adjust(?:\.md)?|deals(?:\.md)?|q\/[a-z0-9-]{8,80}|seats(?:\/[a-z0-9-]{2,40}(?:\.md)?)?|price\/[a-z0-9-]{4,80})$/;
 
 export function factCachePath(pathname: string): boolean {
   return FACT_PATH.test(pathname);
@@ -40,7 +40,8 @@ function defaultCache(): Cache | undefined {
   return caches.default;
 }
 
-function cacheable(request: Request, pathname: string): boolean {
+/** A dated lookup stays uncached so the counter still runs. */
+export function factCacheable(request: Request, pathname: string): boolean {
   if (request.method !== 'GET') return false;
   if (new URL(request.url).search !== '') return false;
   return factCachePath(pathname);
@@ -48,7 +49,7 @@ function cacheable(request: Request, pathname: string): boolean {
 
 /** A stored body for this path. `x-zo-refresh: 1` deletes it in this data center first. */
 export async function readFactCache(request: Request, pathname: string, stamp?: { hash: string; date: string }): Promise<Response | undefined> {
-  if (!cacheable(request, pathname)) return undefined;
+  if (!factCacheable(request, pathname)) return undefined;
   const cache = defaultCache();
   if (!cache) return undefined;
   const key = factCacheRequest(pathname, new URL(request.url).hostname, stamp);
@@ -63,7 +64,7 @@ export async function readFactCache(request: Request, pathname: string, stamp?: 
 
 /** Store a 200 fact page and mark this response MISS. A failed put still returns the page. */
 export async function storeFactCache(request: Request, pathname: string, response: Response, stamp?: { hash: string; date: string }): Promise<Response> {
-  if (!cacheable(request, pathname) || response.status !== 200) return response;
+  if (!factCacheable(request, pathname) || response.status !== 200) return response;
   if (response.headers.has('set-cookie')) return response;
   if ((response.headers.get('vary') ?? '').trim() === '*') return response;
   const cache = defaultCache();
