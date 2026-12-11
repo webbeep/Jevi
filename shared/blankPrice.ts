@@ -15,6 +15,17 @@ export function blankPriceSentence(text: string): boolean {
   return BLANK_PRICE.some((part) => text.includes(part));
 }
 
+/**
+ * A stored price sentence lost its dollar, or it says checked and names no date.
+ * “costs /seat” and “costs billed monthly, /month” are both incomplete.
+ */
+export function priceSentenceIncomplete(text: string): boolean {
+  if (blankPriceSentence(text)) return true;
+  if (!/\bcosts\b/i.test(text) || !/\bchecked\b/i.test(text)) return false;
+  const dated = /checked\s+[A-Z][a-z]{2}\b/.test(text) || /checked\s+20\d{2}-\d{2}-\d{2}/i.test(text);
+  return !dated;
+}
+
 /** Keep the stored sentence when grounding drops its dollar or its checked date. */
 export function keptPriceText(stored: string, grounded: string): string {
   if (!stored) return grounded;

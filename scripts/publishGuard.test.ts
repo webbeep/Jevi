@@ -1,11 +1,25 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { blankPriceSentence, canPublishText, filledPriceCopy, keptPriceText } from '../shared/blankPrice.ts';
+import { blankPriceSentence, canPublishText, filledPriceCopy, keptPriceText, priceSentenceIncomplete } from '../shared/blankPrice.ts';
 import { applySource, preferStoredPrice, priceReply, type PriceReply } from '../server/priceAnswer.ts';
 import type { PricePage } from '../shared/pricePage.ts';
 
 const monday = 'Monday Basic costs $9/seat/month billed monthly, checked Dec 8, 2026';
 const stripped = 'Monday Basic costs /seat/month billed monthly, checked';
+
+test('a stream that drops the stored amount fails the smoke check', () => {
+  const monday = 'Monday Basic costs /seat/month billed monthly, checked [1]';
+  const notion = 'Notion Plus costs /month billed yearly, checked [1]';
+  const dropbox = 'Dropbox Plus costs /month billed monthly, the earlier offer ended December 8, checked [1]';
+  const acuity = 'Acuity Scheduling Standard costs billed monthly, /month billed yearly, checked';
+  const turso = 'Turso Developer costs /month billed yearly, checked [1]';
+  for (const text of [monday, notion, dropbox, acuity, turso]) {
+    assert.equal(priceSentenceIncomplete(text), true, text);
+  }
+  assert.equal(priceSentenceIncomplete('Monday Basic costs $9/seat/month billed monthly, checked Dec 8, 2026'), false);
+  assert.equal(priceSentenceIncomplete('Notion Plus costs $10/month billed yearly, checked Dec 8, 2026'), false);
+  assert.equal(priceSentenceIncomplete('Dropbox Plus costs $9.99/month billed monthly, the earlier offer ended December 8, checked Dec 11, 2026'), false);
+});
 
 test('a blank amount fails the publish guard', () => {
   assert.equal(blankPriceSentence(stripped), true);

@@ -7,7 +7,7 @@ import { onRequestGet as returnsMarkdown } from '../functions/returns.md.ts';
 import { keptAnswerSlugs } from '../server/publicAnswer.ts';
 import { renderAnswerHtml, renderAnswerMarkdown, renderCitedHtml } from '../shared/publicPage.ts';
 import { figuresIn } from '../shared/ground.ts';
-import { lookupPurchase, purchaseFromQuery, returnAsk, returnDocument, returnFactsFor, returnWindowsMarkdown, unquotedReturnFigures } from '../shared/holidayReturns.ts';
+import { RETURN_FACTS, lookupPurchase, purchaseFromQuery, returnAsk, returnDocument, returnFactsFor, returnWindowsMarkdown, unquotedReturnFigures } from '../shared/holidayReturns.ts';
 
 test('every return figure is in the retailer quote', () => {
   assert.deepEqual(unquotedReturnFigures(), []);
@@ -58,7 +58,7 @@ test('the returns page keeps each fact in its own paragraph and the json-ld matc
   const decode = (value: string) => value.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
   const paragraphs = [...html.matchAll(/<p>(.*?)<\/p>/g)].map((match) => decode(match[1] ?? ''));
   const answers = [...html.matchAll(/"text":"(.*?)"/g)].map((match) => JSON.parse(`"${match[1]}"`) as string);
-  assert.equal(answers.length, 20);
+  assert.equal(answers.length, 25);
   for (const answer of answers) assert.equal(paragraphs.includes(answer), true, answer);
   assert.equal(html.includes('October 1, 2026 through December 31, 2026'), true);
   assert.equal(html.includes('January 31, 2027'), true);
@@ -251,6 +251,31 @@ test('an i-bought page links to the return lookup and keeps a single Macy posses
   assert.match(html, /href="\/price-adjust"/);
   assert.match(markdown, /\[Look up another purchase date\]\(\/returns\)/);
   assert.match(markdown, /\[Price adjustment\]\(\/price-adjust\)/);
+});
+
+test('each retailer has one return-fee line quoted from its own page', () => {
+  const fees = RETURN_FACTS.filter((fact) => fact.part === 'fee');
+  assert.deepEqual(fees.map((fact) => fact.retailer), ['Walmart', 'Amazon', 'Target', "Macy's", 'Best Buy']);
+  for (const fact of fees) {
+    assert.equal(fact.url.startsWith('https://'), true, fact.id);
+    assert.equal(fact.quote.length > 0, true, fact.id);
+    for (const figure of figuresIn(fact.detail)) {
+      assert.equal(fact.quote.toLowerCase().includes(figure.toLowerCase()), true, `${fact.id}:${figure}`);
+    }
+  }
+  assert.match(RETURN_FACTS.find((fact) => fact.id === 'amazon-fee')?.quote ?? '', /Free returns are available at over 10,000 locations/);
+  assert.match(RETURN_FACTS.find((fact) => fact.id === 'macys-fee')?.quote ?? '', /\$9\.99 Return Shipping fee/);
+  assert.match(RETURN_FACTS.find((fact) => fact.id === 'bestbuy-fee')?.quote ?? '', /\$45/);
+  assert.match(RETURN_FACTS.find((fact) => fact.id === 'bestbuy-fee')?.quote ?? '', /15% of item purchase price/);
+  assert.match(RETURN_FACTS.find((fact) => fact.id === 'walmart-fee')?.detail ?? '', /does not state a return fee/);
+  assert.match(RETURN_FACTS.find((fact) => fact.id === 'target-fee')?.detail ?? '', /does not state a return fee/);
+  assert.equal(returnFactsFor('Does Amazon say free returns are available?')[0]?.id, 'amazon-fee');
+  assert.equal(returnFactsFor("What is the Macy's return shipping fee?")[0]?.id, 'macys-fee');
+  assert.equal(returnFactsFor('What is the Best Buy restocking fee on a return?')[0]?.id, 'bestbuy-fee');
+  const window = lookupPurchase('Walmart', '2026-12-15');
+  assert.equal(window?.inside, true);
+  assert.equal(window?.answer.includes('return fee'), false);
+  assert.equal(window?.answer.includes('January 31, 2027'), true);
 });
 
 test('retail and return pages stay listed after newer answers', () => {

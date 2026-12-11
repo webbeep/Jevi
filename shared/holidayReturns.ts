@@ -26,7 +26,10 @@ const BESTBUY_ACTIVE = 'Activatable devices* 14 days';
 const BESTBUY_VERIZON = 'Verizon activatable devices have a 30-day return period for all customers.';
 const BESTBUY_MEMBER = 'Purchases made Oct. 30 - Dec. 3, 2026: Jan. 31, 2027 Purchases on, or after, Dec. 4, 2026: 60 days';
 
-export type ReturnPart = 'purchase' | 'begins' | 'last' | 'exception';
+export type ReturnPart = 'purchase' | 'begins' | 'last' | 'exception' | 'fee';
+
+/** The day the return-fee lines were read from the retailer pages. */
+export const RETURN_FEE_CHECKED = 'Dec 11, 2026';
 
 export interface ReturnFact {
   id: string;
@@ -217,6 +220,51 @@ export const RETURN_FACTS: ReturnFact[] = [
     needle: /my best buy plus|best buy total|60 days|dec\. 4|december 4/,
     detail: 'Best Buy says My Best Buy Plus and My Best Buy Total member purchases made Oct. 30 - Dec. 3, 2026 have a last day of Jan. 31, 2027. Purchases on, or after, Dec. 4, 2026 have 60 days.',
     quote: BESTBUY_MEMBER,
+    url: BESTBUY,
+  },
+  {
+    id: 'walmart-fee',
+    retailer: 'Walmart',
+    part: 'fee',
+    needle: /return fee|restocking fee/,
+    detail: 'Walmart’s holiday page does not state a return fee.',
+    quote: WALMART_QUOTE,
+    url: WALMART,
+  },
+  {
+    id: 'amazon-fee',
+    retailer: 'Amazon',
+    part: 'fee',
+    needle: /free returns|return fee|restocking fee/,
+    detail: 'Amazon’s page says free returns are available at over 10,000 locations, and most need no box or label.',
+    quote: 'Free returns are available at over 10,000 locations, and most need no box or label.',
+    url: AMAZON,
+  },
+  {
+    id: 'target-fee',
+    retailer: 'Target',
+    part: 'fee',
+    needle: /return fee|restocking fee/,
+    detail: 'Target’s holiday page does not state a return fee.',
+    quote: TARGET_PURCHASE,
+    url: TARGET,
+  },
+  {
+    id: 'macys-fee',
+    retailer: "Macy's",
+    part: 'fee',
+    needle: /return shipping|store returns are free|\$9\.99|return fee/,
+    detail: 'Macy’s page says store returns are free. Star Reward members receive free return shipping. Non-Star Reward members are deducted a $9.99 return shipping fee plus tax, where applicable, from the refund.',
+    quote: 'Store returns are free. Star Reward members receive free Return Shipping. Non-Star Reward members will be deducted a $9.99 Return Shipping fee plus tax, where applicable, from your refund.',
+    url: MACYS,
+  },
+  {
+    id: 'bestbuy-fee',
+    retailer: 'Best Buy',
+    part: 'fee',
+    needle: /restocking|returns fee|\$45|return fee/,
+    detail: 'Best Buy’s page lists a $45 returns fee for activatable devices (excluding prepaid phones) and 15% of the item purchase price for drones, digital cameras, camera lenses, camcorders (including action cameras), golf launch monitors, premium scooters, super scooters, mobility scooters, electric wheelchairs, leg and body recovery systems, projectors, projector screens, premium cold tubs, premium saunas, and special-order products. There is no restocking fee if the product is unopened, or if the purchase occurs in AL, CO, HI, IA, MS, OH, OK, SC and where prohibited by law. The restocking fee will be taxed in select states.',
+    quote: 'Activatable devices (excluding prepaid phones) $45. Drones, digital cameras, camera lenses, camcorders (including action cameras), golf launch monitors, premium scooters, super scooters, mobility scooters, electric wheelchairs, leg and body recovery systems, projectors, projector screens, premium cold tubs, premium saunas, and special-order products 15% of item purchase price. There is no restocking fee if the product is unopened, or if the purchase occurs in: AL, CO, HI, IA, MS, OH, OK, SC and where prohibited by law. The restocking fee will be taxed in select states.',
     url: BESTBUY,
   },
 ];
@@ -444,6 +492,7 @@ const PART_LABEL: Record<ReturnPart, string> = {
   begins: 'Return window begins',
   last: 'Last return day',
   exception: 'Exceptions',
+  fee: 'Return fee',
 };
 
 export function returnPartLabel(part: ReturnPart): string {
@@ -456,12 +505,12 @@ export function returnWindowsMarkdown(): string {
   for (const fact of RETURN_FACTS) {
     if (!names.includes(fact.retailer)) names.push(fact.retailer);
   }
-  const parts: ReturnPart[] = ['purchase', 'begins', 'last', 'exception'];
+  const parts: ReturnPart[] = ['purchase', 'begins', 'last', 'exception', 'fee'];
   const articles = names.map((retailer) => {
     const sections = parts.flatMap((part) => {
       const facts = RETURN_FACTS.filter((fact) => fact.retailer === retailer && fact.part === part);
       if (!facts.length) return [];
-      return [`### ${returnPartLabel(part)}`, '', ...facts.map((fact) => fact.detail), ''];
+      return [`### ${returnPartLabel(part)}`, '', ...facts.map((fact) => (fact.part === 'fee' ? `${fact.detail} Checked ${RETURN_FEE_CHECKED}.` : fact.detail)), ''];
     });
     const quotes = distinctQuoteSentences(RETURN_FACTS.filter((fact) => fact.retailer === retailer).map((fact) => fact.quote).join('\n'));
     const url = RETURN_FACTS.find((fact) => fact.retailer === retailer)?.url ?? '';

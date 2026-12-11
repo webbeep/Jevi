@@ -1,13 +1,13 @@
 import { noteReturnLookup, noteReturnNav } from '../server/auth/events';
 import { lookupHeaders, pageCacheHeaders } from '../server/pageCache';
-import { RETURN_FACTS, distinctQuoteSentences, lookupPurchase, returnPartLabel, type ReturnFact, type ReturnPart } from '../shared/holidayReturns';
+import { RETURN_FACTS, RETURN_FEE_CHECKED, distinctQuoteSentences, lookupPurchase, returnPartLabel, type ReturnFact, type ReturnPart } from '../shared/holidayReturns';
 import type { Env } from '../server/util';
 
 function escapeHtml(value: string): string {
   return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-const PARTS: ReturnPart[] = ['purchase', 'begins', 'last', 'exception'];
+const PARTS: ReturnPart[] = ['purchase', 'begins', 'last', 'exception', 'fee'];
 
 function retailers(): string[] {
   const names: string[] = [];
@@ -50,7 +50,9 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const sections = PARTS.flatMap((part) => {
       const facts = factsFor(retailer, part);
       if (!facts.length) return [];
-      const paragraphs = facts.map((fact) => `  <p>${escapeHtml(fact.detail)}</p>`).join('\n');
+      const paragraphs = facts.map((fact) => fact.part === 'fee'
+        ? `  <p>${escapeHtml(fact.detail)}</p>\n  <p class="src">Checked ${escapeHtml(RETURN_FEE_CHECKED)}.</p>`
+        : `  <p>${escapeHtml(fact.detail)}</p>`).join('\n');
       return [`  <h3>${escapeHtml(returnPartLabel(part))}</h3>`, paragraphs];
     }).join('\n');
     const quotes = distinctQuoteSentences(RETURN_FACTS.filter((fact) => fact.retailer === retailer).map((fact) => fact.quote).join('\n'));
