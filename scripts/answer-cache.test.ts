@@ -85,12 +85,12 @@ test('normalizeAnswerQuery collapses case, space, quotes and trailing punctuatio
 
 test('answerCacheUrl includes freshness and a context hash only when context is set', () => {
   const plain = answerCacheUrl({ query: '  Kindle  vs Kobo? ', freshness: 'week' });
-  assert.equal(plain, 'https://answer-cache.zo.internal/v1-e133?q=kindle%20vs%20kobo&f=week');
+  assert.equal(plain, 'https://answer-cache.zo.internal/v1-e134?q=kindle%20vs%20kobo&f=week');
   assert.equal(plain.includes('&c='), false);
   const empty = answerCacheUrl({ query: 'Kindle vs Kobo', freshness: 'any', context: '' });
   assert.equal(empty.includes('&c='), false);
   const withContext = answerCacheUrl({ query: 'Kindle vs Kobo', freshness: 'day', context: 'topic' });
-  assert.equal(withContext, `https://answer-cache.zo.internal/v1-e133?q=kindle%20vs%20kobo&f=day&c=${fnv1a('topic')}`);
+  assert.equal(withContext, `https://answer-cache.zo.internal/v1-e134?q=kindle%20vs%20kobo&f=day&c=${fnv1a('topic')}`);
   assert.equal(fnv1a('topic'), fnv1a('topic'));
   assert.notEqual(fnv1a('topic'), fnv1a('other'));
   assert.match(fnv1a('topic'), /^[0-9a-f]{8}$/);
@@ -199,6 +199,33 @@ test('serveStream stores a miss and replays a normalized hit without calling run
   assert.equal(second.headers.get('X-ZO-Cache'), 'HIT');
   assert.equal(calls, 1);
   assert.equal(await second.text(), body);
+});
+
+test('a cached price sentence with no dollar is not replayed', async () => {
+  const mem = memoryCache();
+  const query = 'How much does Monday Basic cost per seat?';
+  const stripped = 'event: node\ndata: {"node":{"text":"Monday Basic costs /seat/month billed monthly, checked [1]"}}\n\nevent: done\ndata: {"engine":"composed"}\n\n';
+  mem.entries.set(answerCacheUrl({ query, freshness: 'any' }), stripped);
+  let calls = 0;
+  const run = async (send: Send) => {
+    calls += 1;
+    send('node', { index: 0, node: { type: 'text', text: 'Monday Basic costs $9/seat/month billed monthly, checked Dec 8, 2026' } });
+    send('done', { engine: 'composed', ms: 4 });
+  };
+  const res = await serveStream({
+    request: new Request('https://zo.page/api/stream', { method: 'POST' }),
+    env: {},
+    req: search(query),
+    run,
+    waitUntil: mem.waitUntil,
+    cache: mem.cache,
+  });
+  assert.equal(res.headers.get('X-ZO-Cache'), 'MISS');
+  const body = await finish(res, mem.pending);
+  assert.equal(calls, 1);
+  assert.match(body, /\$9/);
+  assert.match(body, /Dec 8, 2026/);
+  assert.equal([...mem.entries.values()][0]?.includes('costs /'), false);
 });
 
 test('the saved answer lives as long as its query stays current', async () => {

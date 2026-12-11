@@ -1,0 +1,697 @@
+[
+  {
+    "id": "airtable-cancel",
+    "question": "How do I cancel Airtable?",
+    "product": "airtable",
+    "procedure": "cancel",
+    "read": "2026-12-06",
+    "sources": [
+      {
+        "url": "https://support.airtable.com/articles/2675548758-creating-canceling-and-deleting-your-airtable-account",
+        "label": "Airtable help",
+        "groups": [
+          {
+            "steps": [
+              "Open your Airtable account page.",
+              "Under \"Workspace settings,\" select the workspace you want to downgrade.",
+              "Click \"Change or cancel plan\".",
+              "Review the listed changes on the confirmation screen, then click \"Continue cancellation\"."
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "airtable-downgrade",
+    "question": "How do I downgrade my Airtable plan?",
+    "product": "airtable",
+    "procedure": "downgrade",
+    "read": "2026-12-06",
+    "sources": [
+      {
+        "url": "https://support.airtable.com/articles/3051898591-upgrading-and-downgrading-your-airtable-workspace-plan",
+        "label": "Airtable help",
+        "groups": [
+          {
+            "steps": [
+              "Open your \"Airtable account overview\".",
+              "Select the workspace with the plan you want to verify from the Workspace settings menu. Your workspace settings page opens detailing your plan type under the under the Workspace plan” section."
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "bitbucket-cancel",
+    "question": "How do I cancel Bitbucket?",
+    "product": "bitbucket",
+    "procedure": "cancel",
+    "read": "2026-12-06",
+    "sources": [
+      {
+        "url": "https://support.atlassian.com/subscriptions-and-billing/docs/cancel-a-subscription/",
+        "label": "Bitbucket help",
+        "groups": [
+          {
+            "steps": [
+              "Go to \"my.atlassian.com\".",
+              "Find the subscription you want to cancel, then select to expand options.",
+              "Select the \"Cancel Subscription\" and follow the prompts to confirm."
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "box-cancel",
+    "question": "How do I cancel Box?",
+    "product": "box",
+    "procedure": "cancel",
+    "read": "2026-12-06",
+    "sources": [
+      {
+        "url": "https://support.box.com/hc/en-us/articles/360043694874-How-To-Cancel-Your-Box-Account-Subscription",
+        "label": "Box help",
+        "groups": [
+          {
+            "steps": [
+              "Click your account avatar in the upper right, and then select \"Account Settings\".",
+              "In the Account Details section, click \"Cancel Account\".",
+              "Complete the survey and click \"Continue\".",
+              "Click \"Permanently Cancel My Account\" to confirm and complete the process."
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "calendly-cancel",
+    "question": "How do I cancel Calendly?",
+    "product": "calendly",
+    "procedure": "cancel",
+    "read": "2026-12-06",
+    "sources": [
+      {
+        "url": "https://calendly.com/help/how-to-cancel-your-calendly-subscription",
+        "label": "Calendly help",
+        "groups": [
+          {
+            "steps": [
+              "Go to the \"Billing page\" in the \"Admin Center\".",
+              "Select \"Change plan\".",
+              "Choose \"Upgrade/Downgrade\".",
+              "From the available options, select the \"Free plan\"."
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "calendly-downgrade",
+    "question": "How do I downgrade Calendly?",
+    "product": "calendly",
+    "procedure": "downgrade",
+    "read": "2026-12-06",
+    "sources": [
+      {
+        "url": "https://calendly.com/help/how-to-cancel-your-calendly-subscription",
+        "label": "Calendly help",
+        "groups": [
+          {
+            "steps": [
+              "Go to the \"Billing page\" in the \"Admin Center\".",
+              "Select \"Change plan\".",
+              "Choose \"Upgrade/Downgrade\".",
+              "From the available options, select the \"Free plan\"."
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "cloudflare-cancel",
+    "question": "How do I cancel Cloudflare?",
+    "product": "cloudflare",
+    "procedure": "cancel",
+    "read": "2026-12-06",
+    "sources": [
+      {
+        "url": "https://developers.cloudflare.com/billing/manage/cancel-subscription/",
+        "label": "Cloudflare help",
+        "groups": [
+          {
+            "steps": [
+              "In the Cloudflare dashboard, go to the Billing page. Go to Billing ↗",
+              "Select \"Subscriptions\".",
+              "Find the subscription you want to cancel and select \"Cancel\".",
+              "Select a reason for cancellation.",
+              "Select \"Confirm\"."
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "cloudflare-downgrade",
+    "question": "How do I downgrade Cloudflare?",
+    "product": "cloudflare",
+    "procedure": "downgrade",
+    "read": "2026-12-06",
+    "sources": [
+      {
+        "url": "https://developers.cloudflare.com/billing/manage/cancel-subscription/",
+        "label": "Cloudflare help",
+        "groups": [
+          {
+            "steps": [
+              "In the Cloudflare dashboard, go to the Billing page. Go to Billing ↗",
+              "Select \"Subscriptions\".",
+              "Select the feature you want to turn off under \"Active Subscriptions\" (Free or Pro customers) or \"Plan Extensions\" (Enterprise customers).",
+              "Follow the product-specific instructions to turn off the feature. The flow may ask you to turn off a switch, select a button, or choose Disable from a drop-down list."
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "confluence-cancel",
+    "question": "How do I cancel Confluence?",
+    "product": "confluence",
+    "procedure": "cancel",
+    "read": "2026-12-06",
+    "sources": [
+      {
+        "url": "https://support.atlassian.com/subscriptions-and-billing/docs/cancel-a-subscription/",
+        "label": "Confluence help",
+        "groups": [
+          {
+            "steps": [
+              "Go to \"my.atlassian.com\".",
+              "Find the subscription you want to cancel, then select to expand options.",
+              "Select the \"Cancel Subscription\" and follow the prompts to confirm."
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "confluence-downgrade",
+    "question": "How do I downgrade Confluence?",
+    "product": "confluence",
+    "procedure": "downgrade",
+    "read": "2026-12-06",
+    "sources": [
+      {
+        "url": "https://support.atlassian.com/confluence-cloud/docs/removing-users-and-downgrading-to-confluence-free/",
+        "label": "Confluence help",
+        "groups": [
+          {
+            "steps": [
+              "Go to \"admin.atlassian.com\" and select the \"billing\" tab.",
+              "Under Products and Apps, look for Confluence and select Manage.",
+              "Under \"Active Subscriptions\", find your Confluence Premium subscription.",
+              "Select \"Change\" and pick \"Free\"."
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "copper-downgrade",
+    "question": "How do I downgrade Copper?",
+    "product": "copper",
+    "procedure": "downgrade",
+    "read": "2026-12-06",
+    "sources": [
+      {
+        "url": "https://support.copper.com/en/articles/8823466-change-subscription-tier",
+        "label": "Copper help",
+        "groups": [
+          {
+            "steps": [
+              "To upgrade your subscription, go to Settings > Billing in the Copper web app. There, you will see options to change your plan type and number of seats.",
+              "If you don't see the option you're looking for, feel free to use the in-app chat icon to get in touch with our team."
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "dropbox-team-downgrade",
+    "question": "How do I downgrade a Dropbox team plan?",
+    "product": "dropbox",
+    "procedure": "downgrade",
+    "read": "2026-12-06",
+    "sources": [
+      {
+        "url": "https://help.dropbox.com/plans/downgrade-team-plan?fallback=true",
+        "label": "Dropbox help",
+        "groups": [
+          {
+            "steps": [
+              "Log in to dropbox.com with your admin credentials.",
+              "Click \"Admin console\" in the left sidebar.",
+              "Click \"Billing\".",
+              "Under \"Products\", click \"Manage licenses\".",
+              "Enter the new total number of licenses you want your team to have.",
+              "Click \"Remove licenses\"."
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "figma-plugin-cancel",
+    "question": "How do I cancel a Figma Community plugin subscription?",
+    "product": "figma",
+    "procedure": "cancel",
+    "read": "2026-12-06",
+    "sources": [
+      {
+        "url": "https://help.figma.com/hc/en-us/articles/29316602010775-Cancel-or-renew-a-Community-plugin-subscription",
+        "label": "Figma help",
+        "groups": [
+          {
+            "steps": [
+              "Review your purchase history",
+              "From the \"file browser\", select your avatar in the top-right corner to open the account menu.",
+              "Click \"Settings\".",
+              "Select the \"Community\" tab.",
+              "Under Community purchases, locate the subscription you want to manage.",
+              "From the dropdown, select \"Manage subscription\"."
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "figma-downgrade",
+    "question": "How do I downgrade my Figma plan?",
+    "product": "figma",
+    "procedure": "downgrade",
+    "read": "2026-12-06",
+    "sources": [
+      {
+        "url": "https://help.figma.com/hc/en-us/articles/360046216313-Upgrade-or-downgrade-your-plan",
+        "label": "Figma help",
+        "groups": [
+          {
+            "steps": [
+              "Click \"Admin\".",
+              "Select the \"Settings\" tab.",
+              "In the \"Plan\" section, click \"Cancel plan\"."
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "freshsales-cancel",
+    "question": "How do I cancel Freshsales?",
+    "product": "freshsales",
+    "procedure": "cancel",
+    "read": "2026-12-06",
+    "sources": [
+      {
+        "url": "https://crmsupport.freshworks.com/support/solutions/articles/50000001619-how-to-cancel-your-subscription",
+        "label": "Freshsales help",
+        "groups": [
+          {
+            "steps": [
+              "1) Login to freshmarketer and click on settings -> Plans and Billing",
+              "2) In the next page select Manage Subscription",
+              "Technical Support Don't see what you're looking for? Just drop us a mail",
+              "Did you find it helpful? Yes No"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "freshsales-downgrade",
+    "question": "How do I downgrade Freshsales?",
+    "product": "freshsales",
+    "procedure": "downgrade",
+    "read": "2026-12-06",
+    "sources": [
+      {
+        "url": "https://crmsupport.freshworks.com/support/solutions/articles/50000002463-how-to-upgrade-or-downgrade-my-plan",
+        "label": "Freshsales help",
+        "groups": [
+          {
+            "steps": [
+              "Go to Admin Settings > Account Settings > Plans and Billing.",
+              "In the Manage plan page appears, click on Change plan.",
+              "Click Buy Plan under the plan of your choice.",
+              "Click Update Subscription. If you are downgrading, you will receive a pop-up message that shows the features and add-ons that you will lose on downgrade. Click Confirm Plan Switch."
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "front-cancel",
+    "question": "How do I cancel Front?",
+    "product": "front",
+    "procedure": "cancel",
+    "read": "2026-12-06",
+    "sources": [
+      {
+        "url": "https://help.front.com/en/articles/2190",
+        "label": "Front help",
+        "groups": [
+          {
+            "steps": [
+              "Click the gear icon and navigate to your company settings. Select Billing in the sidebar, then select Upcoming plan at renewal.",
+              "See this FAQ if you can't access the Billing tab.",
+              "Click Cancel plan.",
+              "You will see a confirmation page with a summary of your account that you will be canceling. Review the items, check the box to acknowledge, and click Confirm.",
+              "Select a reason for canceling, then click Cancel Plan."
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "front-downgrade",
+    "question": "How do I downgrade Front?",
+    "product": "front",
+    "procedure": "downgrade",
+    "read": "2026-12-06",
+    "sources": [
+      {
+        "url": "https://help.front.com/en/articles/2191",
+        "label": "Front help",
+        "groups": [
+          {
+            "steps": [
+              "Click the gear icon, navigate to the company settings tab, then select Billing. You can also use the search bar in settings to navigate to the Billing tab.",
+              "By default, you'll see your current subscription information in the Current plan tab. This includes active and inactive add-ons.",
+              "If you would like to review or update your renewal plan, select the Upcoming plan at renewal tab. Information regarding your subscription at time of renewal can be found here."
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "gitlab-cancel",
+    "question": "How do I cancel GitLab?",
+    "product": "gitlab",
+    "procedure": "cancel",
+    "read": "2026-12-06",
+    "sources": [
+      {
+        "url": "https://docs.gitlab.com/subscriptions/manage_subscription/",
+        "label": "GitLab help",
+        "groups": [
+          {
+            "steps": [
+              "Sign in to the \"Customers Portal\".",
+              "Go to the \"Subscriptions & purchases\" page.",
+              "By the relevant subscription, select \"Subscription actions\" ( ellipsis_v) > \"Cancel subscription\".",
+              "Select \"Cancel subscription\".",
+              "By the relevant subscription, select \"Subscription actions\" ( ellipsis_v) > \"Turn on auto-renew\"."
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "grammarly-downgrade",
+    "question": "How do I downgrade Grammarly?",
+    "product": "grammarly",
+    "procedure": "downgrade",
+    "read": "2026-12-06",
+    "sources": [
+      {
+        "url": "https://support.grammarly.com/hc/en-us/articles/360054000152-Change-your-subscription-settings",
+        "label": "Grammarly help",
+        "groups": [
+          {
+            "steps": [
+              "Go to the \"Subscription\" page.",
+              "In the \"Plan\" section, click \"Update plan\".",
+              "In the window that opens, choose your preferred subscription and click \"Continue\".",
+              "On the next page, click \"Update plan\" to save the changes."
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "helpscout-cancel",
+    "question": "How do I cancel Help Scout?",
+    "product": "helpscout",
+    "procedure": "cancel",
+    "read": "2026-12-06",
+    "sources": [
+      {
+        "url": "https://docs.helpscout.com/article/473-cancel-your-help-scout-account",
+        "label": "Help Scout help",
+        "groups": [
+          {
+            "steps": [
+              "Click your avatar or initials in the right corner of the right corner of the top navigation menu, then select \"Your Plan\".",
+              "We're sorry to see you go! Only the Account Owner can cancel the account, and if you're sure you want to cancel, please remember that there's no turning back — the account will be terminated immediately.",
+              "As soon as you click \"Permanently Delete My Account\", your account will be inaccessible.",
+              "If you do not see the Delete account link on this page, scroll back to the top and look for the link to \"Manage your plan\", then on that page scroll down to find \"Delete account\".",
+              "🚨 Your account is not canceled until you click \"Permanently Delete My Account\" on this screen."
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "hubspot-cancel",
+    "question": "How do I cancel HubSpot?",
+    "product": "hubspot",
+    "procedure": "cancel",
+    "read": "2026-12-06",
+    "sources": [
+      {
+        "url": "https://knowledge.hubspot.com/account/how-do-i-cancel-my-hubspot-account",
+        "label": "HubSpot help",
+        "groups": [
+          {
+            "steps": [
+              "In your HubSpot account, click your \"account name\" in the top right corner, then click \"Account & Billing\".",
+              "Click the \"Subscriptions\" tab.",
+              "In the Auto-Renewal Terms section, click \"Cancel auto-renewal\".",
+              "Select which \"products\" you want to cancel. To cancel all subscriptions, select all products. Make sure to review the \"list of features that'll be affected\" when you cancel a subscription.",
+              "Click \"Next\".",
+              "Select a \"cancellation reason\"."
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "intercom-cancel",
+    "question": "How do I cancel Intercom?",
+    "product": "intercom",
+    "procedure": "cancel",
+    "read": "2026-12-06",
+    "sources": [
+      {
+        "url": "https://www.intercom.com/help/en/articles/9088378-how-to-cancel-your-subscription",
+        "label": "Intercom help",
+        "groups": [
+          {
+            "steps": [
+              "Log in to your Intercom workspace.",
+              "Navigate to \"Settings > Subscription > Billing\".",
+              "Select \"Payment details\" at the top.",
+              "Scroll down and click on Cancel subscription."
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "intercom-downgrade",
+    "question": "How do I downgrade Intercom?",
+    "product": "intercom",
+    "procedure": "downgrade",
+    "read": "2026-12-06",
+    "sources": [
+      {
+        "url": "https://www.intercom.com/help/en/articles/8344189-how-to-manage-your-subscription",
+        "label": "Intercom help",
+        "groups": [
+          {
+            "steps": [
+              "Navigate to \"Settings > Workspace > Teammates\".",
+              "Hover over the teammate’s name and click \"Edit\".",
+              "Select \"Remove Teammate\". You may be prompted to reassign their conversations or leave them unassigned. Any unassigned messages will move to the Unassigned inbox, and conversation history will remain accessible."
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "klaviyo-cancel",
+    "question": "How do I cancel Klaviyo?",
+    "product": "klaviyo",
+    "procedure": "cancel",
+    "read": "2026-12-06",
+    "sources": [
+      {
+        "url": "https://help.klaviyo.com/hc/en-us/articles/1260805595309",
+        "label": "Klaviyo help",
+        "groups": [
+          {
+            "steps": [
+              "Open the account menu and select \"Billing\".",
+              "On the \"Overview\" tab, click \"Cancel plan\".",
+              "Select the plan(s) you want to cancel. If you want to cancel your account, select \"Cancel all plans\".",
+              "Click \"Continue\".",
+              "Select a reason, choose an option in the \"Reason\" dropdown, then click \"Continue\".",
+              "Select when you want your plan to end: \"At the end of my billing cycle\" (recommended). Campaigns and flows will continue to send until the date listed as the last day of this billing cycle."
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "mailchimp-cancel",
+    "question": "How do I cancel Mailchimp?",
+    "product": "mailchimp",
+    "procedure": "cancel",
+    "read": "2026-12-06",
+    "sources": [
+      {
+        "url": "https://mailchimp.com/help/close-an-account/",
+        "label": "Mailchimp help",
+        "groups": [
+          {
+            "steps": [
+              "Click your profile icon and choose \"Account & billing\" or \"Account\", depending on your user type.",
+              "Click the \"Settings\" drop-down, and choose \"Manage my plan\".",
+              "Click \"Delete my account\".",
+              "click \"Continue to delete\".",
+              "Confirm your password and enter DELETE in the confirmation fields.",
+              "Click \"Permanently delete\" to delete your Mailchimp account."
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "mailchimp-downgrade",
+    "question": "How do I downgrade my Mailchimp plan?",
+    "product": "mailchimp",
+    "procedure": "downgrade",
+    "read": "2026-12-06",
+    "sources": [
+      {
+        "url": "https://mailchimp.com/help/change-or-pause-your-pricing-plan/",
+        "label": "Mailchimp help",
+        "groups": [
+          {
+            "steps": [
+              "Click your profile icon and choose \"Account\".",
+              "Click the \"Billing\" drop-down and choose \"Monthly plans or credits\".",
+              "In the \"Marketing Plan\" section, click \"Change Plan\".",
+              "Choose your plan and select your contact limit from the \"contact amount\" drop-down.",
+              "Click \"Downgrade\".",
+              "Review your downgrade."
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "meet-cancel",
+    "question": "How do I cancel Google Meet?",
+    "product": "meet",
+    "procedure": "cancel",
+    "read": "2026-12-06",
+    "sources": [
+      {
+        "url": "https://support.google.com/google-workspace-individual/answer/10758208?hl=en",
+        "label": "Google Meet help",
+        "groups": [
+          {
+            "steps": [
+              "On your computer, go to \"manage your account\".",
+              "Under \"Upcoming Payment,\" click \"Cancel subscription\".",
+              "Click \"Finalize cancellation\"."
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "netflix-downgrade",
+    "question": "How do I downgrade Netflix?",
+    "product": "netflix",
+    "procedure": "downgrade",
+    "read": "2026-12-06",
+    "sources": [
+      {
+        "url": "https://help.netflix.com/en/node/22",
+        "label": "Netflix help",
+        "groups": [
+          {
+            "steps": [
+              "Go to the \"Change Plan\" page in a browser. You may need to sign in if you haven't already.",
+              "Choose the plan you'd like, then select Continue or Update. If you don't have the option to change your plan, see \"Can't change plan\" below.",
+              "Tap or click Confirm Change or Confirm.",
+              "A Kids profile is active when you go to the Change Plan page. See \"How to switch profiles\" to change to a different one."
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "pipedrive-cancel",
+    "question": "How do I cancel Pipedrive?",
+    "product": "pipedrive",
+    "procedure": "cancel",
+    "read": "2026-12-06",
+    "sources": [
+      {
+        "url": "https://support.pipedrive.com/en/article/how-can-i-cancel-my-paid-pipedrive-account",
+        "label": "Pipedrive help",
+        "groups": [
+          {
+            "steps": [
+              "The first step lets you review the data in your account and the features it comes with.",
+              "Then, click \"“Continue to cancel”\".",
+              "Click \"“Chat now”\" and you‘ll be redirected to our help chat, with the reason you chose for cancelling your account pre-filled in the text box."
+            ]
+          }
+        ]
+      }
+    ]
+  }
+]
