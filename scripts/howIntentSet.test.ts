@@ -5,7 +5,7 @@ import { onRequestGet as priceAdjust } from '../functions/price-adjust.ts';
 import { onRequestGet as returns } from '../functions/returns.ts';
 import { routeHow } from '../server/howMatch.ts';
 import { OFFICIAL_DECK } from '../server/officialDeckData.ts';
-import { staticFactPaths } from '../shared/staticPages.ts';
+import { visitorCacheable } from '../server/pageCache.ts';
 
 const FORBIDDEN = [
   'cancel netflix',
@@ -69,15 +69,17 @@ test('the how-intent set is thirty new stored cards', () => {
   }
 });
 
-test('static pages are excluded and dated lookups stay on the function', async () => {
-  const routes = JSON.parse(readFileSync(new URL('../public/_routes.json', import.meta.url), 'utf8')) as { include: string[]; exclude: string[] };
-  for (const path of staticFactPaths()) assert.equal(routes.exclude.includes(path), true, path);
+test('dated lookups stay on the function and are not cached', async () => {
+  const routes = JSON.parse(readFileSync(new URL('../public/_routes.json', import.meta.url), 'utf8')) as { include: string[]; exclude?: string[] };
   assert.equal(routes.include.includes('/returns'), true);
   assert.equal(routes.include.includes('/price-adjust'), true);
-  assert.equal(routes.exclude.includes('/returns'), false);
-  assert.equal(routes.exclude.includes('/price-adjust'), false);
   assert.equal(routes.include.includes('/a/*'), true);
-  assert.ok(routes.include.length + routes.exclude.length <= 100);
+  assert.equal((routes.exclude ?? []).includes('/returns'), false);
+  assert.equal(visitorCacheable(new Request('https://zo.fyi/a/what-does-squarespace-basic-cost-now-b941b126')), true);
+  assert.equal(visitorCacheable(new Request('https://zo.fyi/returns')), true);
+  assert.equal(visitorCacheable(new Request('https://zo.fyi/returns?retailer=Target&date=2026-12-01')), false);
+  assert.equal(visitorCacheable(new Request('https://zo.fyi/price-adjust?retailer=Walmart&date=2026-11-20')), false);
+  assert.equal(visitorCacheable(new Request('https://zo.fyi/api/stream')), false);
   const bare = await returns({ request: new Request('https://zo.fyi/returns') } as Parameters<typeof returns>[0]);
   assert.equal(bare.headers.get('cache-control'), 'public, max-age=60, must-revalidate');
   const lookup = await returns({ request: new Request('https://zo.fyi/returns?retailer=Target&date=2026-12-01') } as Parameters<typeof returns>[0]);

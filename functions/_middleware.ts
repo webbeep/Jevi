@@ -6,6 +6,7 @@ import { isCrawler } from '../shared/crawler';
 import { crawlerName, referrerClass } from '../shared/pricePage';
 import { noteDataFetch } from '../server/dataAccess';
 import { readFactCache, storeFactCache } from '../server/factCache';
+import { readVisitorCache, storeVisitorCache } from '../server/pageCache';
 import { questionStampForPath } from '../shared/questionPage';
 import { landingPath, landingSubject, noteCrawler, notePathHit, notePriceLanding } from '../server/pricePages';
 import type { Env } from '../server/util';
@@ -16,9 +17,12 @@ export const onRequest: PagesFunction<Env> = async (context) => {
     url.hostname = 'zo.fyi';
     return Response.redirect(url.toString(), 301);
   }
+  const sha = context.env?.CF_PAGES_COMMIT_SHA;
+  const edgeHit = await readVisitorCache(context.request, sha);
   const stamp = questionStampForPath(url.pathname);
-  const hit = await readFactCache(context.request, url.pathname, stamp);
+  const hit = edgeHit ?? await readFactCache(context.request, url.pathname, stamp);
   const response = hit ?? await storeFactCache(context.request, url.pathname, await context.next(), stamp);
+  if (!edgeHit) storeVisitorCache(context.request, response, sha, context.waitUntil?.bind(context));
   const ua = context.request.headers.get('user-agent');
   const bot = crawlerName(ua);
   const path = landingPath(url.pathname);
