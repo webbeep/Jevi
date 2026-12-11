@@ -665,6 +665,21 @@ export default function App() {
               </form>
               </div>
               <HomeShelf signedIn={auth.enabled && auth.signedIn} onSearch={startSearch} onOpenSaved={openSaved} />
+              <footer className="mt-10 text-center text-[13px] leading-snug text-muted-foreground">
+                <a href="/about">About</a>
+                {' · '}
+                <a href="/free-ai-search/">Free AI search</a>
+                {' · '}
+                <a href="/google-ai-mode-alternative/">Google AI Mode alternative</a>
+                {' · '}
+                <a href="/returns">Returns</a>
+                {' · '}
+                <a href="/how">How to</a>
+                {' · '}
+                <a href="/privacy">Privacy</a>
+                {' · '}
+                <a href="/terms">Terms</a>
+              </footer>
             </main>
             {showOnboarding && <OnboardingCard onDone={finishOnboarding} />}
           </>

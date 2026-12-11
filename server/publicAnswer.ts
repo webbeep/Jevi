@@ -1,7 +1,10 @@
 import { d1 } from './auth/env';
 import type { Env } from './util';
 import { packHistorySources, type HistorySource } from '../shared/historyCard';
+import { canPublishText } from '../shared/blankPrice';
 import { isFollowupSlug, publicAnswerFromFrames, shareCardFromFrames, type PublicAnswer, type ShareCard } from '../shared/publicPage';
+import { retailAsk } from '../shared/retailDeals';
+import { returnAsk } from '../shared/holidayReturns';
 import type { AnswerCard } from '../shared/card';
 
 export interface StoredAnswer extends PublicAnswer {
@@ -39,7 +42,7 @@ function parseShare(raw: string | null | undefined): ShareCard | undefined {
 export async function savePublicAnswer(env: Env, query: string, frames: readonly string[], slug?: string): Promise<void> {
   const db = d1(env);
   const page = publicAnswerFromFrames(query, frames, slug);
-  if (!db || !page) return;
+  if (!db || !page || !canPublishText(page.body, page.description)) return;
   const share = shareCardFromFrames(query, frames);
   const cardJson = share ? encodeShare(share) : null;
   const at = new Date().toISOString();
@@ -93,4 +96,45 @@ export async function listPublicAnswers(env: Env, limit = 50): Promise<{ slug: s
   // Shared follow-ups are pages for one conversation, not answers to list.
   const out = await db.prepare('SELECT slug, title FROM public_answers ORDER BY updated_at DESC LIMIT ?1').bind(limit * 3).all<{ slug: string; title: string }>();
   return (out.results ?? []).filter((row) => !isFollowupSlug(row.slug)).slice(0, limit);
+}
+
+interface ListedAnswer {
+  slug: string;
+  query: string;
+  title: string;
+}
+
+/** Recent pages, plus retail and return pages that would otherwise age out of that window. */
+export function keptAnswerSlugs(rows: readonly ListedAnswer[], limit = 50): { slug: string; title: string }[] {
+  const open = rows.filter((row) => !isFollowupSlug(row.slug));
+  const recent = open.slice(0, limit);
+  const kept = open.filter((row) => retailAsk(row.query) || returnAsk(row.query));
+  const seen = new Set<string>();
+  const merged: { slug: string; title: string }[] = [];
+  for (const row of [...kept, ...recent]) {
+    if (seen.has(row.slug)) continue;
+    seen.add(row.slug);
+    merged.push({ slug: row.slug, title: row.title });
+  }
+  return merged;
+}
+
+export async function listRetailQueries(env: Env): Promise<{ slug: string; query: string }[]> {
+  const db = d1(env);
+  if (!db) return [];
+  const out = await db
+    .prepare('SELECT slug, query FROM public_answers ORDER BY updated_at DESC LIMIT ?1')
+    .bind(400)
+    .all<{ slug: string; query: string }>();
+  return (out.results ?? []).filter((row) => row.query && retailAsk(row.query) && !isFollowupSlug(row.slug));
+}
+
+export async function listSitemapAnswers(env: Env, limit = 50): Promise<{ slug: string; title: string }[]> {
+  const db = d1(env);
+  if (!db) return [];
+  const out = await db
+    .prepare('SELECT slug, query, title FROM public_answers ORDER BY updated_at DESC LIMIT ?1')
+    .bind(Math.max(limit * 8, 400))
+    .all<ListedAnswer>();
+  return keptAnswerSlugs(out.results ?? [], limit);
 }
