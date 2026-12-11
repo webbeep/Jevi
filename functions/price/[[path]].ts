@@ -1,4 +1,4 @@
-import { basisLines, billingViews, heroLine, priceJsonLd, priceMarkdown, pricePhrase, checkedLabel } from '../../shared/pricePage';
+import { billingViews, planSentence, priceJsonLd, priceMarkdown, pricePhrase, checkedLabel, type BillingView, type PricePage } from '../../shared/pricePage';
 import { plainVendorUrl, vendorClickScript, vendorHost } from '../../shared/vendorLink';
 import { isGonePrice, listPricePages, loadPricePage } from '../../server/pricePages';
 import { vendorsNamed } from '../../server/vendorCatalog';
@@ -19,11 +19,12 @@ function cancelLink(product: string): string {
   return `<a href="/cancel/${escapeHtml(id)}">How to cancel</a> · `;
 }
 
-function vendorGo(slug: string, vendorUrl: string): string {
+function vendorGo(slug: string, vendorUrl: string, issuer: boolean): string {
   const href = plainVendorUrl(vendorUrl);
   const host = vendorHost(vendorUrl);
   if (!href || !host) return '';
-  return `<p class="go"><a id="go-vendor" href="${escapeHtml(href)}" rel="nofollow noopener" target="_blank">Go to vendor</a></p>${vendorClickScript(slug, host)}`;
+  const label = issuer ? 'Go to issuer' : 'Go to vendor';
+  return `<p class="go"><a id="go-vendor" href="${escapeHtml(href)}" rel="nofollow noopener" target="_blank">${label}</a></p>${vendorClickScript(slug, host, issuer ? 'cards' : 'price')}`;
 }
 
 export const onRequestGet: PagesFunction<Env> = async ({ request, env, params }) => {
@@ -41,15 +42,20 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env, params })
       headers: { 'cache-control': 'public, max-age=300', 'x-robots-tag': 'noindex' },
     });
   }
+  const pages = await listPricePages(env);
+  const view = billingViews(pages).find((item) => item.slugs.includes(page.slug));
+  const sentence = view ? planSentence(view) : `${pricePhrase(page)}, checked ${checkedLabel(page.checked)}`;
   if (markdown) {
-    return new Response(priceMarkdown(page), {
+    const body = view
+      ? `# ${view.product} ${view.plan}\n\n${sentence}\n\n${page.card ? 'Issuer' : 'Vendor'}: ${page.vendorUrl}\n`
+      : priceMarkdown(page);
+    return new Response(body, {
       headers: { 'content-type': 'text/markdown; charset=utf-8', 'cache-control': 'public, max-age=600' },
     });
   }
-  const pages = await listPricePages(env);
-  const view = billingViews(pages).find((item) => item.slugs.includes(page.slug));
-  const fields = (view ? basisLines(view) : [pricePhrase(page)]).map((line) => `<p>${escapeHtml(line)}</p>`).join('\n  ');
-  const line = `${fields}\n  <p><a href="${escapeHtml(page.vendorUrl)}">vendor page</a>, checked ${escapeHtml(checkedLabel(page.checked))}</p>`;
+  const line = page.card
+    ? `<p>${escapeHtml(sentence)}</p>`
+    : `<p>${escapeHtml(sentence)}</p>\n  <p><a href="${escapeHtml(page.vendorUrl)}">vendor page</a></p>`;
   const title = `${page.product} ${page.plan}`;
   const html = `<!doctype html>
 <html lang="en">
@@ -57,9 +63,9 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env, params })
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(title)}</title>
-<meta name="description" content="${escapeHtml(heroLine(page))}">
+<meta name="description" content="${escapeHtml(sentence)}">
 <link rel="canonical" href="${origin}/price/${escapeHtml(page.slug)}">
-<script type="application/ld+json">${priceJsonLd(page)}</script>
+<script type="application/ld+json">${priceJsonLd(view ?? viewFor(page))}</script>
 <style>
   body { margin: 0; background: #f6f5f2; color: #1c1b19; font: 17px/1.45 ui-sans-serif, system-ui, sans-serif; }
   main { max-width: 720px; margin: 0 auto; padding: 48px 20px; }
@@ -72,10 +78,9 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env, params })
 </head>
 <body>
 <main>
-  <p>${escapeHtml(page.product)} ${escapeHtml(page.plan)}</p>
   ${line}
-  ${vendorGo(page.slug, page.vendorUrl)}
-  <p class="foot">${cancelLink(page.product)}<a href="/data">Price data</a> · <a href="/check">Check a price</a></p>
+  ${vendorGo(page.slug, page.vendorUrl, Boolean(page.card))}
+  <p class="foot">${cancelLink(page.product)}<a href="/seats">Team cost</a> · <a href="/cards">Card fees</a> · <a href="/cards#foreign-transaction-fees">Foreign transaction fees</a> · <a href="/cards#purchase-intro-apr">Purchase intro APR</a> · <a href="/traps">Price traps</a> · <a href="/changes">Price changes</a> · <a href="/data">Price data</a> · <a href="/check">Check a price</a></p>
 </main>
 </body>
 </html>`;
@@ -84,9 +89,28 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env, params })
   });
 };
 
+function viewFor(page: PricePage): BillingView {
+  const annual = /\bannual\b/i.test(page.plan);
+  return {
+    product: page.product,
+    plan: page.plan.replace(/\s+annual$/i, '').trim(),
+    vendorUrl: page.vendorUrl,
+    checked: page.checked,
+    changed: page.changed,
+    each: page.each,
+    extra: page.extra,
+    slugs: [page.slug],
+    card: page.card,
+    ...(page.period === 'month' && annual ? { yearlyPerMonth: page.amount } : {}),
+    ...(page.period === 'month' && !annual ? { monthly: page.amount } : {}),
+    ...(page.period === 'year' ? { yearlyTotal: page.amount } : {}),
+    ...(page.period === 'once' ? { once: page.amount } : {}),
+  };
+}
+
 async function index(origin: string, env: Env): Promise<Response> {
   const pages = await listPricePages(env);
-  const rows = pages.map((page) => `<li><a href="${origin}/price/${escapeHtml(page.slug)}">${escapeHtml(page.product)} ${escapeHtml(page.plan)}</a></li>`).join('\n');
+  const rows = billingViews(pages).map((view) => `<li><a href="${origin}/price/${escapeHtml(view.slugs[0] ?? '')}">${escapeHtml(planSentence(view))}</a></li>`).join('\n');
   const html = `<!doctype html>
 <html lang="en">
 <head>
@@ -105,7 +129,7 @@ async function index(origin: string, env: Env): Promise<Response> {
 <main>
   <h1>Prices</h1>
   <ul>${rows}</ul>
-  <p class="foot"><a href="/data">Price data</a> · <a href="/check">Check a price</a></p>
+  <p class="foot"><a href="/seats">Team cost</a> · <a href="/cards">Card fees</a> · <a href="/cards#foreign-transaction-fees">Foreign transaction fees</a> · <a href="/cards#purchase-intro-apr">Purchase intro APR</a> · <a href="/traps">Price traps</a> · <a href="/changes">Price changes</a> · <a href="/data">Price data</a> · <a href="/check">Check a price</a></p>
 </main>
 </body>
 </html>`;
