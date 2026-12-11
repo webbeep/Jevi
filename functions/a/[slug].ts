@@ -1,6 +1,7 @@
 import { isFollowupSlug, renderAnswerHtml, renderAnswerMarkdown, renderCitedHtml, renderCitedMarkdown } from '../../shared/publicPage';
 import { retailAsk, retailDocument, retailFactBySlug, retailTwinMap } from '../../shared/retailDeals';
 import { returnAsk, returnDocument } from '../../shared/holidayReturns';
+import { costNowBySlug } from '../../shared/costNow';
 import { listRetailQueries, loadPublicAnswer } from '../../server/publicAnswer';
 import type { Env } from '../../server/util';
 
@@ -40,7 +41,8 @@ export const onRequestGet: PagesFunction<AssetEnv> = async ({ params, env, reque
   const page = await loadPublicAnswer(env, slug).catch(() => undefined);
   const cited = (page && retailAsk(page.query) ? retailDocument(page.query) : undefined)
     ?? (page && returnAsk(page.query) ? returnDocument(page.query) : undefined)
-    ?? retailFactBySlug(slug);
+    ?? retailFactBySlug(slug)
+    ?? costNowBySlug(slug);
   const citedPage = cited ? { ...cited, slug } : undefined;
   if (markdown) {
     if (citedPage) {

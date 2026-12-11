@@ -19,6 +19,8 @@ import { PROMO_CHECKED, promoAsk, promoQuote } from '../shared/promoWindow';
 import { fnv1a, normalizeAnswerQuery } from '../shared/answerKey';
 import { RETAIL_CHECKED, retailAnswerLine, retailAsk, retailQuote } from '../shared/retailDeals';
 import { RETURN_CHECKED, purchaseFromQuery, returnAsk, returnQuote } from '../shared/holidayReturns';
+import { ADJUST_CHECKED, priceAdjustFromQuery } from '../shared/priceAdjust';
+import { COST_CHECKED, costNowFromQuery } from '../shared/costNow';
 import { sourceStamp, type SourceStamp } from '../shared/sourceStamp';
 import { edgeAnswerStale, readEdgeAnswer, writeEdgeAnswer } from './edgeAnswer';
 import { groundAnswer } from '../shared/ground';
@@ -449,6 +451,33 @@ export async function serveVerifiedPrice(
     };
     const stamp = catalogStamp(quote.url, RETAIL_CHECKED, quote.snapshot, `${quote.sentence}\n${line}`);
     return emitCatalog(send, query, reply, started, `deal:${quote.id}:${fnv1a(normalizeAnswerQuery(query))}`, stamp, quote.snapshot);
+  }
+  const adjusted = priceAdjustFromQuery(query);
+  if (adjusted) {
+    const reply: PriceReply = {
+      product: adjusted.retailer,
+      plan: adjusted.retailer,
+      caption: adjusted.answer,
+      url: adjusted.url,
+      source: adjusted.url,
+      heading: query.trim(),
+    };
+    const stamp = catalogStamp(adjusted.url, ADJUST_CHECKED, adjusted.quote, adjusted.answer);
+    return emitCatalog(send, query, reply, started, `adjust:${adjusted.retailer}:${adjusted.date}`, stamp, adjusted.quote);
+  }
+  const costNow = costNowFromQuery(query);
+  if (costNow) {
+    const snapshot = `${costNow.quote}\nChecked ${COST_CHECKED}.`;
+    const reply: PriceReply = {
+      product: costNow.product,
+      plan: costNow.plan,
+      caption: costNow.answer,
+      url: costNow.url,
+      source: costNow.url,
+      heading: query.trim(),
+    };
+    const stamp = catalogStamp(costNow.url, COST_CHECKED, snapshot, costNow.answer);
+    return emitCatalog(send, query, reply, started, `cost:${costNow.id}`, stamp, snapshot);
   }
   const purchase = purchaseFromQuery(query);
   if (purchase) {

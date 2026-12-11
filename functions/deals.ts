@@ -54,7 +54,7 @@ export const onRequestGet: PagesFunction = async ({ request }) => {
   <h1>Retail sales</h1>
   <p class="lead">The sale price, the reference price in the page's own words, and the dates the page states.</p>
   ${articles}
-  <p class="foot"><a href="/deals.md">Markdown</a> · <a href="/deals.rss">RSS</a> · <a href="/promos">Promo windows</a> · <a href="/returns">Returns</a> · <a href="/llms.txt">llms.txt</a></p>
+  <p class="foot"><a href="/deals.md">Markdown</a> · <a href="/deals.rss">RSS</a> · <a href="/promos">Promo windows</a> · <a href="/returns">Returns</a> · <a href="/price-adjust">Price adjustment</a> · <a href="/llms.txt">llms.txt</a></p>
 </main>
 <script>document.querySelectorAll('a[data-deal]').forEach(function(a){a.addEventListener('click',function(){var b=JSON.stringify({name:'deals_outbound',props:{host:a.getAttribute('data-deal')||''}});if(navigator.sendBeacon)navigator.sendBeacon('/api/events',new Blob([b],{type:'application/json'}));});});</script>
 </body>

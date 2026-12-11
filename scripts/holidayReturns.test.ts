@@ -248,7 +248,9 @@ test('an i-bought page links to the return lookup and keeps a single Macy posses
   assert.match(html, /https:\/\/www\.macys\.com\/customer-service\/articles\/macys-holiday-2026-return-policy/);
   assert.match(markdown, /https:\/\/www\.macys\.com\/customer-service\/articles\/macys-holiday-2026-return-policy/);
   assert.match(html, /href="\/returns"/);
+  assert.match(html, /href="\/price-adjust"/);
   assert.match(markdown, /\[Look up another purchase date\]\(\/returns\)/);
+  assert.match(markdown, /\[Price adjustment\]\(\/price-adjust\)/);
 });
 
 test('retail and return pages stay listed after newer answers', () => {

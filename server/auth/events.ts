@@ -152,6 +152,23 @@ export async function noteReturnLookup(env: Env, request: Request, retailer: str
     .run();
 }
 
+const ADJUST_RETAILERS = new Set(['walmart', 'amazon', 'target', 'macys', 'bestbuy']);
+
+/** A server-rendered price-adjustment lookup. Bench traffic is not a person. The date, the price, and the question stay out. */
+export async function notePriceAdjustLookup(env: Env, request: Request, retailer: string): Promise<void> {
+  const ua = request.headers.get('user-agent') ?? '';
+  if (request.headers.get('x-zo-bench') || ua.startsWith('zo-')) return;
+  const key = retailer.toLowerCase().replace(/[^a-z]/g, '');
+  if (!ADJUST_RETAILERS.has(key)) return;
+  const db = d1(env);
+  if (!db) return;
+  const kind = isCrawler(ua) ? 'crawler' : 'human';
+  await db
+    .prepare(`INSERT INTO events (id, name, props_json, created_at, subject_key) VALUES (?1, ?2, ?3, ?4, ?5)`)
+    .bind(crypto.randomUUID(), 'price_adjust_lookup', JSON.stringify({ retailer: key, kind }), new Date().toISOString(), null)
+    .run();
+}
+
 const NAV_WHERE = { '/': 'home', '/deals': 'deals' } as const;
 
 /** A click from the homepage, the deals page, or an "I bought" answer. Bench traffic is not a person. The question stays out. */

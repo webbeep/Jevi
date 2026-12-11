@@ -328,13 +328,13 @@ export function renderCitedHtml(page: CitedAnswer, origin: string): string {
     <p>${esc(answer)}</p>
     <blockquote>${esc(quote)}</blockquote>
     <p class="src"><a href="${esc(page.url)}">${esc(page.url)}</a></p>
-${boughtDatePage(page.question, page.slug) ? '    <p><a href="/returns">Look up another purchase date</a></p>\n' : ''}  </main>
+${boughtDatePage(page.question, page.slug) ? '    <p><a href="/returns">Look up another purchase date</a> · <a href="/price-adjust">Price adjustment</a></p>\n' : ''}  </main>
 </body>
 </html>`;
 }
 
 export function renderCitedMarkdown(page: CitedAnswer): string {
-  const link = boughtDatePage(page.question, page.slug) ? ['', '[Look up another purchase date](/returns)'] : [];
+  const link = boughtDatePage(page.question, page.slug) ? ['', '[Look up another purchase date](/returns)', '[Price adjustment](/price-adjust)'] : [];
   return [`# ${page.question}`, '', repairPossessive(page.answer), '', `> ${repairPossessive(page.quote)}`, '', page.url, ...link, ''].join('\n');
 }
 
@@ -343,7 +343,7 @@ export function renderAnswerMarkdown(page: PublicAnswer): string {
   const lines = visibleAnswerLines(page.body);
   const heading = answerHeading(page);
   const ask = heading === page.query ? [] : [page.query, ''];
-  const link = boughtDatePage(page.query, page.slug) ? ['', '[Look up another purchase date](/returns)'] : [];
+  const link = boughtDatePage(page.query, page.slug) ? ['', '[Look up another purchase date](/returns)', '[Price adjustment](/price-adjust)'] : [];
   return [`# ${heading}`, '', ...ask, ...lines, ...link, ''].join('\n');
 }
 
@@ -406,7 +406,7 @@ export function renderAnswerHtml(page: PublicAnswer, origin: string): string {
   <main>
     <h1>${esc(heading)}</h1>
 ${ask}${paragraphs}
-${boughtDatePage(page.query, page.slug) ? '    <p><a href="/returns">Look up another purchase date</a></p>\n' : ''}  </main>
+${boughtDatePage(page.query, page.slug) ? '    <p><a href="/returns">Look up another purchase date</a> · <a href="/price-adjust">Price adjustment</a></p>\n' : ''}  </main>
 </body>
 </html>`;
 }
