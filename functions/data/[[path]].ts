@@ -6,7 +6,7 @@ import type { Env } from '../../server/util';
 export const onRequestGet: PagesFunction<Env> = async ({ request, params, env }) => {
   const raw = params.path;
   const path = Array.isArray(raw) ? raw.join('/') : typeof raw === 'string' ? raw : '';
-  const pages = await listPricePages(env);
+  const pages = (await listPricePages(env)).filter((page) => !page.card?.unpriced);
   if (!path) {
     const sent = new URL(request.url).searchParams.get('sent') === '1';
     return new Response(dataPageHtml(pages, sent), {
