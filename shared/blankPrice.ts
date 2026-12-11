@@ -40,9 +40,15 @@ export function filledPriceCopy(
 ): { body: string; description: string } | undefined {
   if (!blankPriceSentence(body) && !blankPriceSentence(description)) return undefined;
   const next = sentence && /\$\d/.test(sentence) && !blankPriceSentence(sentence) ? sentence : 'The price is not stored.';
-  const lines = body.split('\n');
-  lines[0] = withCite(lines[0] ?? '', next);
-  return { body: lines.join('\n'), description: withCite(description, next) };
+  const seen = new Set<string>();
+  const lines: string[] = [];
+  for (const line of body.split('\n')) {
+    const replaced = blankPriceSentence(line) ? withCite(line, next) : line;
+    if (seen.has(replaced)) continue;
+    seen.add(replaced);
+    lines.push(replaced);
+  }
+  return { body: lines.join('\n'), description: blankPriceSentence(description) ? withCite(description, next) : description };
 }
 
 export function canPublishText(body: string, description: string): boolean {

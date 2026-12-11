@@ -44,6 +44,10 @@ test('a stripped page is filled from the stored sentence and keeps its cite', ()
   assert.equal(filledPriceCopy(monday, monday, monday), undefined);
   const missing = filledPriceCopy(body, description, undefined);
   assert.equal(missing?.body.startsWith('The price is not stored.'), true);
+  const stacked = filledPriceCopy('$30\nStandard, billed monthly\nDocuSign Standard costs billed monthly, checked\nDocuSign Standard costs billed monthly, checked', 'DocuSign Standard costs billed monthly, checked', 'DocuSign Standard costs $30/month billed monthly, checked Dec 11, 2026');
+  assert.equal(stacked?.body, '$30\nStandard, billed monthly\nDocuSign Standard costs $30/month billed monthly, checked Dec 11, 2026');
+  assert.equal(blankPriceSentence(stacked?.body ?? ''), false);
+  assert.match(stacked?.description ?? '', /\$30/);
 });
 
 test('beehiiv Lite and Pro use the stored tier, and Pro is not the Free plan', () => {
