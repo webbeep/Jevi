@@ -59,15 +59,16 @@ export function howGap(slug: string): boolean {
   return Boolean(knownProcedure(slug));
 }
 
-function shell(title: string, canonical: string, body: string): string {
+function shell(title: string, body: string, head: { canonical?: string; robots?: string } = {}): string {
+  const canonical = head.canonical ? `<link rel="canonical" href="${escapeHtml(head.canonical)}">\n` : '';
+  const robots = head.robots ? `<meta name="robots" content="${escapeHtml(head.robots)}">\n` : '';
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(title)}</title>
-<link rel="canonical" href="${escapeHtml(canonical)}">
-<style>
+${canonical}${robots}<style>
   body { margin: 0; background: #f6f5f2; color: #1c1b19; font: 17px/1.45 ui-sans-serif, system-ui, sans-serif; }
   main { max-width: 720px; margin: 0 auto; padding: 48px 20px 64px; }
   h1 { font-size: 22px; font-weight: 560; margin: 0; }
@@ -94,23 +95,34 @@ function stepsHtml(card: DeckCard): string {
 }
 
 function linksHtml(card: DeckCard): string {
-  return card.sources.map((source) => `<p><a href="${escapeHtml(source.url)}" rel="nofollow noopener">${escapeHtml(source.label || `${card.name} help`)}</a></p>`).join('\n');
+  return card.sources.map((source) => `<p><a href="${escapeHtml(source.url)}" rel="nofollow noopener" data-how-source>${escapeHtml(source.label || `${card.name} help`)}</a></p>`).join('\n');
 }
 
-/** The stored card, with the same steps and the same help URL on /how and /cancel. */
+const SOURCE_BEACON = '<script>document.querySelectorAll("a[data-how-source]").forEach(function(a){a.addEventListener("click",function(){if(navigator.sendBeacon)navigator.sendBeacon("/api/how-source");});});</script>';
+
+/** The stored card. The help URL, the steps, and the read date stay. */
 export function renderHowCard(card: DeckCard, canonical: string): string {
   const stamp = readStamp(new Date(`${card.read}T00:00:00Z`));
   const body = `  <h1>${escapeHtml(card.title)}</h1>
   <p class="quiet">from ${escapeHtml(card.name)} help · read ${escapeHtml(stamp)}</p>
   ${linksHtml(card)}
-  ${stepsHtml(card)}`;
-  return shell(card.title, canonical, body);
+  ${stepsHtml(card)}
+  <p class="quiet"><a href="/how">How to</a></p>
+  ${SOURCE_BEACON}`;
+  return shell(card.title, body, { canonical });
 }
 
 export function renderHowGap(canonical: string): string {
   const body = `  <h1>Steps are not stored</h1>
   <p>${escapeHtml(HOW_GAP)}</p>`;
-  return shell('Steps are not stored', canonical, body);
+  return shell('Steps are not stored', body, { canonical });
+}
+
+/** An empty cancel page. It is not a second canonical copy of a how page. */
+export function renderCancelGap(): string {
+  const body = `  <h1>Steps are not stored</h1>
+  <p>${escapeHtml(HOW_GAP)}</p>`;
+  return shell('Steps are not stored', body, { robots: 'noindex' });
 }
 
 export function renderHowIndex(origin: string): string {
@@ -127,5 +139,5 @@ export function renderHowIndex(origin: string): string {
   const body = `  <h1>How to</h1>
   <p class="quiet">Steps quoted from the product's help page.</p>
 ${sections}`;
-  return shell('How to', `${origin}/how`, body);
+  return shell('How to', body, { canonical: `${origin}/how` });
 }

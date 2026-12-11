@@ -1,7 +1,6 @@
 import { listRetailQueries, listSitemapAnswers } from '../server/publicAnswer';
 import { listPricePages } from '../server/pricePages';
 import { OFFICIAL_DECK } from '../server/officialDeckData';
-import { vendorsNamed } from '../server/vendorCatalog';
 import { billingViews, splitViews, trapSlug } from '../shared/pricePage';
 import { seatVendors } from '../shared/seatMath';
 import { askedPages } from '../shared/questionPage';
@@ -27,7 +26,6 @@ export const onRequestGet: PagesFunction<Env> = async ({ env, request }) => {
     ...costNowPages().flatMap((page) => [`${origin}/a/${page.slug}`, `${origin}/a/${page.slug}.md`]),
     ...prices.flatMap((page) => [`${origin}/price/${page.slug}`, `${origin}/price/${page.slug}.md`]),
     ...splitViews(billingViews(prices)).map((view) => `${origin}/traps/${trapSlug(view)}`),
-    ...[...new Set(prices.flatMap((page) => vendorsNamed(page.product).map((vendor) => vendor.id)))].map((id) => `${origin}/cancel/${id}`),
     ...OFFICIAL_DECK.map((card) => `${origin}/how/${card.product}-${card.procedure}`),
   ];
   const body = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((loc) => `  <url><loc>${loc.replace(/&/g, '&amp;')}</loc></url>`).join('\n')}\n</urlset>\n`;

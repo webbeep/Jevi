@@ -1,8 +1,8 @@
-import { howCard, renderHowCard, renderHowGap } from '../../server/howPage';
+import { howCard, renderCancelGap } from '../../server/howPage';
 import { VENDOR_PAGES } from '../../server/vendorCatalog';
 import type { Env } from '../../server/util';
 
-/** The stored cancel card for this product, or a line that the steps are not stored. */
+/** A stored cancel card lives on its how page. An empty page is not indexed. */
 export const onRequestGet: PagesFunction<Env> = async ({ params, request }) => {
   const raw = params.path;
   const slug = (Array.isArray(raw) ? raw.join('/') : typeof raw === 'string' ? raw : '').toLowerCase();
@@ -11,10 +11,14 @@ export const onRequestGet: PagesFunction<Env> = async ({ params, request }) => {
     return new Response('Not found', { status: 404, headers: { 'cache-control': 'public, max-age=300', 'x-robots-tag': 'noindex' } });
   }
   const origin = new URL(request.url).origin;
-  const canonical = `${origin}/cancel/${vendor.id}`;
-  const card = howCard(`${vendor.id}-cancel`);
-  const html = card ? renderHowCard(card, canonical) : renderHowGap(canonical);
-  return new Response(html, {
-    headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=600' },
+  if (howCard(`${vendor.id}-cancel`)) {
+    return Response.redirect(`${origin}/how/${vendor.id}-cancel`, 301);
+  }
+  return new Response(renderCancelGap(), {
+    headers: {
+      'content-type': 'text/html; charset=utf-8',
+      'cache-control': 'public, max-age=300',
+      'x-robots-tag': 'noindex',
+    },
   });
 };

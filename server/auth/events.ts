@@ -194,3 +194,26 @@ export async function noteReturnNav(env: Env, request: Request): Promise<void> {
     .bind(crypto.randomUUID(), 'returns_nav', JSON.stringify({ where, kind }), new Date().toISOString(), null)
     .run();
 }
+
+/** A click on the vendor help link from a stored how page. Bench traffic is not a person. The question stays out. */
+export async function noteHowSource(env: Env, request: Request): Promise<void> {
+  const ua = request.headers.get('user-agent') ?? '';
+  if (request.headers.get('x-zo-bench') || ua.startsWith('zo-')) return;
+  const referer = request.headers.get('referer');
+  if (!referer) return;
+  let from: URL;
+  try {
+    from = new URL(referer);
+  } catch {
+    return;
+  }
+  if (from.origin !== new URL(request.url).origin) return;
+  if (!/^\/how\/[a-z0-9-]{1,140}$/.test(from.pathname)) return;
+  const db = d1(env);
+  if (!db) return;
+  const kind = isCrawler(ua) ? 'crawler' : 'human';
+  await db
+    .prepare(`INSERT INTO events (id, name, props_json, created_at, subject_key) VALUES (?1, ?2, ?3, ?4, ?5)`)
+    .bind(crypto.randomUUID(), 'how_source_outbound', JSON.stringify({ kind }), new Date().toISOString(), null)
+    .run();
+}
