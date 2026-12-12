@@ -8,7 +8,7 @@ import { onRequestGet as returnsMarkdown } from '../functions/returns.md.ts';
 import { keptAnswerSlugs } from '../server/publicAnswer.ts';
 import { renderAnswerHtml, renderAnswerMarkdown, renderCitedHtml, renderCitedMarkdown } from '../shared/publicPage.ts';
 import { figuresIn } from '../shared/ground.ts';
-import { RETURN_FACTS, lookupPurchase, purchaseFromQuery, returnAsk, returnCalendarEvents, returnCalendarIcs, returnDocument, returnFactsFor, returnWindowsMarkdown, unquotedReturnFigures } from '../shared/holidayReturns.ts';
+import { LOFTIE_RETURN, RETURN_FACTS, loftieReturnAsk, lookupPurchase, purchaseFromQuery, returnAsk, returnCalendarEvents, returnCalendarIcs, returnDocument, returnFactsFor, returnWindowsMarkdown, unquotedReturnFigures } from '../shared/holidayReturns.ts';
 
 test('every return figure is in the retailer quote', () => {
   assert.deepEqual(unquotedReturnFigures(), []);
@@ -274,6 +274,43 @@ test('the five return-topic pages link /returns and keep the stored sentence', (
     assert.equal(html.includes(doc.url), true, row.slug);
     assert.equal(markdown.includes(doc.url), true, row.slug);
   }
+});
+
+test('the Amazon Apple page links /returns and keeps the stored sentence', () => {
+  const query = 'Through what date does Amazon accept holiday returns of Apple products?';
+  const doc = returnDocument(query);
+  assert.ok(doc);
+  assert.equal(doc.quote.includes('January 15, 2027'), true);
+  const page = { ...doc, slug: 'through-what-date-does-amazon-accept-holiday-ret-a673e212' };
+  const html = renderCitedHtml(page, 'https://zo.fyi');
+  const markdown = renderCitedMarkdown(page);
+  assert.match(html, /href="\/returns"/);
+  assert.match(markdown, /\[Look up another purchase date\]\(\/returns\)/);
+  assert.equal(html.includes('href="/price-adjust"'), false);
+  assert.equal(markdown.includes(doc.answer), true);
+  assert.equal(html.includes(doc.url), true);
+});
+
+test('Loftie holiday returns cite loftie.com and stay off the retailer calendar', async () => {
+  assert.equal(loftieReturnAsk("What is Loftie's holiday return policy?"), true);
+  assert.equal(loftieReturnAsk('What is the Lofta holiday return policy?'), false);
+  assert.equal(loftieReturnAsk('What is the Lottie Holiday return policy?'), false);
+  const htmlRes = await onRequestGet({ request: new Request('https://zo.fyi/returns'), params: {} } as Parameters<typeof onRequestGet>[0]);
+  const html = await htmlRes.text();
+  const markdown = returnWindowsMarkdown();
+  for (const page of [html, markdown]) {
+    assert.equal(page.includes(LOFTIE_RETURN.quote), true);
+    assert.equal(page.includes('https://loftie.com/'), true);
+    assert.equal(page.includes('Dec 12, 2026'), true);
+    assert.equal(page.includes('lottieholiday.com'), false);
+    assert.equal(page.includes('lofta.com'), false);
+    assert.equal(page.includes('loftystyle.com'), false);
+    assert.equal(page.toLowerCase().includes('10 business days'), false);
+    assert.equal(page.toLowerCase().includes('support documentation'), false);
+  }
+  assert.equal(returnCalendarIcs().includes('loftie.com'), false);
+  const fees = RETURN_FACTS.filter((fact) => fact.part === 'fee').map((fact) => fact.detail);
+  assert.equal(fees.some((line) => /loftie/i.test(line)), false);
 });
 
 test('each retailer has one return-fee line quoted from its own page', () => {

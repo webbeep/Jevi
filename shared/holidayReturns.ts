@@ -3,6 +3,20 @@ import { figuresIn } from './ground';
 /** Read on 2026-12-10 from the retailer page. A date or fee is stored only when that page states it. */
 export const RETURN_CHECKED = '2026-12-10';
 
+/** Read on 2026-12-12 from the Loftie homepage. The date is that sentence. */
+export const LOFTIE_RETURN_CHECKED = 'Dec 12, 2026';
+
+export const LOFTIE_RETURN = {
+  quote: 'Extended holiday returns: holiday orders can be returned through January 31, 2027',
+  url: 'https://loftie.com/',
+  detail: 'Loftie says holiday orders can be returned through January 31, 2027.',
+} as const;
+
+/** A Loftie return question. A lookalike name is not Loftie. */
+export function loftieReturnAsk(query: string): boolean {
+  return /\bloftie\b/i.test(query) && /\breturns?\b/i.test(query);
+}
+
 const WALMART = 'https://corporate.walmart.com/askwalmart/what-is-walmarts-holiday-return-policy';
 const AMAZON = 'https://www.aboutamazon.com/news/retail/amazon-holiday-return-policy';
 const TARGET = 'https://www.target.com/help/articles/holiday-help/holiday-help-faqs';
@@ -516,12 +530,25 @@ export function returnWindowsMarkdown(): string {
     const url = RETURN_FACTS.find((fact) => fact.retailer === retailer)?.url ?? '';
     return [`## ${retailer}`, '', ...sections, ...quotes.map((quote) => `> ${quote}`), '', url].join('\n');
   });
+  const loftie = [
+    '## Loftie',
+    '',
+    `> ${LOFTIE_RETURN.quote}`,
+    '',
+    LOFTIE_RETURN.detail,
+    '',
+    `Checked ${LOFTIE_RETURN_CHECKED}.`,
+    '',
+    LOFTIE_RETURN.url,
+  ].join('\n');
   return [
     '# Holiday return windows',
     '',
     'The purchase window, the last return day, and the product exceptions each retailer page states.',
     '',
     articles.join('\n\n'),
+    '',
+    loftie,
     '',
     '[Retail sales](/deals)',
     '',

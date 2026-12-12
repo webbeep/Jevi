@@ -18,7 +18,7 @@ import { JAN_CHECKED, jan2027Ask, jan2027Quote } from '../shared/jan2027';
 import { PROMO_CHECKED, promoAsk, promoQuote } from '../shared/promoWindow';
 import { fnv1a, normalizeAnswerQuery } from '../shared/answerKey';
 import { RETAIL_CHECKED, retailAnswerLine, retailAsk, retailQuote } from '../shared/retailDeals';
-import { RETURN_CHECKED, purchaseFromQuery, returnAsk, returnQuote } from '../shared/holidayReturns';
+import { LOFTIE_RETURN, RETURN_CHECKED, loftieReturnAsk, purchaseFromQuery, returnAsk, returnQuote } from '../shared/holidayReturns';
 import { ADJUST_CHECKED, priceAdjustFromQuery } from '../shared/priceAdjust';
 import { COST_CHECKED, costNowFromQuery } from '../shared/costNow';
 import { sourceStamp, type SourceStamp } from '../shared/sourceStamp';
@@ -515,6 +515,18 @@ export async function serveVerifiedPrice(
     };
     const stamp = catalogStamp(purchase.url, RETURN_CHECKED, purchase.quote, purchase.answer);
     return emitCatalog(send, query, reply, started, `retdate:${purchase.retailer}:${purchase.date}`, stamp, purchase.quote);
+  }
+  if (loftieReturnAsk(query)) {
+    const reply: PriceReply = {
+      product: 'Loftie',
+      plan: 'Loftie',
+      caption: LOFTIE_RETURN.detail,
+      url: LOFTIE_RETURN.url,
+      source: LOFTIE_RETURN.url,
+      heading: query.trim(),
+    };
+    const stamp = catalogStamp(LOFTIE_RETURN.url, '2026-12-12', LOFTIE_RETURN.quote, LOFTIE_RETURN.detail);
+    return emitCatalog(send, query, reply, started, 'return:loftie', stamp, LOFTIE_RETURN.quote);
   }
   if (returnAsk(query)) {
     const quote = returnQuote(query);

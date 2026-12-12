@@ -48,6 +48,42 @@ export function figuresIn(text: string): string[] {
   return found;
 }
 
+/** A stored quote is one line. A checked-date line is not part of that quote. */
+const STORED_LINE = 900;
+
+function storedLines(snapshot: string): string[] {
+  return snapshot.split(/\n+/).map(collapse).filter((line) => line && !/^checked\b/i.test(line));
+}
+
+/** A catalog snapshot is stored quote lines. A fetched page has a longer line and keeps a window. */
+function usesStoredLines(snapshot: string): boolean {
+  const lines = storedLines(snapshot);
+  return lines.length > 0 && lines.every((line) => line.length <= STORED_LINE);
+}
+
+/**
+ * The stored blockquote that contains the figure.
+ * A long live page has no short line, so the caller keeps a window instead.
+ */
+export function storedQuote(snapshot: string, figure: string): string | undefined {
+  if (!usesStoredLines(snapshot)) return undefined;
+  if (!figure) return undefined;
+  const hits = storedLines(snapshot).filter((line) => (
+    line.length <= STORED_LINE && line.toLowerCase().includes(figure.toLowerCase())
+  ));
+  if (!hits.length) return undefined;
+  hits.sort((left, right) => left.length - right.length);
+  return hits[0];
+}
+
+/** The figure is on the page only as a checked date, so the answer keeps it and does not quote it. */
+function checkedFigure(snapshot: string, figure: string): boolean {
+  if (!figure) return false;
+  const lines = snapshot.split(/\n+/).map(collapse).filter(Boolean);
+  const hits = lines.filter((line) => line.toLowerCase().includes(figure.toLowerCase()));
+  return hits.length > 0 && hits.every((line) => /^checked\b/i.test(line));
+}
+
 /** A short slice of the page that contains the figure. Undefined when the page does not. */
 export function quoteAround(snapshot: string, figure: string): string | undefined {
   const plain = collapse(snapshot);
@@ -94,7 +130,8 @@ export function groundAnswer(text: string, hero: string | undefined, snapshot: s
   const dropped: string[] = [];
   const quotes: FigureQuote[] = [];
   for (const figure of figuresIn(`${hero ?? ''} ${text}`)) {
-    const quote = quoteAround(plain, figure);
+    if (checkedFigure(snapshot, figure)) continue;
+    const quote = storedQuote(snapshot, figure) ?? quoteAround(plain, figure);
     if (!quote) {
       dropped.push(figure);
       next = dropFigure(next, figure);

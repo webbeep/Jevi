@@ -26,6 +26,39 @@ test('a figure stays only when the page contains it, with that slice as the quot
   }
 });
 
+test('a stored blockquote is the quoted span, and the checked date stays outside it', () => {
+  const squarespace = 'Publish your personal or business website with the essentials. $25/mo';
+  const basic = groundAnswer(
+    'Squarespace lists Basic at $25/mo. Checked 2026-12-11.',
+    undefined,
+    `${squarespace}\nChecked 2026-12-11.`,
+  );
+  assert.equal(basic.text.includes(`“${squarespace}”`), true);
+  assert.equal(basic.text.includes('“Checked'), false);
+  assert.match(basic.text, /Checked 2026-12-11/);
+  const apple = 'Apple-branded products purchased during this period have a slightly shorter window, with returns accepted through January 15, 2027.';
+  const amazon = groundAnswer(
+    'Amazon says Apple-branded products purchased during this period have returns accepted through January 15, 2027.',
+    undefined,
+    apple,
+  );
+  const spans = [...amazon.text.matchAll(/“([^”]*)”/g)].map((match) => match[1]);
+  assert.deepEqual(spans, [apple]);
+  const walmart = 'Most eligible items purchased in a Walmart store or on Walmart.com from October 1, 2026 through December 31, 2026 qualify for an extended holiday return period through January 31, 2027.';
+  const bought = groundAnswer('Walmart says eligible items can be returned through January 31, 2027.', undefined, walmart);
+  const boughtSpans = [...bought.text.matchAll(/“([^”]*)”/g)].map((match) => match[1]);
+  assert.deepEqual(boughtSpans, [walmart]);
+});
+
+test('a long page keeps a window around the figure', () => {
+  const page = `${'word '.repeat(200)}$8.99 ${'tail '.repeat(200)}`;
+  const grounded = groundAnswer('The price is $8.99.', undefined, page);
+  const spans = [...grounded.text.matchAll(/“([^”]*)”/g)].map((match) => match[1]);
+  assert.equal(spans.length, 1);
+  assert.ok((spans[0]?.length ?? 0) < 200);
+  assert.equal(spans[0]?.includes('$8.99'), true);
+});
+
 test('a missing figure is dropped and not given a quote', () => {
   const grounded = groundAnswer('The fee is $4.50.', '$4.50', 'The listed price is $8.99.');
   assert.deepEqual(grounded.dropped, ['$4.50']);

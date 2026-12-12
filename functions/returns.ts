@@ -1,6 +1,6 @@
 import { noteReturnLookup, noteReturnNav } from '../server/auth/events';
 import { lookupHeaders, pageCacheHeaders } from '../server/pageCache';
-import { RETURN_FACTS, RETURN_FEE_CHECKED, distinctQuoteSentences, lookupPurchase, returnPartLabel, type ReturnFact, type ReturnPart } from '../shared/holidayReturns';
+import { LOFTIE_RETURN, LOFTIE_RETURN_CHECKED, RETURN_FACTS, RETURN_FEE_CHECKED, distinctQuoteSentences, lookupPurchase, returnPartLabel, type ReturnFact, type ReturnPart } from '../shared/holidayReturns';
 import type { Env } from '../server/util';
 
 function escapeHtml(value: string): string {
@@ -65,6 +65,13 @@ ${blocks}
   <p class="src"><a href="${escapeHtml(url)}">${escapeHtml(url)}</a></p>
 </article>`;
   }).join('\n');
+  const loftie = `<article>
+  <h2>Loftie</h2>
+  <blockquote>${escapeHtml(LOFTIE_RETURN.quote)}</blockquote>
+  <p>${escapeHtml(LOFTIE_RETURN.detail)}</p>
+  <p class="src"><a href="${escapeHtml(LOFTIE_RETURN.url)}">${escapeHtml(LOFTIE_RETURN.url)}</a></p>
+  <p class="src">Checked ${escapeHtml(LOFTIE_RETURN_CHECKED)}.</p>
+</article>`;
   const options = retailers().map((name) => `<option${name === retailer ? ' selected' : ''}>${escapeHtml(name)}</option>`).join('');
   const quotes = lookup ? distinctQuoteSentences(lookup.quote) : [];
   const result = lookup ? `<section>
@@ -114,6 +121,7 @@ ${quotes.map((quote) => `  <blockquote>${escapeHtml(quote)}</blockquote>`).join(
   </form>
   ${result}
   ${articles}
+  ${loftie}
   <p class="foot"><a href="/returns.md">Markdown</a> · <a href="/returns.ics">Calendar</a> · <a href="/price-adjust">Price adjustment</a> · <a href="/deals">Retail sales</a> · <a href="/llms.txt">llms.txt</a></p>
 </main>
 </body>

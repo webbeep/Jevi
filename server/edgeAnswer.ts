@@ -7,7 +7,7 @@
 
 import { sameStamp, type SourceStamp } from '../shared/sourceStamp';
 
-export const EDGE_ANSWER_EPOCH = '37';
+export const EDGE_ANSWER_EPOCH = '38';
 
 export interface EdgeCache {
   match(req: Request): Promise<Response | undefined>;

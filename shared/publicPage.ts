@@ -65,6 +65,7 @@ const RETURN_TOPIC_SLUGS = [
   'what-return-period-does-best-buy-state-for-holid-',
   'what-return-window-does-macy-s-state-for-items-s-',
   'when-does-target-say-the-holiday-return-window-b-',
+  'through-what-date-does-amazon-accept-holiday-ret-',
 ] as const;
 
 function returnTopicPage(slug: string): boolean {
