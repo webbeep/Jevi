@@ -12,7 +12,7 @@ import { chainAsk, chainQuote, CHAIN_CHECKED } from '../shared/superseded';
 import { deskAsk, deskQuote, DESK_CHECKED } from '../shared/desk72';
 import { freshAsk, freshMissing, freshQuote, FRESH_CHECKED } from '../shared/fresh2027';
 import { postageAsk, postageMissing, postageQuote, HOLIDAY_PAGE } from '../shared/postage';
-import { SHIP_BY_ANSWER, SHIP_BY_CHECKED, SHIP_BY_PAGE, SHIP_BY_QUOTE, shipByAsk } from '../shared/shipBy';
+import { SHIP_BY_CHECKED, SHIP_BY_PAGE, SHIP_BY_QUOTE, shipByAnswer, shipByAsk, shipByService } from '../shared/shipBy';
 import { planAsk, planQuote, PLAN_CHECKED } from '../shared/planPrice';
 import { usps2027Ask, usps2027Quote, USPS_2027_CHECKED } from '../shared/usps2027';
 import { JAN_CHECKED, jan2027Ask, jan2027Quote } from '../shared/jan2027';
@@ -658,16 +658,17 @@ export async function serveVerifiedPrice(
     return emitCatalog(send, query, reply, started, `fresh:${quote.id}`, stamp, quote.sentence);
   }
   if (shipByAsk(query)) {
+    const answer = shipByAnswer(query);
     const reply: PriceReply = {
       product: 'USPS',
       plan: 'Holiday ship-by',
-      caption: SHIP_BY_ANSWER,
+      caption: answer,
       url: SHIP_BY_PAGE,
       source: SHIP_BY_PAGE,
       heading: query.trim(),
     };
-    const stamp = catalogStamp(SHIP_BY_PAGE, SHIP_BY_CHECKED, SHIP_BY_QUOTE, SHIP_BY_ANSWER);
-    return emitCatalog(send, query, reply, started, 'shipby:christmas', stamp, SHIP_BY_QUOTE);
+    const stamp = catalogStamp(SHIP_BY_PAGE, SHIP_BY_CHECKED, SHIP_BY_QUOTE, answer);
+    return emitCatalog(send, query, reply, started, `shipby:${shipByService(query) ?? 'christmas'}`, stamp, SHIP_BY_QUOTE);
   }
   if (postageAsk(query)) {
     const quote = postageQuote(query);

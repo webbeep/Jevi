@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { onRequestGet } from '../functions/ship-by.ts';
 import { postageAsk } from '../shared/postage.ts';
-import { SHIP_BY_ANSWER, SHIP_BY_PAGE, shipByAsk } from '../shared/shipBy.ts';
+import { SHIP_BY_ANSWER, SHIP_BY_PAGE, shipByAnswer, shipByAsk } from '../shared/shipBy.ts';
 
 test('a USPS holiday deadline uses the stored send-by dates', () => {
   const questions = [
@@ -20,6 +20,16 @@ test('a USPS holiday deadline uses the stored send-by dates', () => {
   assert.equal(SHIP_BY_ANSWER.includes('not in the checked list'), false);
   assert.equal(shipByAsk('How much is a USPS Priority Mail flat rate envelope?'), false);
   assert.equal(postageAsk('How much is a USPS Priority Mail flat rate envelope?'), true);
+  assert.equal(shipByAsk('usps priority mail send by date for christmas'), true);
+  assert.equal(shipByAnswer('usps priority mail send by date for christmas').startsWith('Friday, Dec. 18'), true);
+  assert.equal(shipByAnswer('Priority Mail holiday deadline USPS 2026').startsWith('Friday, Dec. 18'), true);
+  const latest = shipByAnswer('latest date to mail a package to arrive before Christmas USPS');
+  assert.equal(latest.startsWith('Thursday, Dec. 17'), true);
+  assert.equal(latest.includes('Friday, Dec. 18'), true);
+  assert.equal(latest.includes('Saturday, Dec. 19'), true);
+  assert.equal(shipByAnswer('What is the last day to ship a Christmas package with USPS in 2026?'), SHIP_BY_ANSWER);
+  assert.equal(postageAsk('How much is a one-ounce USPS stamped letter?'), true);
+  assert.equal(shipByAsk('How much is a one-ounce USPS stamped letter?'), false);
 });
 
 test('the ship-by page lists the contiguous dates and stays on the sitemap', async () => {

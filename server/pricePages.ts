@@ -116,6 +116,7 @@ export async function pagesFromVendor(vendor: VendorPage, html: string, checked:
   const named = new Set<string>();
   const keep = (page: PricePage | undefined) => {
     if (!page || seen.has(page.slug)) return;
+    if (vendor.id === 'spotify' && (page.amount === 0 || /^(menu|usa|view|view all|cancel)$/i.test(page.plan))) return;
     seen.add(page.slug);
     out.push(page);
   };
@@ -203,7 +204,10 @@ export async function pagesFromVendor(vendor: VendorPage, html: string, checked:
     const base = page.plan.replace(/\s+annual$/i, '').toLowerCase();
     return !annotated.some((other) => other.plan.replace(/\s+annual$/i, '').toLowerCase() === base && other.amount < page.amount);
   });
-  return settlePrices(priced);
+  const plans = vendor.id === 'spotify'
+    ? priced.filter((page) => page.amount !== 0 && !/^(menu|usa|view|view all|cancel)$/i.test(page.plan))
+    : priced;
+  return settlePrices(plans);
 }
 
 const SKIP_PLAN = new Set(['starting', 'select', 'save', 'monthly', 'annual', 'yearly', 'price', 'plan', 'popular', 'for', 'email', 'month', 'the', 'and', 'with', 'new', 'get', 'try', 'usd', 'per', 'user', 'regular']);

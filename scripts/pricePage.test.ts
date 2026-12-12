@@ -110,3 +110,20 @@ test('crawler and referrer names stay short', () => {
     checked: '2026-12-06',
   }), /\$8\.75 \/ month/);
 });
+
+test('a Spotify trial is not the plan price', async () => {
+  const spotify: VendorPage = {
+    id: 'spotify',
+    names: ['Spotify'],
+    url: 'https://www.spotify.com/us/premium/',
+    hosts: ['spotify.com'],
+  };
+  const html = 'Try 3 months of Premium Individual for $0 $12.99 / month after. $0 for 3 months, then $12.99 per month after. Offer ends December 31, 2026. Premium Student $0 for 1 month $6.99 / month after. $0 for 1 month, then $6.99 per month after. Premium Duo $18.99 / month. Premium Family $21.99 / month. Menu $0. USA $0. View all $0. Cancel $12.99.';
+  const pages = await pagesFromVendor(spotify, html, '2026-12-12');
+  assert.equal(pages.some((page) => page.amount === 0), false);
+  assert.equal(pages.find((page) => page.slug === 'spotify-premium-individual')?.amount, 12.99);
+  assert.equal(pages.find((page) => page.slug === 'spotify-premium-student')?.amount, 6.99);
+  for (const slug of ['spotify-menu', 'spotify-usa', 'spotify-view', 'spotify-view-all', 'spotify-cancel']) {
+    assert.equal(pages.some((page) => page.slug === slug), false, slug);
+  }
+});

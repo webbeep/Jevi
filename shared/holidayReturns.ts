@@ -14,7 +14,10 @@ export const LOFTIE_RETURN = {
 
 /** A Loftie return question. A lookalike name is not Loftie. */
 export function loftieReturnAsk(query: string): boolean {
-  return /\bloftie\b/i.test(query) && /\breturns?\b/i.test(query);
+  if (!/\bloftie\b/i.test(query)) return false;
+  const text = query.toLowerCase();
+  if (/\breturns?\b/.test(text)) return true;
+  return /\bholiday\b/.test(text) && /\b(?:deadline|last day)\b/.test(text);
 }
 
 /** The Loftie homepage sentence. The saved page quotes that sentence and no other brand. */
@@ -545,6 +548,11 @@ function lookupPurchaseMonth(retailer: string, year: number, month: number, quer
   if (coverage === 'outside') return undefined;
   const date = `${year}-${String(month).padStart(2, '0')}`;
   if (coverage === 'partial') {
+    if (retailer === 'Target') {
+      const answer = purchaseAnswer(retailer, pack.facts, '');
+      if (!answer) return undefined;
+      return { retailer, date, inside: true, answer, quote: pack.quote, url: pack.url };
+    }
     const bounds = factDetail(pack.facts, PURCHASE_FACT[retailer] ?? '');
     if (!bounds) return undefined;
     return { retailer, date, inside: true, answer: bounds, quote: pack.quote, url: pack.url };
@@ -582,17 +590,115 @@ function policyAnswer(retailer: string, facts: readonly ReturnFact[]): string {
   return lines.filter(Boolean).join(' ');
 }
 
-export function purchaseFromQuery(query: string): PurchaseLookup | undefined {
-  if (!/\breturns?\b/.test(query.toLowerCase())) return undefined;
+function oneRetailer(query: string): string | undefined {
   const named = RETAILERS.filter((retailer) => retailer.pattern.test(query.toLowerCase()));
   if (named.length !== 1) return undefined;
-  const retailer = named[0]?.name;
-  if (!retailer) return undefined;
-  const date = parsePurchaseDate(query);
+  return named[0]?.name;
+}
+
+function etISO(now: Date): string | undefined {
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now);
+  const year = Number(parts.find((part) => part.type === 'year')?.value);
+  const month = Number(parts.find((part) => part.type === 'month')?.value);
+  const day = Number(parts.find((part) => part.type === 'day')?.value);
+  return isoDate(year, month, day);
+}
+
+function shiftISO(iso: string, days: number): string | undefined {
+  const [year, month, day] = iso.split('-').map(Number);
+  if (!year || !month || !day) return undefined;
+  const utc = new Date(Date.UTC(year, month - 1, day + days));
+  return isoDate(utc.getUTCFullYear(), utc.getUTCMonth() + 1, utc.getUTCDate());
+}
+
+/** The nth weekday in a month. Sunday is 0. Thanksgiving is the fourth Thursday of November. */
+function nthWeekday(year: number, month: number, weekday: number, n: number): string | undefined {
+  const first = new Date(Date.UTC(year, month - 1, 1));
+  const delta = (weekday - first.getUTCDay() + 7) % 7;
+  return isoDate(year, month, 1 + delta + (n - 1) * 7);
+}
+
+/** Black Friday is the day after Thanksgiving. Cyber Monday is the following Monday. */
+function parseShoppingDay(text: string): string | undefined {
+  const year = Number(text.match(/\b(20\d{2})\b/)?.[1]);
+  if (!year) return undefined;
+  const thanksgiving = nthWeekday(year, 11, 4, 4);
+  if (!thanksgiving) return undefined;
+  if (/\bblack friday\b/i.test(text)) return shiftISO(thanksgiving, 1);
+  if (/\bcyber monday\b/i.test(text)) return shiftISO(thanksgiving, 4);
+  return undefined;
+}
+
+function parseRelativeSpan(text: string, now: Date): { start: string; end: string } | undefined {
+  const today = etISO(now);
+  if (!today) return undefined;
+  if (/\byesterday\b/i.test(text)) {
+    const day = shiftISO(today, -1);
+    return day ? { start: day, end: day } : undefined;
+  }
+  if (/\blast week\b/i.test(text)) {
+    const start = shiftISO(today, -7);
+    const end = shiftISO(today, -1);
+    if (!start || !end) return undefined;
+    return { start, end };
+  }
+  return undefined;
+}
+
+function isPurchaseStatement(query: string): boolean {
+  return /\b(?:bought|buy|buying|ordered|ordering|purchased)\b/i.test(query);
+}
+
+function wantsStoredReturn(query: string, now: Date): boolean {
+  const text = query.toLowerCase();
+  if (/\breturns?\b/.test(text) || /\b(?:deadline|last day|how long)\b/.test(text)) return true;
+  if (/\bgift\b/.test(text) && /\b(?:christmas|holiday)\b/.test(text)) return true;
+  return isPurchaseStatement(query) && Boolean(parsePurchaseMonth(query) || parseShoppingDay(query) || parseRelativeSpan(query, now));
+}
+
+function holidayDeadline(query: string): boolean {
+  const text = query.toLowerCase();
+  if (/\bpolicy\b/.test(text) || !/\bholiday\b/.test(text) || !/\b(?:deadline|last day)\b/.test(text)) return false;
+  const year = text.match(/\b(20\d{2})\b/)?.[1];
+  return !year || year === '2026';
+}
+
+function giftReturn(query: string): boolean {
+  const text = query.toLowerCase();
+  return /\bgift\b/.test(text) && /\b(?:christmas|holiday|returns?)\b/.test(text);
+}
+
+function lastDayLookup(retailer: string, query: string): PurchaseLookup | undefined {
+  const pack = retailerFacts(retailer);
+  if (!pack) return undefined;
+  const itemQuery = retailer === 'Target' && namedReturn(retailer, query) === 'general' ? '' : query;
+  const answer = purchaseAnswer(retailer, pack.facts, itemQuery);
+  if (!answer || /2025 holiday season/i.test(answer)) return undefined;
+  return { retailer, date: '2026', inside: true, answer, quote: pack.quote, url: pack.url };
+}
+
+function lookupSpan(retailer: string, start: string, end: string, query: string): PurchaseLookup | undefined {
+  const window = PURCHASE_WINDOWS.find((row) => row.retailer === retailer);
+  const pack = retailerFacts(retailer);
+  if (!window || !pack) return undefined;
+  if (start >= window.start && end <= window.end) return lookupPurchase(retailer, end, query);
+  if (retailer === 'Target') return lastDayLookup(retailer, '');
+  const bounds = factDetail(pack.facts, PURCHASE_FACT[retailer] ?? '');
+  if (!bounds) return undefined;
+  return { retailer, date: start, inside: true, answer: bounds, quote: pack.quote, url: pack.url };
+}
+
+export function purchaseFromQuery(query: string, now = new Date()): PurchaseLookup | undefined {
+  const retailer = oneRetailer(query);
+  if (!retailer || !wantsStoredReturn(query, now)) return undefined;
+  const date = parsePurchaseDate(query) ?? parseShoppingDay(query);
   if (date) return lookupPurchase(retailer, date, query);
   const month = parsePurchaseMonth(query);
-  if (!month) return undefined;
-  return lookupPurchaseMonth(retailer, month.year, month.month, query);
+  if (month) return lookupPurchaseMonth(retailer, month.year, month.month, query);
+  const span = parseRelativeSpan(query, now);
+  if (span) return lookupSpan(retailer, span.start, span.end, query);
+  if (giftReturn(query) || holidayDeadline(query)) return lastDayLookup(retailer, query);
+  return undefined;
 }
 
 /** A 2026 holiday return policy question uses the stored window, not a prior-year page. */

@@ -83,12 +83,18 @@ function figmaLines(raw: string): string {
 }
 
 function spotifyLines(raw: string): string {
-  const plain = raw.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  const plain = raw.replace(/<[^>]+>/g, ' ').replace(/&#x27;|&apos;/g, "'").replace(/\s+/g, ' ');
   const lines: string[] = [];
-  const individual = plain.match(/Premium Individual[\s\S]{0,240}?\$(\d+(?:\.\d{2})?)\s*\/\s*month/i)?.[1];
+  const individual = plain.match(/\$0 for 3 months, then \$(\d+(?:\.\d{2})?) per month after/i)?.[1]
+    ?? plain.match(/Premium Individual[\s\S]{0,240}?\$(\d+(?:\.\d{2})?)\s*\/\s*month/i)?.[1];
+  const student = plain.match(/\$0 for 1 month, then \$(\d+(?:\.\d{2})?) per month after/i)?.[1];
   const duo = plain.match(/Premium Duo[\s\S]{0,80}?\$(\d+(?:\.\d{2})?)\s*\/\s*month/i)?.[1];
   const family = plain.match(/Premium Family[\s\S]{0,80}?\$(\d+(?:\.\d{2})?)\s*\/\s*month/i)?.[1];
-  if (individual && Number(individual) > 0) lines.push(`Premium billed monthly $${individual}`);
+  if (individual && Number(individual) > 0) {
+    lines.push(`Premium Individual billed monthly $${individual}`);
+    lines.push(`Premium billed monthly $${individual}`);
+  }
+  if (student && Number(student) > 0) lines.push(`Premium Student billed monthly $${student}`);
   if (duo && Number(duo) > 0) lines.push(`Duo billed monthly $${duo}`);
   if (family && Number(family) > 0) lines.push(`Family billed monthly $${family}`);
   return lines.join('\n');

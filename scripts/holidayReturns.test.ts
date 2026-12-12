@@ -486,6 +486,35 @@ test('a partial month states the stored window and a month outside stays unanswe
   assert.equal(purchaseFromQuery('I bought a lamp on Amazon in October 2026, when can I return it?'), undefined);
 });
 
+test('missed holiday phrasings use the stored last day', () => {
+  const now = new Date('2026-12-12T16:30:00Z');
+  const rows = [
+    ['Last day to return a Target purchase from December 2026', ['January 24, 2027', 'January 8, 2027']],
+    ['How long do I have to return something I bought at Best Buy on Black Friday 2026', ['Jan. 15, 2027']],
+    ['I got a gift from Target for Christmas, how long do I have to return it', ['January 24, 2027', 'January 8, 2027']],
+    ['I bought headphones at Best Buy last week, what is the return deadline', ['Jan. 15, 2027']],
+    ['Bought a TV on Cyber Monday 2026 at Amazon, what\'s the last day to return it?', ['January 31, 2027']],
+    ['If I bought a jacket at Target in November 2026', ['January 24, 2027', 'January 8, 2027']],
+    ['I ordered a toaster from Amazon yesterday, when does the return window close', ['January 31, 2027']],
+    ['Walmart holiday returns deadline', ['January 31, 2027']],
+    ['If I bought a coat at Walmart in November 2026', ['January 31, 2027']],
+    ['Amazon holiday return deadline', ['January 31, 2027']],
+    ['Target holiday returns last day', ['January 24, 2027', 'January 8, 2027']],
+  ] as const;
+  for (const [question, parts] of rows) {
+    const found = purchaseFromQuery(question, now);
+    assert.ok(found?.answer, question);
+    for (const part of parts) assert.equal(found?.answer.includes(part), true, question);
+    assert.equal(/2025 holiday season/i.test(found?.answer ?? ''), false, question);
+    const grounded = groundAnswer(found?.answer ?? '', undefined, found?.quote ?? '');
+    assert.deepEqual(grounded.dropped, [], question);
+  }
+  const exact = purchaseFromQuery('I bought a coat at Walmart on November 15, 2026, when can I return it?', now);
+  assert.equal(exact?.answer.startsWith('January 31, 2027.'), true);
+  assert.equal(purchaseFromQuery('I bought an Apple laptop at Amazon on December 5, 2026, what is the last day to return it?', now)?.answer.startsWith('January 15, 2027'), true);
+  assert.equal(purchaseFromQuery("I bought a Dyson vacuum at Macy's on December 2, 2026, what is the last day to return it?", now)?.answer.includes('January 31, 2027'), false);
+});
+
 test('a 2026 holiday return policy leads with the stored window', () => {
   const questions = [
     ["What is Walmart's holiday return policy 2026?", 'October 1, 2026 through December 31, 2026'],
