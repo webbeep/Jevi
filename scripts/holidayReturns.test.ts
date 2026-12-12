@@ -7,8 +7,8 @@ import { onRequestGet as returnsCalendar } from '../functions/returns.ics.ts';
 import { onRequestGet as returnsMarkdown } from '../functions/returns.md.ts';
 import { keptAnswerSlugs } from '../server/publicAnswer.ts';
 import { renderAnswerHtml, renderAnswerMarkdown, renderCitedHtml, renderCitedMarkdown } from '../shared/publicPage.ts';
-import { figuresIn } from '../shared/ground.ts';
-import { LOFTIE_RETURN, RETURN_FACTS, loftieDocument, loftieReturnAsk, lookupPurchase, purchaseFromQuery, returnAsk, returnCalendarEvents, returnCalendarIcs, returnDocument, returnFactsFor, returnWindowsMarkdown, unquotedReturnFigures } from '../shared/holidayReturns.ts';
+import { figuresIn, groundAnswer } from '../shared/ground.ts';
+import { LOFTIE_RETURN, RETURN_FACTS, holidayPolicyFromQuery, loftieDocument, loftieReturnAsk, lookupPurchase, purchaseFromQuery, returnAsk, returnCalendarEvents, returnCalendarIcs, returnDocument, returnFactsFor, returnWindowsMarkdown, unquotedReturnFigures } from '../shared/holidayReturns.ts';
 
 test('every return figure is in the retailer quote', () => {
   assert.deepEqual(unquotedReturnFigures(), []);
@@ -439,4 +439,67 @@ test('the returns calendar is the last days the page already states', async () =
   }
   assert.equal(body.includes('DTSTART;VALUE=DATE:20260201'), false);
   assert.equal(events.some((event) => event.id === 'bestbuy-decor' || event.id === 'bestbuy-active'), false);
+});
+
+test('a whole month inside the window leads with the stored last day', () => {
+  const walmart = purchaseFromQuery('I bought a coat at Walmart in November 2026, when can I return it?');
+  assert.equal(walmart?.answer.startsWith('January 31, 2027.'), true);
+  const flipped = purchaseFromQuery('When can I return a coat I bought at Walmart in November 2026?');
+  assert.equal(flipped?.answer.startsWith('January 31, 2027.'), true);
+  const target = purchaseFromQuery('I bought shoes at Target in November 2026, what is the last day to return them?');
+  assert.equal(target?.answer.includes('January 24, 2027'), true);
+  assert.equal(target?.answer.includes('January 8, 2027'), true);
+  assert.equal(target?.answer.startsWith('Target says Electronics'), true);
+  const macys = purchaseFromQuery("I bought a coat at Macy's in November 2026, when can I return it?");
+  assert.equal(macys?.answer.startsWith('January 31, 2027.'), true);
+  const bestbuy = purchaseFromQuery('I bought headphones at Best Buy in November 2026, when can I return them?');
+  assert.equal(bestbuy?.answer.startsWith('Most Best Buy purchases Jan. 15, 2027.'), true);
+  assert.equal(bestbuy?.answer.includes('2,026'), false);
+  const amazon = purchaseFromQuery('I bought a lamp on Amazon in November 2026, when can I return it?');
+  assert.equal(amazon?.answer.startsWith('January 31, 2027.'), true);
+  const apple = purchaseFromQuery('I bought an Apple laptop on Amazon in November 2026, when can I return it?');
+  assert.equal(apple?.answer.startsWith('January 15, 2027.'), true);
+  const dyson = purchaseFromQuery("I bought a Dyson at Macy's in November 2026, when can I return it?");
+  assert.equal(dyson?.answer.includes('January 31, 2027'), false);
+  const exact = purchaseFromQuery('I bought a coat at Walmart on November 15, 2026, when can I return it?');
+  assert.equal(exact?.date, '2026-11-15');
+  assert.equal(exact?.answer.startsWith('January 31, 2027.'), true);
+  for (const found of [walmart, flipped, target, macys, bestbuy, amazon, apple, dyson, exact]) {
+    const grounded = groundAnswer(found?.answer ?? '', undefined, found?.quote ?? '');
+    assert.deepEqual(grounded.dropped, []);
+  }
+});
+
+test('a partial month states the stored window and a month outside stays unanswered here', () => {
+  const october = purchaseFromQuery('I bought headphones at Best Buy in October 2026, when can I return them?');
+  assert.equal(october?.answer.includes('Oct. 30'), true);
+  assert.equal(october?.answer.includes('Dec. 31'), true);
+  assert.equal(october?.answer.startsWith('Most Best Buy purchases Jan. 15, 2027.'), false);
+  const macys = purchaseFromQuery("I bought a coat at Macy's in October 2026, when can I return it?");
+  assert.equal(macys?.answer.includes('October 5, 2026'), true);
+  assert.equal(macys?.answer.includes('December 31, 2026'), true);
+  assert.equal(macys?.answer.startsWith('January 31, 2027.'), false);
+  const december = purchaseFromQuery('I bought shoes at Target in December 2026, what is the last day to return them?');
+  assert.equal(december?.answer.includes('December 24, 2026'), true);
+  assert.equal(december?.answer.startsWith('January 24, 2027'), false);
+  assert.equal(purchaseFromQuery('I bought a coat at Walmart in September 2026, when can I return it?'), undefined);
+  assert.equal(purchaseFromQuery('I bought a lamp on Amazon in October 2026, when can I return it?'), undefined);
+});
+
+test('a 2026 holiday return policy leads with the stored window', () => {
+  const questions = [
+    ["What is Walmart's holiday return policy 2026?", 'October 1, 2026 through December 31, 2026'],
+    ["What is Amazon's holiday return policy 2026?", '2026 holiday return window'],
+    ["What is Target's holiday return policy 2026?", 'November 1 and December 24, 2026'],
+    ["What is Macy's holiday return policy 2026?", 'October 5, 2026 to December 31, 2026'],
+    ["What is Best Buy's holiday return policy 2026?", 'Oct. 30 through Dec. 31'],
+  ] as const;
+  for (const [question, lead] of questions) {
+    const found = holidayPolicyFromQuery(question);
+    assert.equal(found?.answer.includes(lead), true, question);
+    assert.equal(found?.answer.toLowerCase().includes('2025 holiday season'), false, question);
+    assert.equal(purchaseFromQuery(question), undefined, question);
+    const grounded = groundAnswer(found?.answer ?? '', undefined, found?.quote ?? '');
+    assert.deepEqual(grounded.dropped, [], question);
+  }
 });

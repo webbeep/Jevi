@@ -9,6 +9,7 @@
  */
 
 import { checkedLabel } from './pricePage';
+import { shipByAsk } from './shipBy';
 
 export const POSTAGE_CHECKED = '2026-12-09';
 export const HOLIDAY_PAGE = 'https://pe.usps.com/text/dmm300/Notice123.htm';
@@ -239,6 +240,7 @@ export function postagePageLines(): string[] {
 }
 
 export function postageAsk(query: string): boolean {
+  if (shipByAsk(query)) return false;
   return /\b(?:usps|postage|stamps?|stamped|metered|postcard|flat rate|priority mail|ground advantage|nonmachinable|first-class|forever stamp|additional ounce|extra ounce|commercial|click-n-ship|click n ship|online label|fuel surcharge|january\s+17)\b/i.test(query);
 }
 

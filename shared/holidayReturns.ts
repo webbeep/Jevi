@@ -494,14 +494,120 @@ export function lookupPurchase(retailer: string, iso: string, query = ''): Purch
 }
 
 /** A purchase-date return question. One retailer and one date, or no lookup. */
+const PURCHASE_FACT: Record<string, string> = {
+  Walmart: 'walmart-purchase',
+  Amazon: 'amazon-purchase',
+  Target: 'target-purchase',
+  "Macy's": 'macys-purchase',
+  'Best Buy': 'bestbuy-purchase',
+};
+
+/** A month and year with no day. A dated purchase stays on the day parser. */
+export function parsePurchaseMonth(text: string): { year: number; month: number } | undefined {
+  if (parsePurchaseDate(text)) return undefined;
+  const match = text.match(/\b(january|jan|february|feb|march|mar|april|apr|may|june|jun|july|jul|august|aug|september|sept|sep|october|oct|november|nov|december|dec)\.?,?\s+(20\d{2})\b/i);
+  const name = match?.[1]?.toLowerCase();
+  const year = Number(match?.[2]);
+  const month = name ? MONTH_NUMBER[name] : undefined;
+  if (!month || !Number.isInteger(year)) return undefined;
+  return { year, month };
+}
+
+function monthSpan(year: number, month: number): { start: string; end: string } | undefined {
+  const start = isoDate(year, month, 1);
+  const end = isoDate(year, month, new Date(Date.UTC(year, month, 0)).getUTCDate());
+  if (!start || !end) return undefined;
+  return { start, end };
+}
+
+type MonthCoverage = 'inside' | 'partial' | 'outside';
+
+function monthCoverage(window: PurchaseWindow, start: string, end: string): MonthCoverage {
+  if (end < window.start || start > window.end) return 'outside';
+  if (start >= window.start && end <= window.end) return 'inside';
+  return 'partial';
+}
+
+function retailerFacts(retailer: string): { facts: ReturnFact[]; quote: string; url: string } | undefined {
+  const facts = RETURN_FACTS.filter((fact) => fact.retailer === retailer);
+  const url = facts[0]?.url ?? '';
+  if (!url) return undefined;
+  return { facts, quote: facts.map((fact) => fact.quote).join('\n'), url };
+}
+
+/** A month that sits only partly in the window states the stored bounds and does not pick one last day. */
+function lookupPurchaseMonth(retailer: string, year: number, month: number, query: string): PurchaseLookup | undefined {
+  const window = PURCHASE_WINDOWS.find((row) => row.retailer === retailer);
+  const span = monthSpan(year, month);
+  const pack = retailerFacts(retailer);
+  if (!window || !span || !pack) return undefined;
+  const coverage = monthCoverage(window, span.start, span.end);
+  if (coverage === 'outside') return undefined;
+  const date = `${year}-${String(month).padStart(2, '0')}`;
+  if (coverage === 'partial') {
+    const bounds = factDetail(pack.facts, PURCHASE_FACT[retailer] ?? '');
+    if (!bounds) return undefined;
+    return { retailer, date, inside: true, answer: bounds, quote: pack.quote, url: pack.url };
+  }
+  const itemQuery = retailer === 'Target' && namedReturn(retailer, query) === 'general' ? '' : query;
+  const answer = purchaseAnswer(retailer, pack.facts, itemQuery);
+  if (!answer) return undefined;
+  return { retailer, date, inside: true, answer, quote: pack.quote, url: pack.url };
+}
+
+function policyAnswer(retailer: string, facts: readonly ReturnFact[]): string {
+  const purchase = factDetail(facts, PURCHASE_FACT[retailer] ?? '');
+  const lines = [purchase];
+  if (retailer === 'Target') {
+    lines.push(
+      factDetail(facts, 'target-begins'),
+      factDetail(facts, 'target-electronics'),
+      factDetail(facts, 'target-apple'),
+      factDetail(facts, 'target-plus'),
+    );
+  } else if (retailer === 'Amazon') {
+    lines.push(factDetail(facts, 'amazon-last'), factDetail(facts, 'amazon-apple'));
+  } else if (retailer === 'Walmart') {
+    lines.push(factDetail(facts, 'walmart-last'), factDetail(facts, 'walmart-exception'));
+  } else if (retailer === "Macy's") {
+    lines.push(factDetail(facts, 'macys-last'), factDetail(facts, 'macys-dyson'));
+  } else if (retailer === 'Best Buy') {
+    lines.push(
+      factDetail(facts, 'bestbuy-last'),
+      factDetail(facts, 'bestbuy-decor'),
+      factDetail(facts, 'bestbuy-active'),
+      factDetail(facts, 'bestbuy-member'),
+    );
+  }
+  return lines.filter(Boolean).join(' ');
+}
+
 export function purchaseFromQuery(query: string): PurchaseLookup | undefined {
   if (!/\breturns?\b/.test(query.toLowerCase())) return undefined;
   const named = RETAILERS.filter((retailer) => retailer.pattern.test(query.toLowerCase()));
   if (named.length !== 1) return undefined;
-  const date = parsePurchaseDate(query);
   const retailer = named[0]?.name;
-  if (!date || !retailer) return undefined;
-  return lookupPurchase(retailer, date, query);
+  if (!retailer) return undefined;
+  const date = parsePurchaseDate(query);
+  if (date) return lookupPurchase(retailer, date, query);
+  const month = parsePurchaseMonth(query);
+  if (!month) return undefined;
+  return lookupPurchaseMonth(retailer, month.year, month.month, query);
+}
+
+/** A 2026 holiday return policy question uses the stored window, not a prior-year page. */
+export function holidayPolicyFromQuery(query: string): PurchaseLookup | undefined {
+  const text = query.toLowerCase();
+  if (!/\b2026\b/.test(text) || !/\bholiday\b/.test(text) || !/\breturns?\b/.test(text)) return undefined;
+  if (parsePurchaseDate(query) || parsePurchaseMonth(query)) return undefined;
+  const named = RETAILERS.filter((retailer) => retailer.pattern.test(text));
+  if (named.length !== 1) return undefined;
+  const retailer = named[0]?.name;
+  const pack = retailer ? retailerFacts(retailer) : undefined;
+  if (!retailer || !pack) return undefined;
+  const answer = policyAnswer(retailer, pack.facts);
+  if (!answer || /2025 holiday season/i.test(answer)) return undefined;
+  return { retailer, date: '2026', inside: true, answer, quote: pack.quote, url: pack.url };
 }
 
 export interface ReturnDocument {

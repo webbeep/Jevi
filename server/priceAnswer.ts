@@ -12,13 +12,14 @@ import { chainAsk, chainQuote, CHAIN_CHECKED } from '../shared/superseded';
 import { deskAsk, deskQuote, DESK_CHECKED } from '../shared/desk72';
 import { freshAsk, freshMissing, freshQuote, FRESH_CHECKED } from '../shared/fresh2027';
 import { postageAsk, postageMissing, postageQuote, HOLIDAY_PAGE } from '../shared/postage';
+import { SHIP_BY_ANSWER, SHIP_BY_CHECKED, SHIP_BY_PAGE, SHIP_BY_QUOTE, shipByAsk } from '../shared/shipBy';
 import { planAsk, planQuote, PLAN_CHECKED } from '../shared/planPrice';
 import { usps2027Ask, usps2027Quote, USPS_2027_CHECKED } from '../shared/usps2027';
 import { JAN_CHECKED, jan2027Ask, jan2027Quote } from '../shared/jan2027';
 import { PROMO_CHECKED, promoAsk, promoQuote } from '../shared/promoWindow';
 import { fnv1a, normalizeAnswerQuery } from '../shared/answerKey';
 import { RETAIL_CHECKED, retailAnswerLine, retailAsk, retailQuote } from '../shared/retailDeals';
-import { LOFTIE_RETURN, RETURN_CHECKED, loftieReturnAsk, purchaseFromQuery, returnAsk, returnDocument, returnQuote } from '../shared/holidayReturns';
+import { LOFTIE_RETURN, RETURN_CHECKED, holidayPolicyFromQuery, loftieReturnAsk, purchaseFromQuery, returnAsk, returnDocument, returnQuote } from '../shared/holidayReturns';
 import { ADJUST_CHECKED, priceAdjustFromQuery } from '../shared/priceAdjust';
 import { COST_CHECKED, costNowFromQuery } from '../shared/costNow';
 import { sourceStamp, type SourceStamp } from '../shared/sourceStamp';
@@ -519,6 +520,19 @@ export async function serveVerifiedPrice(
     const cited = returnDocument(query)?.quote;
     return emitCatalog(send, query, reply, started, `retdate:${purchase.retailer}:${purchase.date}:${fnv1a(normalizeAnswerQuery(query))}`, stamp, purchase.quote, cited ? [cited] : undefined);
   }
+  const policy = holidayPolicyFromQuery(query);
+  if (policy) {
+    const reply: PriceReply = {
+      product: policy.retailer,
+      plan: policy.retailer,
+      caption: policy.answer,
+      url: policy.url,
+      source: policy.url,
+      heading: query.trim(),
+    };
+    const stamp = catalogStamp(policy.url, RETURN_CHECKED, policy.quote, policy.answer);
+    return emitCatalog(send, query, reply, started, `retholiday:${policy.retailer}`, stamp, policy.quote);
+  }
   if (loftieReturnAsk(query)) {
     const reply: PriceReply = {
       product: 'Loftie',
@@ -642,6 +656,18 @@ export async function serveVerifiedPrice(
     }
     const stamp = catalogStamp(quote.url, FRESH_CHECKED, quote.sentence, quote.sentence);
     return emitCatalog(send, query, reply, started, `fresh:${quote.id}`, stamp, quote.sentence);
+  }
+  if (shipByAsk(query)) {
+    const reply: PriceReply = {
+      product: 'USPS',
+      plan: 'Holiday ship-by',
+      caption: SHIP_BY_ANSWER,
+      url: SHIP_BY_PAGE,
+      source: SHIP_BY_PAGE,
+      heading: query.trim(),
+    };
+    const stamp = catalogStamp(SHIP_BY_PAGE, SHIP_BY_CHECKED, SHIP_BY_QUOTE, SHIP_BY_ANSWER);
+    return emitCatalog(send, query, reply, started, 'shipby:christmas', stamp, SHIP_BY_QUOTE);
   }
   if (postageAsk(query)) {
     const quote = postageQuote(query);
