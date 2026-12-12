@@ -18,13 +18,13 @@ import { JAN_CHECKED, jan2027Ask, jan2027Quote } from '../shared/jan2027';
 import { PROMO_CHECKED, promoAsk, promoQuote } from '../shared/promoWindow';
 import { fnv1a, normalizeAnswerQuery } from '../shared/answerKey';
 import { RETAIL_CHECKED, retailAnswerLine, retailAsk, retailQuote } from '../shared/retailDeals';
-import { LOFTIE_RETURN, RETURN_CHECKED, loftieReturnAsk, purchaseFromQuery, returnAsk, returnQuote } from '../shared/holidayReturns';
+import { LOFTIE_RETURN, RETURN_CHECKED, loftieReturnAsk, purchaseFromQuery, returnAsk, returnDocument, returnQuote } from '../shared/holidayReturns';
 import { ADJUST_CHECKED, priceAdjustFromQuery } from '../shared/priceAdjust';
 import { COST_CHECKED, costNowFromQuery } from '../shared/costNow';
 import { sourceStamp, type SourceStamp } from '../shared/sourceStamp';
 import { edgeAnswerStale, readEdgeAnswer, writeEdgeAnswer } from './edgeAnswer';
 import { blankPriceSentence, keptPriceText } from '../shared/blankPrice';
-import { groundAnswer } from '../shared/ground';
+import { groundAnswer, withQuotes } from '../shared/ground';
 import { pageSnapshot } from './pageSnapshot';
 import { basisAsked, displayPlan, growthAsk, growthSentence, peopleAsked, periodAsked, seatAsk, seatGrowth, seatSentence, seatTotal, type SeatTotal } from '../shared/seatMath';
 import { moneyText } from './askedTerm';
@@ -436,10 +436,12 @@ async function emitCatalog(
   id: string,
   stamp: SourceStamp,
   snapshot: string,
+  only?: readonly string[],
 ): Promise<boolean> {
   const fast = await shownCatalog(id, stamp, reply, snapshot);
-  const shown = fast ?? await groundReply(reply, snapshot);
-  if (!fast) await writeEdgeAnswer(id, stamp, shown);
+  const grounded = fast ?? await groundReply(reply, snapshot);
+  if (!fast) await writeEdgeAnswer(id, stamp, grounded);
+  const shown = only?.length ? { ...grounded, caption: withQuotes(grounded.caption, only) } : grounded;
   emitPrice(send, query, shown);
   finish(send, shown, started, false);
   return true;
@@ -514,7 +516,8 @@ export async function serveVerifiedPrice(
       heading: query.trim(),
     };
     const stamp = catalogStamp(purchase.url, RETURN_CHECKED, purchase.quote, purchase.answer);
-    return emitCatalog(send, query, reply, started, `retdate:${purchase.retailer}:${purchase.date}`, stamp, purchase.quote);
+    const cited = returnDocument(query)?.quote;
+    return emitCatalog(send, query, reply, started, `retdate:${purchase.retailer}:${purchase.date}`, stamp, purchase.quote, cited ? [cited] : undefined);
   }
   if (loftieReturnAsk(query)) {
     const reply: PriceReply = {

@@ -8,7 +8,7 @@ import { onRequestGet as returnsMarkdown } from '../functions/returns.md.ts';
 import { keptAnswerSlugs } from '../server/publicAnswer.ts';
 import { renderAnswerHtml, renderAnswerMarkdown, renderCitedHtml, renderCitedMarkdown } from '../shared/publicPage.ts';
 import { figuresIn } from '../shared/ground.ts';
-import { LOFTIE_RETURN, RETURN_FACTS, loftieReturnAsk, lookupPurchase, purchaseFromQuery, returnAsk, returnCalendarEvents, returnCalendarIcs, returnDocument, returnFactsFor, returnWindowsMarkdown, unquotedReturnFigures } from '../shared/holidayReturns.ts';
+import { LOFTIE_RETURN, RETURN_FACTS, loftieDocument, loftieReturnAsk, lookupPurchase, purchaseFromQuery, returnAsk, returnCalendarEvents, returnCalendarIcs, returnDocument, returnFactsFor, returnWindowsMarkdown, unquotedReturnFigures } from '../shared/holidayReturns.ts';
 
 test('every return figure is in the retailer quote', () => {
   assert.deepEqual(unquotedReturnFigures(), []);
@@ -292,6 +292,12 @@ test('the Amazon Apple page links /returns and keeps the stored sentence', () =>
 });
 
 test('Loftie holiday returns cite loftie.com and stay off the retailer calendar', async () => {
+  const loftiePage = loftieDocument("What is Loftie's holiday return policy?");
+  assert.ok(loftiePage);
+  assert.equal(loftiePage.quote, LOFTIE_RETURN.quote);
+  assert.equal(loftiePage.url, 'https://loftie.com/');
+  const loftieHtml = renderCitedHtml({ ...loftiePage, slug: 'loftie-s-holiday-return-policy-86b83322' }, 'https://zo.fyi');
+  assert.equal(loftieHtml.includes(LOFTIE_RETURN.quote), true);
   assert.equal(loftieReturnAsk("What is Loftie's holiday return policy?"), true);
   assert.equal(loftieReturnAsk('What is the Lofta holiday return policy?'), false);
   assert.equal(loftieReturnAsk('What is the Lottie Holiday return policy?'), false);

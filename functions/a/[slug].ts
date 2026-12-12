@@ -1,7 +1,7 @@
 import { EDGE_CACHE, SHORT_CACHE, lookupHeaders, pageCacheHeaders } from '../../server/pageCache';
 import { isFollowupSlug, renderAnswerHtml, renderAnswerMarkdown, renderCitedHtml, renderCitedMarkdown } from '../../shared/publicPage';
 import { retailAsk, retailDocument, retailFactBySlug, retailTwinMap } from '../../shared/retailDeals';
-import { returnAsk, returnDocument } from '../../shared/holidayReturns';
+import { loftieDocument, loftieReturnAsk, returnAsk, returnDocument } from '../../shared/holidayReturns';
 import { costNowBySlug } from '../../shared/costNow';
 import { blankPriceSentence, filledPriceCopy } from '../../shared/blankPrice';
 import { listRetailQueries, loadPublicAnswer, type StoredAnswer } from '../../server/publicAnswer';
@@ -52,7 +52,8 @@ export const onRequestGet: PagesFunction<AssetEnv> = async ({ params, env, reque
   }
   const loaded = await loadPublicAnswer(env, slug).catch(() => undefined);
   const page = loaded ? await withStoredPrice(env, loaded) : undefined;
-  const cited = (page && retailAsk(page.query) ? retailDocument(page.query) : undefined)
+  const cited = (page && loftieReturnAsk(page.query) ? loftieDocument(page.query) : undefined)
+    ?? (page && retailAsk(page.query) ? retailDocument(page.query) : undefined)
     ?? (page && returnAsk(page.query) ? returnDocument(page.query) : undefined)
     ?? retailFactBySlug(slug)
     ?? costNowBySlug(slug);

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { figuresIn, groundAnswer, quoteAround, unspliceQuote } from '../shared/ground.ts';
+import { figuresIn, groundAnswer, quoteAround, unspliceQuote, withQuotes } from '../shared/ground.ts';
 import { askedPage, askedPages } from '../shared/questionPage.ts';
 
 const PAGE = 'Effective August 18, 2026, a Peacock Select monthly subscription is now $8.99/month (up from $7.99).';
@@ -48,6 +48,20 @@ test('a stored blockquote is the quoted span, and the checked date stays outside
   const bought = groundAnswer('Walmart says eligible items can be returned through January 31, 2027.', undefined, walmart);
   const boughtSpans = [...bought.text.matchAll(/“([^”]*)”/g)].map((match) => match[1]);
   assert.deepEqual(boughtSpans, [walmart]);
+});
+
+test('a long stored quote is the quoted span', () => {
+  const quote = `Offer valid. ${'word '.repeat(180)}MSRP of $2,205 down to $1,544. Discount automatically applied at checkout`;
+  assert.ok(quote.length > 900);
+  const grounded = groundAnswer('Leesa says the bundle is down to $1,544.', undefined, quote);
+  const spans = [...grounded.text.matchAll(/“([^”]*)”/g)].map((match) => match[1]);
+  assert.deepEqual(spans, [quote]);
+  const answer = 'January 31, 2027. Amazon says most items can be returned until January 31, 2027. Amazon says Apple-branded products purchased during this period have returns accepted through January 15, 2027.';
+  const extra = groundAnswer(answer, undefined, `${'For the 2026 holiday season, most items purchased between November 1 and December 31 can be returned until January 31, 2027.'}\n${'Apple-branded products purchased during this period have a slightly shorter window, with returns accepted through January 15, 2027.'}`);
+  const kept = withQuotes(extra.text, ['For the 2026 holiday season, most items purchased between November 1 and December 31 can be returned until January 31, 2027.']);
+  assert.equal(kept.startsWith(answer), true);
+  const keptSpans = [...kept.matchAll(/“([^”]*)”/g)].map((match) => match[1]);
+  assert.deepEqual(keptSpans, ['For the 2026 holiday season, most items purchased between November 1 and December 31 can be returned until January 31, 2027.']);
 });
 
 test('a long page keeps a window around the figure', () => {

@@ -49,7 +49,7 @@ export function figuresIn(text: string): string[] {
 }
 
 /** A stored quote is one line. A checked-date line is not part of that quote. */
-const STORED_LINE = 900;
+const STORED_LINE = 2000;
 
 function storedLines(snapshot: string): string[] {
   return snapshot.split(/\n+/).map(collapse).filter((line) => line && !/^checked\b/i.test(line));
@@ -57,8 +57,21 @@ function storedLines(snapshot: string): string[] {
 
 /** A catalog snapshot is stored quote lines. A fetched page has a longer line and keeps a window. */
 function usesStoredLines(snapshot: string): boolean {
+  if (snapshot.includes('<')) return false;
   const lines = storedLines(snapshot);
   return lines.length > 0 && lines.every((line) => line.length <= STORED_LINE);
+}
+
+/** The answer sentence, followed by only these stored blockquotes. */
+export function withQuotes(text: string, quotes: readonly string[]): string {
+  const answer = text.split('\n').filter((line) => !/“[^”]*”/.test(line)).join('\n').trim();
+  const attached: string[] = [];
+  for (const quote of quotes) {
+    const clean = quote.trim();
+    if (!clean || attached.some((item) => item === clean)) continue;
+    attached.push(clean);
+  }
+  return [answer, ...attached.map((quote) => `“${quote}”`)].filter(Boolean).join('\n');
 }
 
 /**

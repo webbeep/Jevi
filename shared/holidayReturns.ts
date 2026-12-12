@@ -17,6 +17,17 @@ export function loftieReturnAsk(query: string): boolean {
   return /\bloftie\b/i.test(query) && /\breturns?\b/i.test(query);
 }
 
+/** The Loftie homepage sentence. The saved page quotes that sentence and no other brand. */
+export function loftieDocument(query: string): ReturnDocument | undefined {
+  if (!loftieReturnAsk(query)) return undefined;
+  return {
+    question: query.trim(),
+    answer: LOFTIE_RETURN.detail,
+    quote: LOFTIE_RETURN.quote,
+    url: LOFTIE_RETURN.url,
+  };
+}
+
 const WALMART = 'https://corporate.walmart.com/askwalmart/what-is-walmarts-holiday-return-policy';
 const AMAZON = 'https://www.aboutamazon.com/news/retail/amazon-holiday-return-policy';
 const TARGET = 'https://www.target.com/help/articles/holiday-help/holiday-help-faqs';
