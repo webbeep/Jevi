@@ -450,6 +450,15 @@ function purchaseAnswer(retailer: string, facts: readonly ReturnFact[], query: s
   if (retailer === 'Target' && kind === 'electronics') return `January 24, 2027. ${factDetail(facts, 'target-electronics')}`;
   if (retailer === 'Target' && kind === 'apple') return `January 8, 2027. ${factDetail(facts, 'target-apple')}`;
   if (retailer === 'Target' && kind === 'target-plus') return `January 24, 2027. ${factDetail(facts, 'target-plus')}`;
+  if (retailer === 'Target' && !query.trim()) {
+    return [
+      factDetail(facts, 'target-electronics'),
+      factDetail(facts, 'target-apple'),
+      factDetail(facts, 'target-plus'),
+      factDetail(facts, 'target-purchase'),
+      factDetail(facts, 'target-begins'),
+    ].filter(Boolean).join(' ');
+  }
   if (retailer === 'Target') {
     return [factDetail(facts, 'target-purchase'), factDetail(facts, 'target-begins')].filter(Boolean).join(' ');
   }

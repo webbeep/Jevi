@@ -80,7 +80,9 @@ ${blocks}
 ${quotes.map((quote) => `  <blockquote>${escapeHtml(quote)}</blockquote>`).join('\n')}
   <p class="src"><a href="${escapeHtml(lookup.url)}">${escapeHtml(lookup.url)}</a></p>
 </section>` : '';
-  const canonical = lookup ? `${origin}/returns?retailer=${encodeURIComponent(lookup.retailer)}&date=${lookup.date}` : `${origin}/returns`;
+  const queried = Boolean(retailer || date);
+  const canonical = `${origin}/returns`;
+  const robots = queried ? '<meta name="robots" content="noindex">\n' : '';
   const html = `<!doctype html>
 <html lang="en">
 <head>
@@ -88,6 +90,7 @@ ${quotes.map((quote) => `  <blockquote>${escapeHtml(quote)}</blockquote>`).join(
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Holiday return windows</title>
 <link rel="canonical" href="${escapeHtml(canonical)}">
+${robots}
 <meta name="description" content="The purchase window, the last return day, and the product exceptions each retailer page states.">
 <script type="application/ld+json">${JSON.stringify(faq).replace(/</g, '\\u003c')}</script>
 <style>
@@ -126,6 +129,8 @@ ${quotes.map((quote) => `  <blockquote>${escapeHtml(quote)}</blockquote>`).join(
 </main>
 </body>
 </html>`;
-  const headers = retailer || date ? lookupHeaders('text/html; charset=utf-8') : pageCacheHeaders('text/html; charset=utf-8');
+  const headers = queried
+    ? { ...lookupHeaders('text/html; charset=utf-8'), 'x-robots-tag': 'noindex' }
+    : pageCacheHeaders('text/html; charset=utf-8');
   return new Response(html, { headers });
 };

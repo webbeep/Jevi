@@ -56,6 +56,8 @@ test('the returns page keeps each fact in its own paragraph and the json-ld matc
   const html = await res.text();
   assert.equal(html.includes('affiliate'), false);
   assert.match(html, /rel="canonical" href="https:\/\/zo\.fyi\/returns"/);
+  assert.equal(html.includes('noindex'), false);
+  assert.equal(res.headers.get('x-robots-tag'), null);
   const decode = (value: string) => value.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
   const paragraphs = [...html.matchAll(/<p>(.*?)<\/p>/g)].map((match) => decode(match[1] ?? ''));
   const answers = [...html.matchAll(/"text":"(.*?)"/g)].map((match) => JSON.parse(`"${match[1]}"`) as string);
@@ -117,9 +119,27 @@ test('a purchase date uses only the stored holiday window', () => {
   assert.equal(early.answer.includes('Purchases made Oct. 30 - Dec. 3, 2026: Jan. 31, 2027.'), false);
   assert.equal(late.answer.includes('My Best Buy Plus and My Best Buy Total'), true);
   assert.equal(lookupPurchase("Macy's", '2026-10-01')?.answer, "Macy's holiday page does not state a window for that date.");
-  assert.equal(lookupPurchase('Target', '2026-12-24')?.answer.startsWith('January 24, 2027'), false);
-  assert.equal(lookupPurchase('Target', '2026-12-24')?.answer.includes('December 26, 2026'), true);
+  for (const iso of ['2026-11-01', '2026-11-20', '2026-12-24']) {
+    const answer = lookupPurchase('Target', iso)?.answer ?? '';
+    assert.equal(answer.includes('Electronics & Entertainment items, excluding Apple and Beats'), true, iso);
+    assert.equal(answer.includes('January 24, 2027'), true, iso);
+    assert.equal(answer.includes('Apple & Beats products and mobile phones'), true, iso);
+    assert.equal(answer.includes('January 8, 2027'), true, iso);
+    assert.equal(answer.includes('most Target Plus items'), true, iso);
+    assert.equal(answer.includes('December 26, 2026'), true, iso);
+    const quote = lookupPurchase('Target', iso)?.quote ?? '';
+    for (const figure of figuresIn(answer)) {
+      assert.equal(quote.toLowerCase().includes(figure.toLowerCase()), true, `${iso}:${figure}`);
+    }
+  }
+  assert.equal(lookupPurchase('Target', '2026-12-25')?.answer, "Target's holiday page does not state a window for that date.");
   assert.equal(lookupPurchase('Target', '2026-12-25')?.inside, false);
+  const amazon = lookupPurchase('Amazon', '2026-11-20');
+  assert.equal(amazon?.answer.startsWith('January 31, 2027'), true);
+  assert.equal(amazon?.answer.includes('January 15, 2027'), true);
+  assert.equal(lookupPurchase('Walmart', '2026-11-15')?.answer.startsWith('January 31, 2027'), true);
+  assert.equal(lookupPurchase("Macy's", '2026-11-10')?.answer.startsWith('January 31, 2027'), true);
+  assert.equal(lookupPurchase('Best Buy', '2026-10-30')?.answer.startsWith('Most Best Buy purchases Jan. 15, 2027.'), true);
   assert.equal(lookupPurchase('Amazon', '2026-11-01')?.answer.includes('January 15, 2027'), true);
   assert.equal(lookupPurchase("Macy's", '2026-10-05')?.answer.includes('30 days of purchase'), true);
   assert.equal(lookupPurchase('Costco', '2026-12-01'), undefined);
@@ -164,7 +184,9 @@ test('the dated return questions are new and follow the stored window', () => {
   assert.equal(purchaseFromQuery("I bought a Dyson vacuum at Macy's on December 2, 2026, what is the last day to return it?")?.answer.startsWith('January 31, 2027'), false);
   assert.equal(purchaseFromQuery('I bought a Verizon phone at Best Buy on November 20, 2026, what is the last day to return it?')?.answer.startsWith('Most Best Buy purchases Jan. 15, 2027'), false);
   assert.equal(purchaseFromQuery('I bought a cell phone at Best Buy on November 20, 2026, what is the last day to return it?')?.answer.startsWith('Most Best Buy purchases Jan. 15, 2027'), false);
-  assert.equal(purchaseFromQuery('I bought a basket at Target on November 1, 2026, what is the last day to return it?')?.answer.startsWith('January 24, 2027'), false);
+  const basket = purchaseFromQuery('I bought a basket at Target on November 1, 2026, what is the last day to return it?');
+  assert.equal(basket?.answer.startsWith('January 24, 2027'), false);
+  assert.equal(basket?.answer.includes('January 24, 2027'), false);
 });
 
 test('a Best Buy lookup states most and member dates once each and does not repeat a quote', async () => {
@@ -172,6 +194,10 @@ test('a Best Buy lookup states most and member dates once each and does not repe
   const html = await res.text();
   const section = html.match(/<section>([\s\S]*?)<\/section>/)?.[1] ?? '';
   const first = section.match(/<p>(.*?)<\/p>/)?.[1] ?? '';
+  assert.match(html, /rel="canonical" href="https:\/\/zo\.fyi\/returns"/);
+  assert.equal(html.includes('returns?retailer='), false);
+  assert.match(html, /name="robots" content="noindex"/);
+  assert.equal(res.headers.get('x-robots-tag'), 'noindex');
   assert.equal(first.startsWith('Most Best Buy purchases Jan. 15, 2027.'), true);
   assert.equal(first.includes('My Best Buy Plus and My Best Buy Total'), true);
   assert.equal(first.includes('Purchases made Oct. 30 - Dec. 3, 2026: Jan. 31, 2027.'), false);
@@ -182,6 +208,30 @@ test('a Best Buy lookup states most and member dates once each and does not repe
   const macysHtml = await macys.text();
   const macysFirst = macysHtml.match(/<section>([\s\S]*?)<\/section>/)?.[1]?.match(/<p>(.*?)<\/p>/)?.[1] ?? '';
   assert.equal(macysFirst, "Macy's holiday page does not state a window for that date.");
+  for (const iso of ['2026-11-01', '2026-11-20', '2026-12-24']) {
+    const page = await onRequestGet({ request: new Request(`https://zo.fyi/returns?retailer=Target&date=${iso}`) } as Parameters<typeof onRequestGet>[0]);
+    const body = await page.text();
+    const lead = body.match(/<section>([\s\S]*?)<\/section>/)?.[1]?.match(/<p>(.*?)<\/p>/)?.[1] ?? '';
+    assert.equal(lead.includes('Electronics &amp; Entertainment items, excluding Apple and Beats'), true, iso);
+    assert.equal(lead.includes('January 24, 2027'), true, iso);
+    assert.equal(lead.includes('Apple &amp; Beats products and mobile phones'), true, iso);
+    assert.equal(lead.includes('January 8, 2027'), true, iso);
+    assert.equal(lead.includes('most Target Plus items'), true, iso);
+    assert.match(body, /rel="canonical" href="https:\/\/zo\.fyi\/returns"/);
+    assert.equal(page.headers.get('x-robots-tag'), 'noindex');
+    assert.equal(body.includes('https://www.target.com/help/articles/holiday-help/holiday-help-faqs'), true, iso);
+  }
+  const outside = await onRequestGet({ request: new Request('https://zo.fyi/returns?retailer=Target&date=2026-12-25') } as Parameters<typeof onRequestGet>[0]);
+  const outsideLead = (await outside.text()).match(/<section>([\s\S]*?)<\/section>/)?.[1]?.match(/<p>(.*?)<\/p>/)?.[1] ?? '';
+  assert.equal(outsideLead, "Target's holiday page does not state a window for that date.");
+  const amazonPage = await onRequestGet({ request: new Request('https://zo.fyi/returns?retailer=Amazon&date=2026-11-20') } as Parameters<typeof onRequestGet>[0]);
+  const amazonHtml = await amazonPage.text();
+  const amazonLead = amazonHtml.match(/<section>([\s\S]*?)<\/section>/)?.[1]?.match(/<p>(.*?)<\/p>/)?.[1] ?? '';
+  assert.equal(amazonLead.startsWith('January 31, 2027'), true);
+  assert.equal(amazonLead.includes('January 15, 2027'), true);
+  assert.equal(amazonHtml.includes('https://www.aboutamazon.com/news/retail/amazon-holiday-return-policy'), true);
+  assert.equal(readFileSync('functions/sitemap.ts', 'utf8').includes("'/returns'"), true);
+  assert.equal(readFileSync('functions/sitemap.ts', 'utf8').includes('returns?'), false);
 });
 
 test('the returns lookup is a GET form without an email field', async () => {
