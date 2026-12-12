@@ -74,16 +74,16 @@
   {
     "id": "target-open",
     "question": "I bought a basket at Target on November 1, 2026, what is the last day to return it?",
-    "figure": "January 24, 2027",
-    "gold_answer": "January 24, 2027. Target says Electronics & Entertainment items, excluding Apple and Beats, must be returned by January 24, 2027. Target says Apple & Beats products and mobile phones (unlocked or pre-paid) must be returned by January 8, 2027. Target says most Target Plus items, excluding seasonal holiday décor, must be returned by January 24, 2027.",
+    "figure": "December 24, 2026",
+    "gold_answer": "Target says guests get extra time to return purchases made between November 1 and December 24, 2026. Target says the return window begins December 26, 2026.",
     "gold_url": "https://www.target.com/help/articles/holiday-help/holiday-help-faqs",
     "as_of": "2026-12-10"
   },
   {
     "id": "target-close",
     "question": "I bought a pillow at Target on December 24, 2026, what is the last day to return it?",
-    "figure": "January 24, 2027",
-    "gold_answer": "January 24, 2027. Target says Electronics & Entertainment items, excluding Apple and Beats, must be returned by January 24, 2027. Target says Apple & Beats products and mobile phones (unlocked or pre-paid) must be returned by January 8, 2027. Target says most Target Plus items, excluding seasonal holiday décor, must be returned by January 24, 2027.",
+    "figure": "December 24, 2026",
+    "gold_answer": "Target says guests get extra time to return purchases made between November 1 and December 24, 2026. Target says the return window begins December 26, 2026.",
     "gold_url": "https://www.target.com/help/articles/holiday-help/holiday-help-faqs",
     "as_of": "2026-12-10"
   },
@@ -139,7 +139,7 @@
     "id": "bestbuy-open",
     "question": "I bought a radio at Best Buy on October 30, 2026, what is the last day to return it?",
     "figure": "Jan. 15, 2027",
-    "gold_answer": "Most Best Buy purchases Jan. 15, 2027. Purchases made Oct. 30 - Dec. 3, 2026: Jan. 31, 2027. Purchases on, or after, Dec. 4, 2026: 60 days. Best Buy lists holiday decorations at 15 days and excludes them from the extended return period through Jan. 15, 2027. Best Buy lists activatable devices at 14 days. Verizon activatable devices have a 30-day return period for all customers. The extended period excludes activatable devices and AppleCare+ plans.",
+    "gold_answer": "Most Best Buy purchases Jan. 15, 2027. Best Buy lists holiday decorations at 15 days and excludes them from the extended return period through Jan. 15, 2027. Best Buy lists activatable devices at 14 days. Verizon activatable devices have a 30-day return period for all customers. The extended period excludes activatable devices and AppleCare+ plans.",
     "gold_url": "https://www.bestbuy.com/site/help-topics/return-exchange-policy/pcmcat260800050014.c?id=pcmcat260800050014",
     "as_of": "2026-12-10"
   },
@@ -147,7 +147,7 @@
     "id": "bestbuy-close",
     "question": "I bought a globe at Best Buy on December 31, 2026, what is the last day to return it?",
     "figure": "Jan. 15, 2027",
-    "gold_answer": "Most Best Buy purchases Jan. 15, 2027. Purchases made Oct. 30 - Dec. 3, 2026: Jan. 31, 2027. Purchases on, or after, Dec. 4, 2026: 60 days. Best Buy lists holiday decorations at 15 days and excludes them from the extended return period through Jan. 15, 2027. Best Buy lists activatable devices at 14 days. Verizon activatable devices have a 30-day return period for all customers. The extended period excludes activatable devices and AppleCare+ plans.",
+    "gold_answer": "Most Best Buy purchases Jan. 15, 2027. Best Buy lists holiday decorations at 15 days and excludes them from the extended return period through Jan. 15, 2027. Best Buy lists activatable devices at 14 days. Verizon activatable devices have a 30-day return period for all customers. The extended period excludes activatable devices and AppleCare+ plans.",
     "gold_url": "https://www.bestbuy.com/site/help-topics/return-exchange-policy/pcmcat260800050014.c?id=pcmcat260800050014",
     "as_of": "2026-12-10"
   },

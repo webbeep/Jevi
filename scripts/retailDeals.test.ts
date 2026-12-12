@@ -27,6 +27,24 @@ test('a plain annual price stays off the retail sale list', () => {
   assert.equal(retailAsk('What is the suggested retail price?'), false);
 });
 
+test('a plain Nintendo bundle price uses the stored suggested retail price', () => {
+  const asks = [
+    'How much is the Nintendo Switch 2 Sports Resort bundle?',
+    'What is the price of the Nintendo Switch 2 Sports Resort bundle?',
+    'Nintendo Switch 2 Sports Resort bundle price',
+  ];
+  for (const query of asks) {
+    const cards = retailDealsFor(query);
+    assert.equal(cards.length, 1, query);
+    assert.equal(cards[0]?.id, 'nintendo-price', query);
+    const line = retailAnswerLine(query, cards[0]!.detail);
+    assert.equal(line, '$499.99 is the suggested retail price Nintendo states.');
+    assert.equal(line.includes('$27.98'), false);
+  }
+  const stored = retailAnswerLine('What does Nintendo state about the suggested retail price for the Nintendo Switch 2 Sports Resort bundle?', retailDealsFor('What does Nintendo state about the suggested retail price for the Nintendo Switch 2 Sports Resort bundle?')[0]!.detail);
+  assert.equal(stored.includes('$499.99'), true);
+});
+
 test('the retail deal questions each match the card that states the figure', () => {
   const rows = JSON.parse(readFileSync('bench/browser/h2h-retail-deals.json', 'utf8')) as {
     id: string;

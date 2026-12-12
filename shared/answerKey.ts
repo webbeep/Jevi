@@ -2,7 +2,7 @@ import { turnsDegraded } from './degraded';
 
 export const ANSWER_CACHE_VERSION = 'v1';
 /** Cache key and the done event. Bumped when a stored card must not replay. */
-export const PIPELINE = 'e137';
+export const PIPELINE = 'e138';
 export const ANSWER_TTL_S = 86400;
 
 const QUOTES = /^["'“”‘’]+|["'“”‘’]+$/;

@@ -383,11 +383,24 @@ function possessive(retailer: string): string {
   return /['’]s$/i.test(retailer) ? retailer : `${retailer}'s`;
 }
 
-/** Most-purchases last day, then the two member clauses, in the words the Best Buy quote already uses. */
-function bestBuyLead(): string {
-  const member = BESTBUY_MEMBER.replace('2027 Purchases', '2027. Purchases');
-  const closed = member.endsWith('.') ? member : `${member}.`;
-  return `${BESTBUY_MOST}. ${closed}`;
+type NamedReturn = 'apple' | 'dyson' | 'activatable' | 'decor' | 'member' | 'electronics' | 'target-plus' | 'general';
+
+/** The stored exception the question names. A basket, a radio, or a chair stays general. */
+function namedReturn(retailer: string, query: string): NamedReturn {
+  const text = query.toLowerCase();
+  if (retailer === 'Amazon' && /\bapple\b|airpods|\biphone\b|\bipad\b|macbook|\bimac\b/.test(text)) return 'apple';
+  if (retailer === "Macy's" && (/\bdyson\b/.test(text) || /mac duggal/.test(text))) return 'dyson';
+  if (retailer === 'Best Buy' && (/\bverizon\b/.test(text) || /cell[-\s]?phones?/.test(text) || /activatable/.test(text) || /applecare/.test(text))) return 'activatable';
+  if (retailer === 'Best Buy' && (/holiday decoration/.test(text) || /artificial tree/.test(text) || /\bdecorations?\b/.test(text))) return 'decor';
+  if (retailer === 'Best Buy' && (/my best buy plus/.test(text) || /best buy total/.test(text))) return 'member';
+  if (retailer === 'Target' && (/\bapple\b/.test(text) || /airpods/.test(text) || /\bbeats\b/.test(text) || /mobile phones?/.test(text) || /cell[-\s]?phones?/.test(text))) return 'apple';
+  if (retailer === 'Target' && /target plus/.test(text)) return 'target-plus';
+  if (retailer === 'Target' && (/electronics/.test(text) || /\bentertainment\b/.test(text))) return 'electronics';
+  return 'general';
+}
+
+function factDetail(facts: readonly ReturnFact[], id: string): string {
+  return facts.find((fact) => fact.id === id)?.detail ?? '';
 }
 
 const QUOTE_ABBREV = /(?:Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec|Mr|Mrs|Ms|Dr|St|vs|e\.g|etc)$/i;
@@ -426,8 +439,32 @@ export function distinctQuoteSentences(text: string): string[] {
   return out;
 }
 
+/** The last return day for the named item. A date the page does not give that item is not the lead. */
+function purchaseAnswer(retailer: string, facts: readonly ReturnFact[], query: string): string {
+  const kind = namedReturn(retailer, query);
+  if (retailer === 'Amazon' && kind === 'apple') return `January 15, 2027. ${factDetail(facts, 'amazon-apple')}`;
+  if (retailer === "Macy's" && kind === 'dyson') return factDetail(facts, 'macys-dyson');
+  if (retailer === 'Best Buy' && kind === 'activatable') return factDetail(facts, 'bestbuy-active');
+  if (retailer === 'Best Buy' && kind === 'decor') return factDetail(facts, 'bestbuy-decor');
+  if (retailer === 'Best Buy' && kind === 'member') return factDetail(facts, 'bestbuy-member');
+  if (retailer === 'Target' && kind === 'electronics') return `January 24, 2027. ${factDetail(facts, 'target-electronics')}`;
+  if (retailer === 'Target' && kind === 'apple') return `January 8, 2027. ${factDetail(facts, 'target-apple')}`;
+  if (retailer === 'Target' && kind === 'target-plus') return `January 24, 2027. ${factDetail(facts, 'target-plus')}`;
+  if (retailer === 'Target') {
+    return [factDetail(facts, 'target-purchase'), factDetail(facts, 'target-begins')].filter(Boolean).join(' ');
+  }
+  if (retailer === 'Best Buy') {
+    const member = query.trim() ? '' : factDetail(facts, 'bestbuy-member');
+    return [`${BESTBUY_MOST}.`, member, factDetail(facts, 'bestbuy-decor'), factDetail(facts, 'bestbuy-active')].filter(Boolean).join(' ');
+  }
+  const last = facts.filter((fact) => fact.part === 'last');
+  const exceptions = facts.filter((fact) => fact.part === 'exception' && fact.id !== 'amazon-updated');
+  const day = statedDay(last[0]?.detail ?? '');
+  return [...(day ? [`${day}.`] : []), ...last.map((fact) => fact.detail), ...exceptions.map((fact) => fact.detail)].join(' ');
+}
+
 /** The last return day and the stored exceptions for a purchase date. Outside the stated window, no return day is invented. */
-export function lookupPurchase(retailer: string, iso: string): PurchaseLookup | undefined {
+export function lookupPurchase(retailer: string, iso: string, query = ''): PurchaseLookup | undefined {
   const window = PURCHASE_WINDOWS.find((item) => item.retailer === retailer);
   const facts = RETURN_FACTS.filter((fact) => fact.retailer === retailer);
   if (!window || !facts.length || !isoDate(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)), Number(iso.slice(8, 10)))) return undefined;
@@ -444,19 +481,7 @@ export function lookupPurchase(retailer: string, iso: string): PurchaseLookup | 
       url,
     };
   }
-  const last = facts.filter((fact) => fact.part === 'last');
-  const exceptions = facts.filter((fact) => fact.part === 'exception' && fact.id !== 'amazon-updated');
-  if (retailer === 'Best Buy') {
-    const rest = exceptions.filter((fact) => fact.id !== 'bestbuy-member').map((fact) => fact.detail);
-    return { retailer, date: iso, inside: true, answer: [bestBuyLead(), ...rest].join(' '), quote, url };
-  }
-  const day = statedDay(last[0]?.detail ?? '');
-  const lines = [
-    ...(day ? [`${day}.`] : []),
-    ...last.map((fact) => fact.detail),
-    ...exceptions.map((fact) => fact.detail),
-  ];
-  return { retailer, date: iso, inside: true, answer: lines.join(' '), quote, url };
+  return { retailer, date: iso, inside: true, answer: purchaseAnswer(retailer, facts, query), quote, url };
 }
 
 /** A purchase-date return question. One retailer and one date, or no lookup. */
@@ -467,7 +492,7 @@ export function purchaseFromQuery(query: string): PurchaseLookup | undefined {
   const date = parsePurchaseDate(query);
   const retailer = named[0]?.name;
   if (!date || !retailer) return undefined;
-  return lookupPurchase(retailer, date);
+  return lookupPurchase(retailer, date, query);
 }
 
 export interface ReturnDocument {

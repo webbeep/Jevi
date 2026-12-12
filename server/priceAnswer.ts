@@ -517,7 +517,7 @@ export async function serveVerifiedPrice(
     };
     const stamp = catalogStamp(purchase.url, RETURN_CHECKED, purchase.quote, purchase.answer);
     const cited = returnDocument(query)?.quote;
-    return emitCatalog(send, query, reply, started, `retdate:${purchase.retailer}:${purchase.date}`, stamp, purchase.quote, cited ? [cited] : undefined);
+    return emitCatalog(send, query, reply, started, `retdate:${purchase.retailer}:${purchase.date}:${fnv1a(normalizeAnswerQuery(query))}`, stamp, purchase.quote, cited ? [cited] : undefined);
   }
   if (loftieReturnAsk(query)) {
     const reply: PriceReply = {

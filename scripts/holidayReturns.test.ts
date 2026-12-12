@@ -113,12 +113,12 @@ test('a purchase date uses only the stored holiday window', () => {
   assert.ok(early && late);
   assert.equal(early.answer.startsWith('Most Best Buy purchases Jan. 15, 2027.'), true);
   assert.equal(late.answer.startsWith('Most Best Buy purchases Jan. 15, 2027.'), true);
-  assert.equal(early.answer.includes('Purchases made Oct. 30 - Dec. 3, 2026: Jan. 31, 2027.'), true);
-  assert.equal(early.answer.includes('Purchases on, or after, Dec. 4, 2026: 60 days.'), true);
-  assert.equal(late.answer.includes('Purchases made Oct. 30 - Dec. 3, 2026: Jan. 31, 2027.'), true);
-  assert.equal(late.answer.includes('60 days.'), true);
+  assert.equal(early.answer.includes('My Best Buy Plus and My Best Buy Total'), true);
+  assert.equal(early.answer.includes('Purchases made Oct. 30 - Dec. 3, 2026: Jan. 31, 2027.'), false);
+  assert.equal(late.answer.includes('My Best Buy Plus and My Best Buy Total'), true);
   assert.equal(lookupPurchase("Macy's", '2026-10-01')?.answer, "Macy's holiday page does not state a window for that date.");
-  assert.equal(lookupPurchase('Target', '2026-12-24')?.answer.includes('January 8, 2027'), true);
+  assert.equal(lookupPurchase('Target', '2026-12-24')?.answer.startsWith('January 24, 2027'), false);
+  assert.equal(lookupPurchase('Target', '2026-12-24')?.answer.includes('December 26, 2026'), true);
   assert.equal(lookupPurchase('Target', '2026-12-25')?.inside, false);
   assert.equal(lookupPurchase('Amazon', '2026-11-01')?.answer.includes('January 15, 2027'), true);
   assert.equal(lookupPurchase("Macy's", '2026-10-05')?.answer.includes('30 days of purchase'), true);
@@ -157,8 +157,14 @@ test('the dated return questions are new and follow the stored window', () => {
   const open = purchaseFromQuery(rows.find((row) => row.id === 'bestbuy-open')!.question);
   const close = purchaseFromQuery(rows.find((row) => row.id === 'bestbuy-close')!.question);
   assert.equal(open?.answer.startsWith('Most Best Buy purchases Jan. 15, 2027.'), true);
-  assert.equal(close?.answer.includes('Jan. 31, 2027'), true);
-  assert.equal(close?.answer.includes('60 days.'), true);
+  assert.equal(open?.answer.includes('My Best Buy Plus'), false);
+  assert.equal(close?.answer.includes('Purchases made Oct. 30 - Dec. 3, 2026: Jan. 31, 2027.'), false);
+  assert.equal(purchaseFromQuery('I bought an Apple laptop at Amazon on December 5, 2026, what is the last day to return it?')?.answer.startsWith('January 15, 2027'), true);
+  assert.equal(purchaseFromQuery('I bought AirPods at Amazon on December 5, 2026, what is the last day to return it?')?.answer.startsWith('January 15, 2027'), true);
+  assert.equal(purchaseFromQuery("I bought a Dyson vacuum at Macy's on December 2, 2026, what is the last day to return it?")?.answer.startsWith('January 31, 2027'), false);
+  assert.equal(purchaseFromQuery('I bought a Verizon phone at Best Buy on November 20, 2026, what is the last day to return it?')?.answer.startsWith('Most Best Buy purchases Jan. 15, 2027'), false);
+  assert.equal(purchaseFromQuery('I bought a cell phone at Best Buy on November 20, 2026, what is the last day to return it?')?.answer.startsWith('Most Best Buy purchases Jan. 15, 2027'), false);
+  assert.equal(purchaseFromQuery('I bought a basket at Target on November 1, 2026, what is the last day to return it?')?.answer.startsWith('January 24, 2027'), false);
 });
 
 test('a Best Buy lookup states most and member dates once each and does not repeat a quote', async () => {
@@ -167,8 +173,8 @@ test('a Best Buy lookup states most and member dates once each and does not repe
   const section = html.match(/<section>([\s\S]*?)<\/section>/)?.[1] ?? '';
   const first = section.match(/<p>(.*?)<\/p>/)?.[1] ?? '';
   assert.equal(first.startsWith('Most Best Buy purchases Jan. 15, 2027.'), true);
-  assert.equal(first.includes('Purchases made Oct. 30 - Dec. 3, 2026: Jan. 31, 2027.'), true);
-  assert.equal(first.includes('Purchases on, or after, Dec. 4, 2026: 60 days.'), true);
+  assert.equal(first.includes('My Best Buy Plus and My Best Buy Total'), true);
+  assert.equal(first.includes('Purchases made Oct. 30 - Dec. 3, 2026: Jan. 31, 2027.'), false);
   const blocks = [...section.matchAll(/<blockquote>(.*?)<\/blockquote>/g)].map((match) => match[1] ?? '');
   assert.equal(new Set(blocks).size, blocks.length);
   assert.equal(blocks.filter((block) => block.includes('Purchases made Oct. 30 through Dec. 31')).length, 1);

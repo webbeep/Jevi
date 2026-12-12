@@ -121,15 +121,24 @@ function one(id: string): RetailDeal[] {
   return card ? [card] : [];
 }
 
+/** A how-much or price ask for the stored bundle, with no other offer figure named. */
+function plainNintendoBundlePrice(text: string): boolean {
+  if (!/sports resort/.test(text)) return false;
+  if (/start date|offer ends|end date|dec\. 13|additional|select games|previously|combined|suggested retail|window has started|already begun/.test(text)) return false;
+  return /\bhow much\b|\bprice\b|\bcosts?\b/.test(text);
+}
+
 /** The stored sale the question names. A question that does not name a retailer stays off this list. */
 export function retailDealsFor(query: string): RetailDeal[] {
   const text = query.toLowerCase();
   const retailer = retailerOf(text);
-  if (!retailer || !DEAL_SIGNAL.test(text)) return [];
+  if (!retailer) return [];
   if (retailer === 'Nintendo') {
+    if (!DEAL_SIGNAL.test(text) && !plainNintendoBundlePrice(text)) return [];
     if (/start date|offer ends|end date|dec\. 13|additional|select games|window has started|already begun/.test(text)) return one('nintendo-window');
     return one('nintendo-price');
   }
+  if (!DEAL_SIGNAL.test(text)) return [];
   if (/bedding/.test(text)) return one('leesa-bedding');
   if (/furniture/.test(text)) return one('leesa-furniture');
   if (/15%|kids mattress/.test(text)) return one('leesa-kids');
@@ -361,6 +370,10 @@ function openAt(sentence: string, rules: [boolean, string][]): string | undefine
 
 /** The sentence that answers this question. The asked figure opens the line. */
 export function retailAnswerLine(query: string, detail: string): string {
+  const text = query.toLowerCase();
+  if (plainNintendoBundlePrice(text) && detail.includes('$499.99')) {
+    return finishLine('$499.99 is the suggested retail price Nintendo states');
+  }
   const sentences = sentencesOf(detail);
   if (sentences.length < 2) return openWithAsked(query, detail.trim());
   const asked = leadWords(query);
