@@ -19,7 +19,7 @@ import { JAN_CHECKED, jan2027Ask, jan2027Quote } from '../shared/jan2027';
 import { PROMO_CHECKED, promoAsk, promoQuote } from '../shared/promoWindow';
 import { fnv1a, normalizeAnswerQuery } from '../shared/answerKey';
 import { RETAIL_CHECKED, retailAnswerLine, retailAsk, retailQuote } from '../shared/retailDeals';
-import { LOFTIE_RETURN, RETURN_CHECKED, holidayPolicyFromQuery, loftieReturnAsk, purchaseFromQuery, returnAsk, returnDocument, returnQuote } from '../shared/holidayReturns';
+import { COSTCO_RETURN_CHECKED, COSTCO_RETURN_ELECTRONICS, COSTCO_RETURN_GENERAL, COSTCO_RETURN_URL, LOFTIE_RETURN, RETURN_CHECKED, costcoReturnAnswer, costcoReturnAsk, holidayPolicyFromQuery, loftieReturnAsk, purchaseFromQuery, returnAsk, returnDocument, returnQuote } from '../shared/holidayReturns';
 import { ADJUST_CHECKED, priceAdjustFromQuery } from '../shared/priceAdjust';
 import { COST_CHECKED, costNowFromQuery } from '../shared/costNow';
 import { sourceStamp, type SourceStamp } from '../shared/sourceStamp';
@@ -532,6 +532,21 @@ export async function serveVerifiedPrice(
     };
     const stamp = catalogStamp(policy.url, RETURN_CHECKED, policy.quote, policy.answer);
     return emitCatalog(send, query, reply, started, `retholiday:${policy.retailer}`, stamp, policy.quote);
+  }
+  if (costcoReturnAsk(query)) {
+    const answer = costcoReturnAnswer(query);
+    const electronics = answer.includes('90 days');
+    const quote = `${COSTCO_RETURN_GENERAL}\n${COSTCO_RETURN_ELECTRONICS}\nChecked ${COSTCO_RETURN_CHECKED}.`;
+    const reply: PriceReply = {
+      product: 'Costco',
+      plan: 'Costco',
+      caption: answer,
+      url: COSTCO_RETURN_URL,
+      source: COSTCO_RETURN_URL,
+      heading: query.trim(),
+    };
+    const stamp = catalogStamp(COSTCO_RETURN_URL, '2026-12-12', quote, answer);
+    return emitCatalog(send, query, reply, started, electronics ? 'return:costco:electronics' : 'return:costco', stamp, quote);
   }
   if (loftieReturnAsk(query)) {
     const reply: PriceReply = {

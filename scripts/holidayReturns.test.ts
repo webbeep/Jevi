@@ -8,7 +8,7 @@ import { onRequestGet as returnsMarkdown } from '../functions/returns.md.ts';
 import { keptAnswerSlugs } from '../server/publicAnswer.ts';
 import { renderAnswerHtml, renderAnswerMarkdown, renderCitedHtml, renderCitedMarkdown } from '../shared/publicPage.ts';
 import { figuresIn, groundAnswer } from '../shared/ground.ts';
-import { LOFTIE_RETURN, RETURN_FACTS, holidayPolicyFromQuery, loftieDocument, loftieReturnAsk, lookupPurchase, purchaseFromQuery, returnAsk, returnCalendarEvents, returnCalendarIcs, returnDocument, returnFactsFor, returnWindowsMarkdown, unquotedReturnFigures } from '../shared/holidayReturns.ts';
+import { COSTCO_RETURN_CHECKED, COSTCO_RETURN_ELECTRONICS, COSTCO_RETURN_GENERAL, COSTCO_RETURN_URL, LOFTIE_RETURN, RETURN_FACTS, costcoReturnAnswer, costcoReturnAsk, holidayPolicyFromQuery, loftieDocument, loftieReturnAsk, lookupPurchase, purchaseFromQuery, returnAsk, returnCalendarEvents, returnCalendarIcs, returnDocument, returnFactsFor, returnWindowsMarkdown, unquotedReturnFigures } from '../shared/holidayReturns.ts';
 
 test('every return figure is in the retailer quote', () => {
   assert.deepEqual(unquotedReturnFigures(), []);
@@ -371,6 +371,16 @@ test('Loftie holiday returns cite loftie.com and stay off the retailer calendar'
     assert.equal(page.toLowerCase().includes('support documentation'), false);
   }
   assert.equal(returnCalendarIcs().includes('loftie.com'), false);
+  assert.equal(html.includes(COSTCO_RETURN_ELECTRONICS), true);
+  assert.equal(html.includes(COSTCO_RETURN_GENERAL), true);
+  assert.equal(html.includes(COSTCO_RETURN_URL), true);
+  assert.equal(html.includes(COSTCO_RETURN_CHECKED), true);
+  assert.equal(markdown.includes(COSTCO_RETURN_ELECTRONICS), true);
+  assert.equal(returnCalendarIcs().includes('costco.com'), false);
+  assert.equal(costcoReturnAsk('How long does Costco give to return electronics?'), true);
+  assert.equal(costcoReturnAnswer('How long does Costco give to return electronics?').includes('90 days'), true);
+  assert.equal(costcoReturnAnswer('How long does Costco give to return electronics?').includes('from the date the member received the merchandise'), true);
+  assert.equal(costcoReturnAsk('Can I get a refund at Costco for a price drop'), false);
   const fees = RETURN_FACTS.filter((fact) => fact.part === 'fee').map((fact) => fact.detail);
   assert.equal(fees.some((line) => /loftie/i.test(line)), false);
 });

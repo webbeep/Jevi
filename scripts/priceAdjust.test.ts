@@ -7,7 +7,8 @@ import { onRequestGet as answerPage } from '../functions/a/[slug].ts';
 import { EVENT_NAMES, notePriceAdjustLookup } from '../server/auth/events.ts';
 import { COST_CHECKED, COST_NOW, costNowFromQuery, unquotedCostFigures } from '../shared/costNow.ts';
 import { figuresIn } from '../shared/ground.ts';
-import { ADJUST_FACTS, lookupPriceAdjust, priceAdjustFromQuery, unquotedAdjustFigures } from '../shared/priceAdjust.ts';
+import { purchaseFromQuery } from '../shared/holidayReturns.ts';
+import { ADJUST_FACTS, COSTCO_ADJUST_CHECKED, lookupPriceAdjust, priceAdjustFromQuery, unquotedAdjustFigures } from '../shared/priceAdjust.ts';
 import { d1Prepare } from './d1mem.ts';
 import { DatabaseSync } from 'node:sqlite';
 
@@ -24,8 +25,8 @@ const ADJUST_QUESTIONS = [
   ['amazon-none', "Does Amazon's price adjustment cover a purchase on 2026-12-05?"],
 ] as const;
 
-test('five retailers answer with a quote and a URL, or say the page does not state one', () => {
-  assert.deepEqual(ADJUST_FACTS.map((fact) => fact.retailer), ['Target', "Macy's", 'Best Buy', 'Walmart', 'Amazon']);
+test('six retailers answer with a quote and a URL, or say the page does not state one', () => {
+  assert.deepEqual(ADJUST_FACTS.map((fact) => fact.retailer), ['Target', "Macy's", 'Best Buy', 'Walmart', 'Amazon', 'Costco']);
   for (const fact of ADJUST_FACTS) {
     assert.equal(fact.quotes.length > 0, true, fact.retailer);
     assert.match(fact.url, /^https:\/\//);
@@ -68,7 +69,10 @@ test('a price-adjust page keeps the quote and drops the optional price', async (
   for (const fact of ADJUST_FACTS) {
     for (const quote of fact.quotes) assert.equal(md.includes(quote), true, quote.slice(0, 40));
   }
-  const page = html.replace(/<style[\s\S]*?<\/style>/g, ' ').replace(/<script[\s\S]*?<\/script>/g, ' ');
+  assert.equal(html.includes('within 30 days of the date of purchase'), true);
+  assert.equal(html.includes('a_id/628'), true);
+  assert.equal(html.includes(`Checked ${COSTCO_ADJUST_CHECKED}.`), true);
+  const page = html.replace(/<style[\s\S]*?<\/style>/g, ' ').replace(/<script[\s\S]*?<\/script>/g, ' ').replace(/Checked [^<.]+\./g, ' ');
   const extra = figuresIn(page).filter((figure) => !ADJUST_FACTS.some((fact) => fact.quotes.join('\n').toLowerCase().includes(figure.toLowerCase())));
   assert.deepEqual(extra, []);
 });
@@ -184,4 +188,34 @@ test('a dated price-adjust lookup is canonical to the bare page and noindex', as
     assert.match(html, /name="robots" content="noindex"/);
     assert.equal(res.headers.get('x-robots-tag'), 'noindex', retailer);
   }
+});
+
+test('a price change after purchase uses the stored adjustment, not a return day', () => {
+  const rows = [
+    ['Target price adjustment holiday 2026 deadline', ['on or before December 24, 2026']],
+    ['If Target lowers the price after I buy, can I get the difference back?', ['on or before December 24, 2026']],
+    ['Target price adjustment', ['on or before December 24, 2026']],
+    ['Does Target refund the difference if the price drops after I buy?', ['on or before December 24, 2026']],
+    ['Target price match after purchase', ['on or before December 24, 2026']],
+    ['Best Buy price adjustment after purchase holiday 2026', ['through Jan. 15']],
+    ['Best Buy price adjustment deadline', ['through Jan. 15']],
+    ["Macy's price drop refund deadline", ['through December 24, 2026', '10 days']],
+    ["Macy's price adjustment holiday 2026", ['through December 24, 2026', '10 days']],
+    ['Walmart price adjustment after purchase', ['advertised on Walmart.com']],
+    ['Does Amazon give a price adjustment if the price drops?', ["don't offer price matching compensation"]],
+    ['Can I get a refund at Costco for a price drop', ['30 days']],
+  ] as const;
+  for (const [question, parts] of rows) {
+    const found = priceAdjustFromQuery(question);
+    assert.ok(found, question);
+    for (const part of parts) assert.equal(found.answer.includes(part), true, question);
+    assert.equal(/must be returned|extended holiday return|January 31, 2027/i.test(found.answer), false, question);
+    assert.equal(purchaseFromQuery(question), undefined, question);
+    assert.deepEqual(unquotedAdjustFigures(found.answer, found.quote), [], question);
+  }
+  const page = priceAdjustFromQuery('Target price adjustment holiday 2026 deadline');
+  assert.equal(page?.answer.startsWith('Starting November 1, 2026'), true);
+  const costco = priceAdjustFromQuery('Can I get a refund at Costco for a price drop');
+  assert.match(costco?.url ?? '', /a_id\/628/);
+  assert.equal(ADJUST_FACTS.find((fact) => fact.retailer === 'Costco')?.checked, COSTCO_ADJUST_CHECKED);
 });

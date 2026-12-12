@@ -1,6 +1,6 @@
 import { noteReturnLookup, noteReturnNav } from '../server/auth/events';
 import { lookupHeaders, pageCacheHeaders } from '../server/pageCache';
-import { LOFTIE_RETURN, LOFTIE_RETURN_CHECKED, RETURN_FACTS, RETURN_FEE_CHECKED, distinctQuoteSentences, lookupPurchase, returnPartLabel, type ReturnFact, type ReturnPart } from '../shared/holidayReturns';
+import { COSTCO_RETURN_CHECKED, COSTCO_RETURN_ELECTRONICS, COSTCO_RETURN_GENERAL, COSTCO_RETURN_URL, LOFTIE_RETURN, LOFTIE_RETURN_CHECKED, RETURN_FACTS, RETURN_FEE_CHECKED, distinctQuoteSentences, lookupPurchase, returnPartLabel, type ReturnFact, type ReturnPart } from '../shared/holidayReturns';
 import type { Env } from '../server/util';
 
 function escapeHtml(value: string): string {
@@ -65,6 +65,13 @@ ${blocks}
   <p class="src"><a href="${escapeHtml(url)}">${escapeHtml(url)}</a></p>
 </article>`;
   }).join('\n');
+  const costco = `<article>
+  <h2>Costco</h2>
+  <blockquote>${escapeHtml(COSTCO_RETURN_GENERAL)}</blockquote>
+  <blockquote>${escapeHtml(COSTCO_RETURN_ELECTRONICS)}</blockquote>
+  <p class="src"><a href="${escapeHtml(COSTCO_RETURN_URL)}">${escapeHtml(COSTCO_RETURN_URL)}</a></p>
+  <p class="src">Checked ${escapeHtml(COSTCO_RETURN_CHECKED)}.</p>
+</article>`;
   const loftie = `<article>
   <h2>Loftie</h2>
   <blockquote>${escapeHtml(LOFTIE_RETURN.quote)}</blockquote>
@@ -124,6 +131,7 @@ ${robots}
   </form>
   ${result}
   ${articles}
+  ${costco}
   ${loftie}
   <p class="foot"><a href="/returns.md">Markdown</a> · <a href="/returns.ics">Calendar</a> · <a href="/price-adjust">Price adjustment</a> · <a href="/deals">Retail sales</a> · <a href="/llms.txt">llms.txt</a></p>
 </main>

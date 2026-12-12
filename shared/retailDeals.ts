@@ -134,10 +134,12 @@ export function retailDealsFor(query: string): RetailDeal[] {
   const retailer = retailerOf(text);
   if (!retailer) return [];
   if (retailer === 'Nintendo') {
+    if (/\b(?:deal|offer|sale) ends?\b/.test(text)) return one('nintendo-window');
     if (!DEAL_SIGNAL.test(text) && !plainNintendoBundlePrice(text)) return [];
     if (/start date|offer ends|end date|dec\. 13|additional|select games|window has started|already begun/.test(text)) return one('nintendo-window');
     return one('nintendo-price');
   }
+  if (/\b(?:deal|offer|sale) ends?\b/.test(text) || /\bstill on sale\b/.test(text)) return one('leesa-window');
   if (!DEAL_SIGNAL.test(text)) return [];
   if (/bedding/.test(text)) return one('leesa-bedding');
   if (/furniture/.test(text)) return one('leesa-furniture');
@@ -371,6 +373,8 @@ function openAt(sentence: string, rules: [boolean, string][]): string | undefine
 /** The sentence that answers this question. The asked figure opens the line. */
 export function retailAnswerLine(query: string, detail: string): string {
   const text = query.toLowerCase();
+  if (/\bdeal ends?\b/.test(text) && detail.includes('Offer Ends Dec. 19')) return 'Offer Ends Dec. 19.';
+  if (/\bstill on sale\b/.test(text) && detail.includes('12/15/26')) return 'Leesa says Offer valid 12/08/26 8:00 AM ET – 12/15/26 8:00 AM ET.';
   if (plainNintendoBundlePrice(text) && detail.includes('$499.99')) {
     return finishLine('$499.99 is the suggested retail price Nintendo states');
   }

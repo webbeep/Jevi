@@ -157,6 +157,19 @@ test('reworded retail pages point at the shorter question', () => {
   assert.equal(map.get('what-combined-value-does-nintendo-state-for-the--f8f23aed'), undefined);
 });
 
+test('a deal-end question uses the stored end, in a full sentence', () => {
+  const deal = 'When does the Nintendo Switch 2 Sports Resort bundle deal end';
+  assert.equal(retailAsk(deal), true);
+  assert.equal(retailAnswerLine(deal, retailDealsFor(deal)[0]?.detail ?? ''), 'Offer Ends Dec. 19.');
+  const offer = 'Nintendo bundle offer end date';
+  assert.equal(retailAnswerLine(offer, retailDealsFor(offer)[0]?.detail ?? ''), 'Nintendo says Offer Ends Dec. 19.');
+  const sale = 'Is the Leesa adjustable bundle still on sale';
+  const line = retailAnswerLine(sale, retailDealsFor(sale)[0]?.detail ?? '');
+  assert.equal(line.includes('12/15/26'), true);
+  assert.equal(line.startsWith('Leesa says Offer valid'), true);
+  assert.equal(/^[a-z]/.test(line), false);
+});
+
 test('a question path is stored without the question', () => {
   assert.equal(landingPath('/q/how-much-is-slack'), '/q');
   assert.equal(landingPath('/deals'), '/deals');

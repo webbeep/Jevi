@@ -20,6 +20,28 @@ export function loftieReturnAsk(query: string): boolean {
   return /\bholiday\b/.test(text) && /\b(?:deadline|last day)\b/.test(text);
 }
 
+/** Read on 2026-12-12 from Costco's return policy. No holiday date is stated on that page. */
+export const COSTCO_RETURN_CHECKED = 'December 12, 2026';
+export const COSTCO_RETURN_URL = 'https://customerservice.costco.com/app/answers/detail/a_id/1191';
+export const COSTCO_RETURN_GENERAL = 'We guarantee your satisfaction on every product we sell, and will refund your purchase price*, with the following exceptions:';
+export const COSTCO_RETURN_ELECTRONICS = 'Electronics: Costco will accept returns within 90 days (from the date the member received the merchandise) for Televisions, Projectors, Major Appliances (refrigerators above 10 cu. ft., freezers, ranges, cooktops, over-the-range and under-counter microwaves, range hoods, dishwashers, water heaters, washers and dryers), Computers, Touchscreen Tablets, Smart Wearable Devices, Cameras, Aerial Cameras (drones), Camcorders, MP3 players and Cellular Phones (return details will vary by carrier service contract).';
+
+/** A Costco return question. A price drop is a price adjustment, not this policy. */
+export function costcoReturnAsk(query: string): boolean {
+  if (!/\bcostco\b/i.test(query)) return false;
+  if (/price[\s-]+(?:match|adjustment|adjust|drops?)|\bprice drop\b|lowers? the price|refund the difference|difference back/i.test(query)) return false;
+  return /\breturns?\b|\brefund\b/i.test(query);
+}
+
+/** Electronics use the 90-day sentence. Any other Costco return uses the guarantee the page states. */
+export function costcoReturnAnswer(query: string): string {
+  const text = query.toLowerCase();
+  if (/\belectronics\b|\btelevisions?\b|\btvs?\b|\bcomputers?\b|\bphones?\b|\bappliances?\b/.test(text)) {
+    return 'Costco will accept returns within 90 days (from the date the member received the merchandise).';
+  }
+  return `${COSTCO_RETURN_GENERAL} ${COSTCO_RETURN_ELECTRONICS}`;
+}
+
 /** The Loftie homepage sentence. The saved page quotes that sentence and no other brand. */
 export function loftieDocument(query: string): ReturnDocument | undefined {
   if (!loftieReturnAsk(query)) return undefined;
@@ -688,7 +710,12 @@ function lookupSpan(retailer: string, start: string, end: string, query: string)
   return { retailer, date: start, inside: true, answer: bounds, quote: pack.quote, url: pack.url };
 }
 
+function priceChangeAsk(query: string): boolean {
+  return /price[\s-]+(?:match|adjustment|adjust|drops?)|\bprice drop\b|lowers? the price|refund the difference|difference back/i.test(query);
+}
+
 export function purchaseFromQuery(query: string, now = new Date()): PurchaseLookup | undefined {
+  if (priceChangeAsk(query)) return undefined;
   const retailer = oneRetailer(query);
   if (!retailer || !wantsStoredReturn(query, now)) return undefined;
   const date = parsePurchaseDate(query) ?? parseShoppingDay(query);
@@ -703,6 +730,7 @@ export function purchaseFromQuery(query: string, now = new Date()): PurchaseLook
 
 /** A 2026 holiday return policy question uses the stored window, not a prior-year page. */
 export function holidayPolicyFromQuery(query: string): PurchaseLookup | undefined {
+  if (priceChangeAsk(query)) return undefined;
   const text = query.toLowerCase();
   if (!/\b2026\b/.test(text) || !/\bholiday\b/.test(text) || !/\breturns?\b/.test(text)) return undefined;
   if (parsePurchaseDate(query) || parsePurchaseMonth(query)) return undefined;
@@ -798,6 +826,17 @@ export function returnWindowsMarkdown(): string {
     '',
     LOFTIE_RETURN.url,
   ].join('\n');
+  const costco = [
+    '## Costco',
+    '',
+    `> ${COSTCO_RETURN_GENERAL}`,
+    '',
+    `> ${COSTCO_RETURN_ELECTRONICS}`,
+    '',
+    `Checked ${COSTCO_RETURN_CHECKED}.`,
+    '',
+    COSTCO_RETURN_URL,
+  ].join('\n');
   return [
     '# Holiday return windows',
     '',
@@ -806,6 +845,8 @@ export function returnWindowsMarkdown(): string {
     articles.join('\n\n'),
     '',
     loftie,
+    '',
+    costco,
     '',
     '[Retail sales](/deals)',
     '',

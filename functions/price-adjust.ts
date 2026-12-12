@@ -31,9 +31,10 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   };
   const articles = ADJUST_FACTS.map((fact) => {
     const blocks = fact.quotes.map((quote) => `  <blockquote>${escapeHtml(quote)}</blockquote>`).join('\n');
+    const checked = fact.checked ? `\n  <p class="src">Checked ${escapeHtml(fact.checked)}.</p>` : '';
     return `<article>
   <h2>${escapeHtml(fact.retailer)}</h2>
-${blocks}
+${blocks}${checked}
   <p class="src"><a href="${escapeHtml(fact.url)}">${escapeHtml(fact.url)}</a></p>
 </article>`;
   }).join('\n');

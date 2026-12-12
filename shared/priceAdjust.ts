@@ -9,6 +9,7 @@ const MACYS = 'https://www.macys.com/customer-service/articles/how-can-i-get-a-p
 const BESTBUY = 'https://www.bestbuy.com/site/help-topics/price-match-guarantee/pcmcat290300050002.c?id=pcmcat290300050002';
 const WALMART = 'https://corporate.walmart.com/askwalmart/does-walmart-price-match';
 const AMAZON = 'https://www.amazon.com/gp/help/customer/display.html?nodeId=G9EAYKPV5YYDB8P7';
+const COSTCO = 'https://customerservice.costco.com/app/answers/detail/a_id/628/~/price-adjustment-policy';
 
 const TARGET_HOLIDAY = 'Starting November 1, 2026, if you purchase an item in store or online and the price goes lower at Target on or before December 24, 2026, you can request a price match.';
 const TARGET_RANGE = 'You purchase an eligible item and the price goes lower between November 1, 2026 and December 24, 2026.';
@@ -20,11 +21,17 @@ const BESTBUY_PERIOD = 'If we lower our in-store, online or app price during the
 const WALMART_STORE = 'For items purchased in a Walmart U.S. store, we will match the price of the identical item advertised on Walmart.com.';
 const WALMART_WEB = 'As a result, we do not offer any price matching for items offered on our website, prices offered by competitors, prices for items previously purchased on Walmart.com that have since decreased in price, prices available through Marketplace or offered by third-party sellers, and items offered in our Walmart stores or Neighborhood Markets.';
 const AMAZON_NONE = 'As a result, we don\'t offer price matching compensation.';
+const COSTCO_THIRTY = 'For members other than resellers, purchases that reduce in price within 30 days of the date of purchase are eligible for a price match.';
+const COSTCO_OTHERS = 'Costco does not price match with other businesses or retailers.';
+/** Read on 2026-12-12 from the Costco.com price-match page. */
+export const COSTCO_ADJUST_CHECKED = 'December 12, 2026';
 
 export interface AdjustFact {
   retailer: string;
   quotes: string[];
   url: string;
+  /** The day this page was read. Shown only when set. */
+  checked?: string;
 }
 
 export const ADJUST_FACTS: AdjustFact[] = [
@@ -33,6 +40,7 @@ export const ADJUST_FACTS: AdjustFact[] = [
   { retailer: 'Best Buy', quotes: [BESTBUY_HOLIDAY, BESTBUY_PERIOD], url: BESTBUY },
   { retailer: 'Walmart', quotes: [WALMART_STORE, WALMART_WEB], url: WALMART },
   { retailer: 'Amazon', quotes: [AMAZON_NONE], url: AMAZON },
+  { retailer: 'Costco', quotes: [COSTCO_THIRTY, COSTCO_OTHERS], url: COSTCO, checked: COSTCO_ADJUST_CHECKED },
 ];
 
 const RETAILERS: { name: string; pattern: RegExp }[] = [
@@ -41,6 +49,7 @@ const RETAILERS: { name: string; pattern: RegExp }[] = [
   { name: "Macy's", pattern: /macy/ },
   { name: 'Best Buy', pattern: /best buy|bestbuy/ },
   { name: 'Target', pattern: /target/ },
+  { name: 'Costco', pattern: /\bcostco\b/ },
 ];
 
 export interface AdjustLookup {
@@ -102,19 +111,42 @@ export function lookupPriceAdjust(retailer: string, iso: string): AdjustLookup |
       answer: `Amazon's pricing page does not state a price-adjustment window. ${AMAZON_NONE}`,
     };
   }
+  if (retailer === 'Costco') {
+    return { retailer, date: iso, covered: true, quote, url, answer: COSTCO_THIRTY };
+  }
   return undefined;
 }
 
-/** A price-adjustment question with one retailer and one purchase date. */
+/** A price change after purchase. A holiday word does not make this a return question. */
+export function priceChangeAsk(query: string): boolean {
+  return /price[\s-]+(?:match|adjustment|adjust|drops?)|\bprice drop\b|lowers? the price|refund the difference|difference back/i.test(query);
+}
+
+/** The stored fact when the question names no purchase day. */
+function standingAdjust(retailer: string): AdjustLookup | undefined {
+  const row = fact(retailer);
+  if (!row) return undefined;
+  const quote = row.quotes.join('\n');
+  const url = row.url;
+  if (retailer === 'Target') return { retailer, date: 'standing', covered: true, quote, url, answer: TARGET_HOLIDAY };
+  if (retailer === "Macy's") return { retailer, date: 'standing', covered: true, quote, url, answer: `${MACYS_HOLIDAY} ${MACYS_STANDARD}` };
+  if (retailer === 'Best Buy') return { retailer, date: 'standing', covered: true, quote, url, answer: BESTBUY_HOLIDAY };
+  if (retailer === 'Walmart') return { retailer, date: 'standing', covered: true, quote, url, answer: WALMART_STORE };
+  if (retailer === 'Amazon') return { retailer, date: 'standing', covered: false, quote, url, answer: AMAZON_NONE };
+  if (retailer === 'Costco') return { retailer, date: 'standing', covered: true, quote, url, answer: COSTCO_THIRTY };
+  return undefined;
+}
+
+/** A price-adjustment question for one retailer. A purchase day uses that day's stored window. */
 export function priceAdjustFromQuery(query: string): AdjustLookup | undefined {
-  const text = query.toLowerCase();
-  if (!/price[\s-]+(match|adjustment|adjust)/.test(text)) return undefined;
-  const named = RETAILERS.filter((retailer) => retailer.pattern.test(text));
+  if (!priceChangeAsk(query)) return undefined;
+  const named = RETAILERS.filter((retailer) => retailer.pattern.test(query.toLowerCase()));
   if (named.length !== 1) return undefined;
-  const date = parsePurchaseDate(query);
   const retailer = named[0]?.name;
-  if (!date || !retailer) return undefined;
-  return lookupPriceAdjust(retailer, date);
+  if (!retailer) return undefined;
+  const date = parsePurchaseDate(query);
+  if (date) return lookupPriceAdjust(retailer, date);
+  return standingAdjust(retailer);
 }
 
 /** The same stored quotes and URLs as the price-adjust page. */
@@ -122,7 +154,8 @@ export function priceAdjustMarkdown(): string {
   const articles = ADJUST_FACTS.map((row) => {
     const standing = lookupPriceAdjust(row.retailer, '2026-01-15');
     const lead = standing?.answer ?? '';
-    return [`## ${row.retailer}`, '', lead, '', ...row.quotes.map((quote) => `> ${quote}`), '', row.url].join('\n');
+    const checked = row.checked ? ['', `Checked ${row.checked}.`] : [];
+    return [`## ${row.retailer}`, '', lead, '', ...row.quotes.map((quote) => `> ${quote}`), ...checked, '', row.url].join('\n');
   });
   return [
     '# Price adjustment',
