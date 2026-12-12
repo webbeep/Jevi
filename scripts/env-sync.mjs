@@ -11,7 +11,9 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 const SITES = { main: 'zo2', experiment: 'zo2' };
 const mode = process.argv[2];
 const branch = execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { encoding: 'utf8' }).trim();
-const PROJECT = SITES[branch];
+const asked = process.argv[3];
+const pagesBranch = asked === 'main' || asked === 'experiment' ? asked : branch;
+const PROJECT = SITES[pagesBranch] ?? SITES[branch];
 if (mode !== 'dev' && !PROJECT) {
   console.error(`Branch "${branch}" has no site. Deploy from: ${Object.entries(SITES).map(([b, p]) => `${b} (${p})`).join(', ')}`);
   process.exit(1);
@@ -62,8 +64,8 @@ switch (mode) {
       // already exists
     }
     uploadSecrets();
-    console.log(`Deploying ${branch} to ${PROJECT}`);
-    wrangler(['pages', 'deploy', 'dist', '--project-name', PROJECT, '--branch', branch, '--commit-dirty=true']);
+    console.log(`Deploying ${branch} to ${PROJECT} as Pages branch ${pagesBranch}`);
+    wrangler(['pages', 'deploy', 'dist', '--project-name', PROJECT, '--branch', pagesBranch, '--commit-dirty=true']);
     break;
   default:
     console.error('usage: env-sync.mjs dev|secrets|deploy');

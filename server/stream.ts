@@ -66,6 +66,7 @@ import { askedPrice, askedTerm, citeAskedNode, fitAskedNodes, moneyText, pickRat
 import { checkedLabel, ownHost, plansChangedOn } from '../shared/pricePage';
 import { agreeCard } from './heroText';
 import { attachPhoneSources, citePhoneNode, discontinuedCard, phoneDirect } from './phonePrice';
+import { serveCardFee } from './cardAnswer';
 import { annualFeeNear, attachIssuerSources, citeFeeNode, issuerDirect } from './issuerFee';
 import { feeAsk } from './issuerCatalog';
 import { attachVendorSources, citeVendorNode, vendorDirect, vendorPlanPatches } from './vendorPrice';
@@ -86,6 +87,7 @@ import { acceptProductPhoto, appendAskedFact, comparisonRepair, comparisonTitle,
 import { cardGaps, citeForGap, gapSearchQuery, isLifeLabel, makerPageToRead, makerPlaybackCite, settleGap, type PieceGap } from './gapFill';
 import { howSources, shapeHowTo } from './howTo';
 import { serveCachedHow } from './officialDeck';
+import { serveVerifiedFact } from './factAnswer';
 import { serveVerifiedPrice } from './priceAnswer';
 import { isOfficialHow, officialHowCard, pickOfficialResult } from './officialSteps';
 import { keepChoices, keptChoices } from './stableChoices';
@@ -105,6 +107,7 @@ import { dropClinicPages, dropStrayDois, isPaperAsk, leadPreprints, scholarlyRes
 import { variantChoices, variantConflict } from './productModel';
 import { recallClips, wantsVideo, withProductClips, withVideos } from './videoSearch';
 import { guessFreshness, preferFresh, staleComplaint, stricter } from './freshness';
+import { priceText } from '../shared/ticker';
 import { isQuoteRow, liveQuote, quoteRow, tickerNode } from './liveQuote';
 import { noteSeenCard } from './priceWatch';
 import { nwsForecastRow } from './weatherService';
@@ -905,6 +908,11 @@ async function design(send: Send, env: Env, req: DesignArgs, started: number, sc
       head = title === h.title ? h : { ...h, title };
       // The live chart shows the price. A subtitle saying none came back is false.
       if (designReq.ticker && deniesPrice(head.subtitle)) head = { ...head, subtitle: undefined };
+      // The chart draws a dollar sign. The card text has to carry it too, or a USD quote scores as if it had no price.
+      const ticker = designReq.ticker?.type === 'ticker' ? designReq.ticker : undefined;
+      if (ticker?.currency === 'USD' && ticker.kind !== 'fx' && ticker.kind !== 'index' && !/\$\s?\d/.test(`${head.title ?? ''} ${head.subtitle ?? ''}`)) {
+        head = { ...head, subtitle: `$${priceText(ticker.series.price)}` };
+      }
       // "Chair and CEO since October 2014": each role keeps the start date its sources give.
       if (head.subtitle) {
         const subtitle = withRoleDates(head.subtitle, factCorpus);
@@ -1883,7 +1891,7 @@ async function searchAndDesign(send: Send, env: Env, query: string, freshness: F
         send('search', { ...results, results: [] });
         send('head', { title: subject, subtitle: label || detail });
         const text = detail
-          ? `I couldn't find a page that connects ${subject} to “${detail}”. Try the full name of the company, school or city.`
+          ? `I couldn't find a page that connects ${subject} to ${detail}. Try the full name of the company, school or city.`
           : `I couldn't find more about ${subject}${label ? ` (${label})` : ''} right now.`;
         send('node', { index: 0, node: { type: 'text', text, size: 'lg' } });
         send('done', { engine: 'extractive', removed: 0, pagesRead: 0, ms: Date.now() - started });
@@ -3022,7 +3030,9 @@ export async function runStream(raw: StreamRequest, env: Env, rawSend: Send, opt
         case 'search':
           if (opts?.typed && opts.typed !== req.query) send('rewrite', { query: req.query });
           if (await serveCachedHow(send, req.query, started)) return;
-          if (await serveVerifiedPrice(send, env, req.query, started)) return;
+          if (await serveVerifiedFact(send, req.query, started)) return;
+          if (await serveVerifiedPrice(send, env, req.query, started, scope.waitUntil)) return;
+          if (await serveCardFee(send, env, req.query, started)) return;
           await searchAndDesign(send, env, req.query, req.freshness, req.context, started, scope);
           return;
         case 'design':

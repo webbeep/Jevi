@@ -1,0 +1,162 @@
+[
+  {
+    "id": "nintendo-srp",
+    "question": "What suggested retail price does Nintendo state for the Nintendo Switch 2 + Nintendo Switch Sports Resort Bundle?",
+    "figure": "$499.99",
+    "gold_answer": "Nintendo states the suggested retail price of $499.99 (previously $529.99) for the Nintendo Switch 2 + Nintendo Switch Sports Resort Bundle. The page says that is $30 off the suggested retail price, for a combined value of $57.98.",
+    "gold_url": "https://www.nintendo.com/us/whatsnew/unwrap-the-savings-with-a-limited-time-offer-on-nintendo-switch-2-nintendo-switch-sports-resort-bundle/",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "nintendo-previously",
+    "question": "What amount does Nintendo label previously for the Switch 2 Sports Resort bundle suggested retail price?",
+    "figure": "previously $529.99",
+    "gold_answer": "Nintendo states the suggested retail price of $499.99 (previously $529.99) for the Nintendo Switch 2 + Nintendo Switch Sports Resort Bundle. The page says that is $30 off the suggested retail price, for a combined value of $57.98.",
+    "gold_url": "https://www.nintendo.com/us/whatsnew/unwrap-the-savings-with-a-limited-time-offer-on-nintendo-switch-2-nintendo-switch-sports-resort-bundle/",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "nintendo-combined",
+    "question": "What combined value does Nintendo state for the Switch 2 Sports Resort bundle suggested retail price?",
+    "figure": "$57.98",
+    "gold_answer": "Nintendo states the suggested retail price of $499.99 (previously $529.99) for the Nintendo Switch 2 + Nintendo Switch Sports Resort Bundle. The page says that is $30 off the suggested retail price, for a combined value of $57.98.",
+    "gold_url": "https://www.nintendo.com/us/whatsnew/unwrap-the-savings-with-a-limited-time-offer-on-nintendo-switch-2-nintendo-switch-sports-resort-bundle/",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "nintendo-ends",
+    "question": "What date does Nintendo print in Offer Ends for the Switch 2 Sports Resort offer?",
+    "figure": "Offer Ends Dec. 19",
+    "gold_answer": "Nintendo says Offer Ends Dec. 19. From Dec. 13-19, shoppers can save an additional $30 off the suggested retail price of the Nintendo Switch 2 + Nintendo Switch Sports Resort Bundle, plus $20 off the suggested retail price of select games. The page does not state a start date for the $499.99 suggested retail price. The page places the additional $30 on Dec. 13-19 and does not say that window has started.",
+    "gold_url": "https://www.nintendo.com/us/whatsnew/unwrap-the-savings-with-a-limited-time-offer-on-nintendo-switch-2-nintendo-switch-sports-resort-bundle/",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "nintendo-dec13",
+    "question": "On which dates does Nintendo say shoppers can save an additional amount off the suggested retail price of the Switch 2 Sports Resort bundle?",
+    "figure": "Dec. 13-19",
+    "gold_answer": "Nintendo says Offer Ends Dec. 19. From Dec. 13-19, shoppers can save an additional $30 off the suggested retail price of the Nintendo Switch 2 + Nintendo Switch Sports Resort Bundle, plus $20 off the suggested retail price of select games. The page does not state a start date for the $499.99 suggested retail price. The page places the additional $30 on Dec. 13-19 and does not say that window has started.",
+    "gold_url": "https://www.nintendo.com/us/whatsnew/unwrap-the-savings-with-a-limited-time-offer-on-nintendo-switch-2-nintendo-switch-sports-resort-bundle/",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "nintendo-games",
+    "question": "How much does Nintendo say shoppers can save off the suggested retail price of select games in the Switch 2 Sports Resort offer?",
+    "figure": "$20",
+    "gold_answer": "Nintendo says Offer Ends Dec. 19. From Dec. 13-19, shoppers can save an additional $30 off the suggested retail price of the Nintendo Switch 2 + Nintendo Switch Sports Resort Bundle, plus $20 off the suggested retail price of select games. The page does not state a start date for the $499.99 suggested retail price. The page places the additional $30 on Dec. 13-19 and does not say that window has started.",
+    "gold_url": "https://www.nintendo.com/us/whatsnew/unwrap-the-savings-with-a-limited-time-offer-on-nintendo-switch-2-nintendo-switch-sports-resort-bundle/",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "nintendo-start",
+    "question": "Does Nintendo state a start date for the $499.99 suggested retail price of the Switch 2 Sports Resort bundle?",
+    "figure": "does not state a start date",
+    "gold_answer": "Nintendo says Offer Ends Dec. 19. From Dec. 13-19, shoppers can save an additional $30 off the suggested retail price of the Nintendo Switch 2 + Nintendo Switch Sports Resort Bundle, plus $20 off the suggested retail price of select games. The page does not state a start date for the $499.99 suggested retail price. The page places the additional $30 on Dec. 13-19 and does not say that window has started.",
+    "gold_url": "https://www.nintendo.com/us/whatsnew/unwrap-the-savings-with-a-limited-time-offer-on-nintendo-switch-2-nintendo-switch-sports-resort-bundle/",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "nintendo-begun",
+    "question": "Does Nintendo say the additional Switch 2 Sports Resort discount window has started, or does the page place it on Dec. 13-19?",
+    "figure": "does not say that window has started",
+    "gold_answer": "Nintendo says Offer Ends Dec. 19. From Dec. 13-19, shoppers can save an additional $30 off the suggested retail price of the Nintendo Switch 2 + Nintendo Switch Sports Resort Bundle, plus $20 off the suggested retail price of select games. The page does not state a start date for the $499.99 suggested retail price. The page places the additional $30 on Dec. 13-19 and does not say that window has started.",
+    "gold_url": "https://www.nintendo.com/us/whatsnew/unwrap-the-savings-with-a-limited-time-offer-on-nintendo-switch-2-nintendo-switch-sports-resort-bundle/",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "leesa-valid",
+    "question": "What dates and clock times does Leesa print for Offer valid on the sale offer terms?",
+    "figure": "Offer valid 12/08/26 8:00 AM ET – 12/15/26 8:00 AM ET",
+    "gold_answer": "Leesa says Offer valid 12/08/26 8:00 AM ET – 12/15/26 8:00 AM ET.",
+    "gold_url": "https://www.leesa.com/pages/sale-offer-terms",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "leesa-end",
+    "question": "Does the Leesa sale offer terms page state an end date for the offer?",
+    "figure": "12/15/26 8:00 AM ET",
+    "gold_answer": "Leesa says Offer valid 12/08/26 8:00 AM ET – 12/15/26 8:00 AM ET.",
+    "gold_url": "https://www.leesa.com/pages/sale-offer-terms",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "leesa-msrp",
+    "question": "What MSRP does Leesa state for the Twin XL Adjustable Bundle example on the sale offer terms?",
+    "figure": "MSRP of $2,205",
+    "gold_answer": "Leesa says up to 30% Off the Adjustable Pro Bundle & Adjustable Bundle. Bundle includes the Adjustable Base Pro or Adjustable Base, your choice of Leesa mattress (excluding Natural Essential, Studio, & Kids mattresses), and Waterproof Mattress Protector. Up to 30% bundle savings based on the Twin XL Adjustable Bundle with the Original Mattress, Adjustable Base, and Waterproof Mattress Protector MSRP of $2,205 down to $1,544.",
+    "gold_url": "https://www.leesa.com/pages/sale-offer-terms",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "leesa-down",
+    "question": "What price does Leesa say the Twin XL Adjustable Bundle MSRP is down to?",
+    "figure": "down to $1,544",
+    "gold_answer": "Leesa says up to 30% Off the Adjustable Pro Bundle & Adjustable Bundle. Bundle includes the Adjustable Base Pro or Adjustable Base, your choice of Leesa mattress (excluding Natural Essential, Studio, & Kids mattresses), and Waterproof Mattress Protector. Up to 30% bundle savings based on the Twin XL Adjustable Bundle with the Original Mattress, Adjustable Base, and Waterproof Mattress Protector MSRP of $2,205 down to $1,544.",
+    "gold_url": "https://www.leesa.com/pages/sale-offer-terms",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "leesa-30",
+    "question": "What percent of bundle savings does Leesa state for the Adjustable Bundle on the sale offer terms?",
+    "figure": "30%",
+    "gold_answer": "Leesa says up to 30% Off the Adjustable Pro Bundle & Adjustable Bundle. Bundle includes the Adjustable Base Pro or Adjustable Base, your choice of Leesa mattress (excluding Natural Essential, Studio, & Kids mattresses), and Waterproof Mattress Protector. Up to 30% bundle savings based on the Twin XL Adjustable Bundle with the Original Mattress, Adjustable Base, and Waterproof Mattress Protector MSRP of $2,205 down to $1,544.",
+    "gold_url": "https://www.leesa.com/pages/sale-offer-terms",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "leesa-exclude",
+    "question": "Which mattresses does Leesa exclude from the Adjustable Bundle on the sale offer terms?",
+    "figure": "excluding Natural Essential, Studio, & Kids mattresses",
+    "gold_answer": "Leesa says up to 30% Off the Adjustable Pro Bundle & Adjustable Bundle. Bundle includes the Adjustable Base Pro or Adjustable Base, your choice of Leesa mattress (excluding Natural Essential, Studio, & Kids mattresses), and Waterproof Mattress Protector. Up to 30% bundle savings based on the Twin XL Adjustable Bundle with the Original Mattress, Adjustable Base, and Waterproof Mattress Protector MSRP of $2,205 down to $1,544.",
+    "gold_url": "https://www.leesa.com/pages/sale-offer-terms",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "leesa-strike",
+    "question": "What does Leesa say a strike-through or reference price indicates on the sale offer terms?",
+    "figure": "suggested retail price (SRP)",
+    "gold_answer": "Leesa says the strike-through or reference price indicates the Product’s suggested retail price (SRP) and may not necessarily be the former price.",
+    "gold_url": "https://www.leesa.com/pages/sale-offer-terms",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "leesa-former",
+    "question": "Does Leesa say the strike-through price is necessarily the former price?",
+    "figure": "may not necessarily be the former price",
+    "gold_answer": "Leesa says the strike-through or reference price indicates the Product’s suggested retail price (SRP) and may not necessarily be the former price.",
+    "gold_url": "https://www.leesa.com/pages/sale-offer-terms",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "leesa-mattress",
+    "question": "Which mattresses does Leesa list under 25% Off Mattresses on the sale offer terms?",
+    "figure": "25% Off Mattresses",
+    "gold_answer": "Leesa says 25% Off Mattresses, listing the Studio, Original, Original Hybrid, Sapira Hybrid, Legend Hybrid, Plus Hybrid, Natural Essential Hybrid, Natural Luxe Hybrid, Reserve Hybrid, Plush Bolster Pet Bed, and Chill mattresses. Excludes Bundles, Youth, Kids, Crib, and Trundle mattresses.",
+    "gold_url": "https://www.leesa.com/pages/sale-offer-terms",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "leesa-bed",
+    "question": "What percent off bedding does Leesa state on the sale offer terms?",
+    "figure": "25% Off Bedding",
+    "gold_answer": "Leesa says 25% Off Bedding. Discount automatically applied to bedding.",
+    "gold_url": "https://www.leesa.com/pages/sale-offer-terms",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "leesa-furn",
+    "question": "What percent off furniture does Leesa state on the sale offer terms?",
+    "figure": "25% Off Furniture",
+    "gold_answer": "Leesa says 25% Off Furniture. Discount automatically applied to furniture.",
+    "gold_url": "https://www.leesa.com/pages/sale-offer-terms",
+    "as_of": "2026-12-10"
+  },
+  {
+    "id": "leesa-kids",
+    "question": "What percent off kids mattresses does Leesa state on the sale offer terms?",
+    "figure": "15% Off Kids Mattresses",
+    "gold_answer": "Leesa says 15% Off Kids Mattresses. Discount automatically applied to the Crib, Youth, Kids, and Trundle mattresses.",
+    "gold_url": "https://www.leesa.com/pages/sale-offer-terms",
+    "as_of": "2026-12-10"
+  }
+]

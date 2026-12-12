@@ -1,4 +1,5 @@
 import { fnv1a, normalizeAnswerQuery } from './answerKey';
+import { unspliceQuote } from './ground';
 import type { AnswerCard, CardNode, ImageCredit, Tone } from './card';
 import { packHistorySources, type HistorySource } from './historyCard';
 import { liveBody } from './liveBody';
@@ -44,6 +45,74 @@ export interface ShareCard {
 const TONES = new Set<Tone>(['default', 'muted', 'primary', 'positive', 'negative', 'warning']);
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);
+
+const TRAILING_CITE = /(?:\s*\[\d+\])+\s*$/;
+
+/** A stored "Macy's's" is the retailer name once. */
+function repairPossessive(line: string): string {
+  return line.replace(/Macy's's/g, "Macy's").replace(/Macy’s’s/g, 'Macy’s').replace(/Macy&#39;s&#39;s/g, 'Macy&#39;s');
+}
+
+/** An "I bought … on <date>" page. */
+function boughtDatePage(query: string, slug: string): boolean {
+  return slug.startsWith('i-bought-') || /^I bought\b/.test(query.trim());
+}
+
+/** Return-topic pages that state a window and do not start with "I bought". */
+const RETURN_TOPIC_SLUGS = [
+  'what-return-dates-does-best-buy-state-for-my-bes-',
+  'what-return-period-does-best-buy-state-for-activ-',
+  'what-return-period-does-best-buy-state-for-holid-',
+  'what-return-window-does-macy-s-state-for-items-s-',
+  'when-does-target-say-the-holiday-return-window-b-',
+  'through-what-date-does-amazon-accept-holiday-ret-',
+] as const;
+
+function returnTopicPage(slug: string): boolean {
+  return RETURN_TOPIC_SLUGS.some((prefix) => slug.startsWith(prefix));
+}
+
+function returnsLinks(query: string, slug: string): { html: string; markdown: string[] } {
+  if (boughtDatePage(query, slug)) {
+    return {
+      html: '    <p><a href="/returns">Look up another purchase date</a> · <a href="/price-adjust">Price adjustment</a></p>\n',
+      markdown: ['', '[Look up another purchase date](/returns)', '[Price adjustment](/price-adjust)'],
+    };
+  }
+  if (returnTopicPage(slug)) {
+    return {
+      html: '    <p><a href="/returns">Look up another purchase date</a></p>\n',
+      markdown: ['', '[Look up another purchase date](/returns)'],
+    };
+  }
+  return { html: '', markdown: [] };
+}
+
+/** Body lines with a trailing citation marker removed, and a repeated line kept once. */
+export function visibleAnswerLines(body: string): string[] {
+  const seen = new Set<string>();
+  const lines: string[] = [];
+  for (const raw of body.split('\n')) {
+    const line = repairPossessive(unspliceQuote(raw.replace(TRAILING_CITE, '')).replace(/\s+/g, ' ').trim());
+    if (!line || seen.has(line)) continue;
+    seen.add(line);
+    lines.push(line);
+  }
+  return lines;
+}
+
+/**
+ * The sentence a page stands behind. A line that names its source or its checked date
+ * wins over a price label. The full line is kept, including the source URL.
+ */
+export function answerSentence(lines: readonly string[]): string {
+  const pick = (matches: readonly string[]) => matches.reduce((best, line) => (line.length > best.length ? line : best));
+  const sourced = lines.filter((line) => /https?:\/\//.test(line));
+  if (sourced.length) return pick(sourced);
+  const checked = lines.filter((line) => /\bchecked\b/i.test(line));
+  if (checked.length) return pick(checked);
+  return lines.length ? pick(lines) : '';
+}
 
 function clip(s: string, max: number): string {
   const t = s.replace(/\s+/g, ' ').trim();
@@ -228,33 +297,132 @@ export function shareView(page: PublicAnswer, share: ShareCard | undefined): Sha
   };
 }
 
-/** Full HTML for one answer. The text is in the document, not only in a script. */
-export function renderAnswerHtml(page: PublicAnswer, origin: string): string {
+export interface CitedAnswer {
+  slug: string;
+  question: string;
+  answer: string;
+  quote: string;
+  url: string;
+}
+
+/** Title and h1 are the question, once. The first paragraph answers it. The quote and the full source URL follow. */
+export function renderCitedHtml(page: CitedAnswer, origin: string): string {
+  const answer = repairPossessive(page.answer);
+  const quote = repairPossessive(page.quote);
   const url = `${origin}/a/${page.slug}`;
   const image = `${origin}/og/${page.slug}.png`;
-  const paragraphs = page.body.split('\n').map((line) => `    <p>${esc(line)}</p>`).join('\n');
+  const jsonLd = JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: [{
+      '@type': 'Question',
+      name: page.question,
+      acceptedAnswer: { '@type': 'Answer', text: answer },
+    }],
+  }).replace(/</g, '\\u003c');
   return `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>${esc(page.title)}</title>
-  <meta name="description" content="${esc(page.description)}" />
+  <title>${esc(page.question)}</title>
+  <meta name="description" content="${esc(answer)}" />
   <link rel="canonical" href="${esc(url)}" />
-  <meta name="robots" content="${isFollowupSlug(page.slug) ? 'noindex, follow' : 'index, follow'}" />
+  <meta name="robots" content="index, follow" />
   <meta property="og:type" content="article" />
-  <meta property="og:title" content="zo" />
-  <meta property="og:description" content="${esc(page.description)}" />
+  <meta property="og:title" content="${esc(page.question)}" />
+  <meta property="og:description" content="${esc(answer)}" />
   <meta property="og:url" content="${esc(url)}" />
   <meta property="og:image" content="${esc(image)}" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="${esc(page.description ? `${page.title}. ${page.description}` : page.title)}" />
+  <meta property="og:image:alt" content="${esc(page.question)}" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="zo" />
-  <meta name="twitter:description" content="${esc(page.description)}" />
+  <meta name="twitter:title" content="${esc(page.question)}" />
+  <meta name="twitter:description" content="${esc(answer)}" />
   <meta name="twitter:image" content="${esc(image)}" />
-  <meta name="twitter:image:alt" content="${esc(page.title)}" />
+  <meta name="twitter:image:alt" content="${esc(page.question)}" />
+  <script type="application/ld+json">${jsonLd}</script>
+  <style>
+    body { margin: 0; font: 18px/1.5 Georgia, serif; background: #f7f7f5; color: #141414; }
+    main { max-width: 40rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+    a { color: inherit; }
+    h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 1rem; }
+    p { margin: .6rem 0; }
+    blockquote { margin: 1rem 0; padding-left: 12px; border-left: 2px solid #d5d1c9; color: #3f3d39; font-size: 16px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>${esc(page.question)}</h1>
+    <p>${esc(answer)}</p>
+    <blockquote>${esc(quote)}</blockquote>
+    <p class="src"><a href="${esc(page.url)}">${esc(page.url)}</a></p>
+${returnsLinks(page.question, page.slug).html}  </main>
+</body>
+</html>`;
+}
+
+export function renderCitedMarkdown(page: CitedAnswer): string {
+  const link = returnsLinks(page.question, page.slug).markdown;
+  return [`# ${page.question}`, '', repairPossessive(page.answer), '', `> ${repairPossessive(page.quote)}`, '', page.url, ...link, ''].join('\n');
+}
+
+/** The same paragraphs the HTML page shows, as markdown. */
+export function renderAnswerMarkdown(page: PublicAnswer): string {
+  const lines = visibleAnswerLines(page.body);
+  const heading = answerHeading(page);
+  const ask = heading === page.query ? [] : [page.query, ''];
+  const link = returnsLinks(page.query, page.slug).markdown;
+  return [`# ${heading}`, '', ...ask, ...lines, ...link, ''].join('\n');
+}
+
+/** A stored title cut off with an ellipsis is the question. Title and h1 use that full question once. */
+function answerHeading(page: Pick<PublicAnswer, 'title' | 'query'>): string {
+  return page.title.endsWith('…') ? page.query : page.title;
+}
+
+/** Full HTML for one answer. The text is in the document, not only in a script. */
+export function renderAnswerHtml(page: PublicAnswer, origin: string): string {
+  const url = `${origin}/a/${page.slug}`;
+  const image = `${origin}/og/${page.slug}.png`;
+  const heading = answerHeading(page);
+  const lines = visibleAnswerLines(page.body);
+  const sentence = answerSentence(lines);
+  const ask = heading === page.query ? '' : `    <p class="ask">${esc(page.query)}</p>\n`;
+  const paragraphs = lines.map((line) => `    <p>${esc(line)}</p>`).join('\n');
+  const jsonLd = JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: [{
+      '@type': 'Question',
+      name: page.query,
+      acceptedAnswer: { '@type': 'Answer', text: sentence },
+    }],
+  }).replace(/</g, '\\u003c');
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>${esc(heading)}</title>
+  <meta name="description" content="${esc(sentence)}" />
+  <link rel="canonical" href="${esc(url)}" />
+  <meta name="robots" content="${isFollowupSlug(page.slug) ? 'noindex, follow' : 'index, follow'}" />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="${esc(heading)}" />
+  <meta property="og:description" content="${esc(sentence)}" />
+  <meta property="og:url" content="${esc(url)}" />
+  <meta property="og:image" content="${esc(image)}" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="${esc(heading)}" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="${esc(heading)}" />
+  <meta name="twitter:description" content="${esc(sentence)}" />
+  <meta name="twitter:image" content="${esc(image)}" />
+  <meta name="twitter:image:alt" content="${esc(heading)}" />
+  <script type="application/ld+json">${jsonLd}</script>
   <style>
     body { margin: 0; font: 18px/1.5 Georgia, serif; background: #f7f7f5; color: #141414; }
     main { max-width: 40rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
@@ -266,10 +434,9 @@ export function renderAnswerHtml(page: PublicAnswer, origin: string): string {
 </head>
 <body>
   <main>
-    <h1>${esc(page.title)}</h1>
-    <p class="ask">${esc(page.query)}</p>
-${paragraphs}
-  </main>
+    <h1>${esc(heading)}</h1>
+${ask}${paragraphs}
+${returnsLinks(page.query, page.slug).html}  </main>
 </body>
 </html>`;
 }

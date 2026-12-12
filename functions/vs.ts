@@ -1,4 +1,4 @@
-import { CHATGPT_SECONDS, VS_ROWS, vsScore } from '../shared/vsProof';
+import { CHATGPT_SECONDS, VS_RECORDED, VS_ROWS, vsScore } from '../shared/vsProof';
 
 function escapeHtml(value: string): string {
   return value
@@ -27,7 +27,7 @@ export const onRequestGet: PagesFunction = ({ request }) => {
     </a>`;
   }).join('\n');
   const title = 'ZO vs ChatGPT';
-  const description = `${score.wins} wins, ${score.ties} ties, ${score.losses} loss.`;
+  const description = `${score.wins} wins, ${score.ties} ties, ${score.losses} loss. Buying proof from ${VS_RECORDED}.`;
   const html = `<!doctype html>
 <html lang="en">
 <head>

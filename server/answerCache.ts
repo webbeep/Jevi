@@ -1,4 +1,5 @@
 import { answerCacheUrl } from '../shared/answerKey';
+import { priceSentenceIncomplete } from '../shared/blankPrice';
 import { followupSlug } from '../shared/publicPage';
 import { cacheTier, TIER_TTL_S } from '../shared/cacheTtl';
 import { savePublicAnswer } from './publicAnswer';
@@ -94,7 +95,12 @@ export async function serveStream(o: {
   if (cache && !bypass && !refresh) {
     try {
       const hit = await cache.match(key);
-      if (hit) return new Response(hit.body, { headers: { ...HIT_HEADERS, 'X-ZO-TTL': `${tier}:${ttl}` } });
+      if (hit) {
+        const text = await hit.text();
+        if (!priceSentenceIncomplete(text)) {
+          return new Response(text, { headers: { ...HIT_HEADERS, 'X-ZO-TTL': `${tier}:${ttl}` } });
+        }
+      }
     } catch {
       /* treat a broken cache as a miss */
     }
@@ -132,15 +138,17 @@ export async function serveStream(o: {
       if (!sawDone || sawError || !sawNode || extractive || doneAt < 0) return;
       // A correction can follow done. Store the answer through done, or the entry is never saved.
       frames.splice(doneAt + 1);
-      const jobs: Promise<unknown>[] = [
-        savePublicAnswer(o.env, query, frames).catch(() => undefined),
-      ];
-      if (cache) {
+      const saved = frames.join('');
+      const jobs: Promise<unknown>[] = [];
+      if (!priceSentenceIncomplete(saved)) {
+        jobs.push(savePublicAnswer(o.env, query, frames).catch(() => undefined));
+      }
+      if (cache && !priceSentenceIncomplete(saved)) {
         jobs.push(
           cache
             .put(
               key,
-              new Response(frames.join(''), {
+              new Response(saved, {
                 headers: { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': `public, max-age=${ttl}` },
               }),
             )
