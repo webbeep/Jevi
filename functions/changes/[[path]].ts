@@ -1,3 +1,4 @@
+import { headResponse } from '../../server/pageCache';
 import { loadChangesDesk } from '../../server/deskLive';
 import { changeLine, listPriceChanges } from '../../server/priceChanges';
 import { figuresIn } from '../../shared/ground';
@@ -228,3 +229,5 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env, params })
   if (!change) return new Response('Not found', { status: 404, headers: { 'cache-control': 'public, max-age=300' } });
   return one(origin, change);
 };
+
+export const onRequestHead: PagesFunction<Env> = async (context) => headResponse(await onRequestGet(context));

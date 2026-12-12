@@ -7,7 +7,7 @@ import { onRequestGet as answerPage } from '../functions/a/[slug].ts';
 import { EVENT_NAMES, notePriceAdjustLookup } from '../server/auth/events.ts';
 import { COST_CHECKED, COST_NOW, costNowFromQuery, unquotedCostFigures } from '../shared/costNow.ts';
 import { figuresIn } from '../shared/ground.ts';
-import { ADJUST_FACTS, priceAdjustFromQuery, unquotedAdjustFigures } from '../shared/priceAdjust.ts';
+import { ADJUST_FACTS, lookupPriceAdjust, priceAdjustFromQuery, unquotedAdjustFigures } from '../shared/priceAdjust.ts';
 import { d1Prepare } from './d1mem.ts';
 import { DatabaseSync } from 'node:sqlite';
 
@@ -161,4 +161,27 @@ test('a price-adjust lookup stores the retailer and a human or crawler kind', as
   assert.equal(props[0]?.date, undefined);
   assert.equal(props[0]?.price, undefined);
   assert.deepEqual(props[1], { retailer: 'bestbuy', kind: 'crawler' });
+});
+
+test('a dated price-adjust lookup is canonical to the bare page and noindex', async () => {
+  const bare = await priceAdjustPage({ request: new Request('https://zo.fyi/price-adjust'), params: {}, env: {} } as Parameters<typeof priceAdjustPage>[0]);
+  const bareHtml = await bare.text();
+  assert.match(bareHtml, /rel="canonical" href="https:\/\/zo\.fyi\/price-adjust"/);
+  assert.equal(bareHtml.includes('noindex'), false);
+  assert.equal(bare.headers.get('x-robots-tag'), null);
+  for (const retailer of ['Best Buy', 'Target', 'Amazon', "Macy's"]) {
+    const res = await priceAdjustPage({
+      request: new Request(`https://zo.fyi/price-adjust?retailer=${encodeURIComponent(retailer)}&date=2026-11-20`),
+      params: {},
+      env: {},
+    } as Parameters<typeof priceAdjustPage>[0]);
+    const html = await res.text();
+    const lead = html.match(/<section>([\s\S]*?)<\/section>/)?.[1]?.match(/<p>(.*?)<\/p>/)?.[1] ?? '';
+    const expected = lookupPriceAdjust(retailer, '2026-11-20')?.answer ?? '';
+    assert.equal(lead, expected.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'), retailer);
+    assert.match(html, /rel="canonical" href="https:\/\/zo\.fyi\/price-adjust"/);
+    assert.equal(html.includes('price-adjust?retailer='), false, retailer);
+    assert.match(html, /name="robots" content="noindex"/);
+    assert.equal(res.headers.get('x-robots-tag'), 'noindex', retailer);
+  }
 });

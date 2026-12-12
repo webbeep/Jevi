@@ -1,3 +1,4 @@
+import { headResponse } from '../../server/pageCache';
 import { dataPageHtml, pricesDocument } from '../../shared/dataPage';
 import { listPricePages } from '../../server/pricePages';
 import type { Env } from '../../server/util';
@@ -21,3 +22,5 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, params, env })
     },
   });
 };
+
+export const onRequestHead: PagesFunction<Env> = async (context) => headResponse(await onRequestGet(context));

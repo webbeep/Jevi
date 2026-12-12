@@ -12,6 +12,11 @@ export function pageCacheHeaders(contentType: string, extra: Record<string, stri
   };
 }
 
+/** HEAD keeps the GET status and headers and sends no body. */
+export function headResponse(response: Response): Response {
+  return new Response(null, { status: response.status, headers: response.headers });
+}
+
 /** A dated lookup has to run the counter, so the edge must not keep the response. */
 export function lookupHeaders(contentType: string): Record<string, string> {
   return {
