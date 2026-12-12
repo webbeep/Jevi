@@ -1891,7 +1891,7 @@ async function searchAndDesign(send: Send, env: Env, query: string, freshness: F
         send('search', { ...results, results: [] });
         send('head', { title: subject, subtitle: label || detail });
         const text = detail
-          ? `I couldn't find a page that connects ${subject} to “${detail}”. Try the full name of the company, school or city.`
+          ? `I couldn't find a page that connects ${subject} to ${detail}. Try the full name of the company, school or city.`
           : `I couldn't find more about ${subject}${label ? ` (${label})` : ''} right now.`;
         send('node', { index: 0, node: { type: 'text', text, size: 'lg' } });
         send('done', { engine: 'extractive', removed: 0, pagesRead: 0, ms: Date.now() - started });
